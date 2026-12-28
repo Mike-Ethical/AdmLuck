@@ -2286,6 +2286,83 @@ async function startServer() {
     }).send(svg);
   });
 
+  const petImageCache = new Map<string, { body: Buffer; contentType: string; expiresAt: number }>();
+  const PET_IMAGE_CACHE_MAX = 400;
+  const PET_IMAGE_MAX_BYTES = 1024 * 1024;
+
+  app.get('/api/pet-img', async (req: Request, res: Response) => {
+    const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    if (!ALLOWED_ITEM_IMAGE_REGEX.test(rawUrl)) {
+      res.status(400).end();
+      return;
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      res.status(400).end();
+      return;
+    }
+    if (parsed.protocol !== 'https:' || parsed.hostname !== 'static.amvgg.com' || !parsed.pathname.startsWith('/items/')) {
+      res.status(400).end();
+      return;
+    }
+
+    const safeUrl = parsed.toString();
+    const now = Date.now();
+    const cached = petImageCache.get(safeUrl);
+    if (cached && cached.expiresAt > now) {
+      res.status(200).set({
+        'Content-Type': cached.contentType,
+        'Cache-Control': 'public, max-age=86400',
+      }).send(cached.body);
+      return;
+    }
+
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(`petImg:${clientIp}`, 120)) {
+      res.status(429).end();
+      return;
+    }
+
+    try {
+      const imgRes = await fetch(safeUrl, {
+        method: 'GET',
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+          Accept: 'image/webp,image/*,*/*;q=0.8',
+        },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!imgRes.ok) {
+        res.status(404).end();
+        return;
+      }
+      const rawContentType = (imgRes.headers.get('content-type') || 'image/webp').split(';')[0].trim().toLowerCase();
+      const contentType = ALLOWED_IMAGE_MIME_TYPES.has(rawContentType) ? rawContentType : 'image/webp';
+      const buf = Buffer.from(await imgRes.arrayBuffer());
+      if (buf.length === 0 || buf.length > PET_IMAGE_MAX_BYTES) {
+        res.status(502).end();
+        return;
+      }
+      if (petImageCache.size >= PET_IMAGE_CACHE_MAX) {
+        const oldestKey = petImageCache.keys().next().value;
+        if (oldestKey) petImageCache.delete(oldestKey);
+      }
+      petImageCache.set(safeUrl, {
+        body: buf,
+        contentType,
+        expiresAt: now + 24 * 60 * 60 * 1000,
+      });
+      res.status(200).set({
+        'Content-Type': contentType,
+        'Cache-Control': 'public, max-age=86400',
+      }).send(buf);
+    } catch {
+      res.status(502).end();
+    }
+  });
+
   app.get('/api/leaderboard', (_req: Request, res: Response) => {
     const entries = Array.from(usersStore.values())
       .filter((u) => !(u.banned && !isOwnerUser(u.userId)))
@@ -2838,191 +2915,6 @@ async function startServer() {
       winner_side: outcome.match.winnerSide,
       starter_username: outcome.match.starterUsername,
       player_username: outcome.match.playerUsername,
-      match: safeMatch,
-    });
-
-    res.status(200).json({
-      status: 'ok',
-      match: safeMatch,
-      user: sanitizeUser(outcome.user),
-    });
-  });
-
-  function pickBotItemsForRange(targetValue: number, minVal: number, maxVal: number): InventoryItem[] {
-    if (petValuesList.length === 0) return [];
-    const sorted = [...petValuesList].sort((a, b) => b.value - a.value);
-    const chosen: InventoryItem[] = [];
-    let currentSum = 0;
-
-    // 1. Exact single pet match if available
-    const exactCandidates = sorted.filter((p) => p.value >= minVal && p.value <= maxVal);
-    if (exactCandidates.length > 0) {
-      const pick = exactCandidates[crypto.randomInt(exactCandidates.length)];
-      return [
-        {
-          id: crypto.randomUUID(),
-          catalogId: pick.catalogId,
-          name: pick.name,
-          value: pick.value,
-          imageUrl: pick.imageUrl,
-        },
-      ];
-    }
-
-    // 2. Greedy multi-pet fill (up to 8 pets) aiming inside [minVal, maxVal]
-    for (let step = 0; step < 8 && currentSum < minVal; step++) {
-      const remainingMax = maxVal - currentSum;
-      const fitting = sorted.filter((p) => p.value <= remainingMax);
-      if (fitting.length === 0) break;
-      const pool = fitting.slice(0, Math.min(4, fitting.length));
-      const pick = pool[crypto.randomInt(pool.length)];
-      chosen.push({
-        id: crypto.randomUUID(),
-        catalogId: pick.catalogId,
-        name: pick.name,
-        value: pick.value,
-        imageUrl: pick.imageUrl,
-      });
-      currentSum += pick.value;
-    }
-
-    if (chosen.length > 0 && currentSum >= minVal && currentSum <= maxVal) {
-      return chosen;
-    }
-
-    // 3. Fallback: pick nearest single AMVGG pet and match target value cleanly
-    const nearest = sorted.reduce((best, p) =>
-      Math.abs(p.value - targetValue) < Math.abs(best.value - targetValue) ? p : best
-    );
-    return [
-      {
-        id: crypto.randomUUID(),
-        catalogId: nearest.catalogId,
-        name: nearest.name,
-        value: targetValue,
-        imageUrl: nearest.imageUrl,
-      },
-    ];
-  }
-
-  app.post('/api/matches/call-bot', async (req: Request, res: Response) => {
-    const user = getAuthenticatedUserFromRequest(req);
-    if (!user) {
-      res.status(401).json({ error: 'You must be logged in.' });
-      return;
-    }
-    if (!checkRateLimit(`match:${user.userId}`)) {
-      res.status(429).json({ error: 'Too many requests. Please slow down.' });
-      return;
-    }
-
-    const gameId = Number(req.body?.gameId);
-    if (!Number.isInteger(gameId) || gameId <= 0) {
-      res.status(404).json({ error: 'This match is no longer available.' });
-      return;
-    }
-
-    const outcome = await withLocks([`user:${user.userId}`, `user:${PRIMARY_OWNER_ID}`, `match:${gameId}`], () => {
-      const match = matchesStore.get(gameId);
-      if (!match || match.status !== 'open') {
-        return { error: 'This match is no longer available.', status: 404 as const };
-      }
-      if (match.starterId !== user.userId) {
-        return { error: 'You can only call a bot on your own match.', status: 403 as const };
-      }
-      const freshUser = usersStore.get(user.userId);
-      if (!freshUser || (freshUser.banned && !isOwnerUser(freshUser.userId))) {
-        return { error: 'Account unavailable.', status: 403 as const };
-      }
-
-      const botItems = pickBotItemsForRange(match.starterValue, match.minJoinValue, match.maxJoinValue);
-      if (botItems.length === 0) {
-        return { error: 'Values are still syncing. Please try again in a moment.', status: 503 as const };
-      }
-
-      const botNames = ['BloxBot', 'LuckBot', 'FlipBot', 'TestBot'];
-      const botUsername = botNames[crypto.randomInt(botNames.length)];
-      const botValue = roundValue(botItems.reduce((sum, i) => sum + i.value, 0));
-      const now = Date.now();
-      const serverSeed = crypto.randomBytes(32).toString('hex');
-      const clientSeed = crypto.randomBytes(16).toString('hex');
-      const outcomeHash = crypto
-        .createHash('sha256')
-        .update(`${serverSeed}:${clientSeed}:${match.id}`)
-        .digest();
-      const winnerSide = (outcomeHash.readUInt32BE(0) & 1) as 0 | 1;
-      const starterWon = winnerSide === match.starterSide;
-      const timeLabel = new Date(now).toISOString().slice(0, 16).replace('T', ' ');
-
-      freshUser.totalWagered = roundValue((freshUser.totalWagered || 0) + match.starterValue);
-      freshUser.matchesPlayed = (freshUser.matchesPlayed || 0) + 1;
-      if (starterWon) {
-        const allPotItems = [...match.starterItems, ...botItems];
-        const { winnerItems, taxedItem } = applyFlipTax(allPotItems, freshUser.userId);
-        if (taxedItem) {
-          creditTaxToOwner(taxedItem, now);
-        }
-        const payoutVal = roundValue(winnerItems.reduce((sum, i) => sum + i.value, 0));
-        const netGain = Math.max(0, roundValue(payoutVal - match.starterValue));
-        freshUser.inventory = dedupeInventoryItems([...freshUser.inventory, ...winnerItems]);
-        freshUser.profit = roundValue(freshUser.profit + netGain);
-        freshUser.wins = (freshUser.wins || 0) + 1;
-        freshUser.history.unshift({
-          timestamp: timeLabel,
-          text: `Won coinflip (+${netGain} Value vs ${botUsername})`,
-        });
-      } else {
-        freshUser.profit = roundValue(freshUser.profit - match.starterValue);
-        freshUser.history.unshift({
-          timestamp: timeLabel,
-          text: `Lost coinflip (-${match.starterValue} Value vs ${botUsername})`,
-        });
-      }
-      freshUser.history = freshUser.history.slice(0, 50);
-      freshUser.updatedAt = now;
-
-      match.status = 'completed';
-      match.playerId = -1;
-      match.playerUsername = botUsername;
-      match.playerAvatarUrl = '';
-      match.playerItems = botItems;
-      match.playerValue = botValue;
-      match.winnerSide = winnerSide;
-      match.winnerId = starterWon ? freshUser.userId : -1;
-      match.completedAt = now;
-
-      siteStats.totalMatches += 1;
-      siteStats.totalValueFlipped = roundValue(siteStats.totalValueFlipped + match.starterValue + botValue);
-      usersStore.set(freshUser.userId, freshUser);
-      matchesStore.set(match.id, match);
-      pruneOldCompletedMatches();
-      persistUsers();
-      persistMatches();
-      persistStats();
-      recordAudit(
-        'match',
-        freshUser.userId,
-        freshUser.username,
-        `Called bot on #${match.id}`,
-        `${starterWon ? 'Won' : 'Lost'} vs ${botUsername} (${match.starterValue} Value, ${winnerSide === 1 ? 'Heads' : 'Tails'})`
-      );
-      return { match, user: freshUser, botUsername };
-    });
-
-    if ('error' in outcome) {
-      res.status(outcome.status ?? 400).json({ error: outcome.error });
-      return;
-    }
-
-    const safeMatch = sanitizeMatchForClient(outcome.match);
-    emitMatchSocket('game played', {
-      game_id: outcome.match.id,
-      starter_id: outcome.match.starterId,
-      player_id: -1,
-      starter_side: outcome.match.starterSide,
-      winner_side: outcome.match.winnerSide,
-      starter_username: outcome.match.starterUsername,
-      player_username: outcome.botUsername,
       match: safeMatch,
     });
 

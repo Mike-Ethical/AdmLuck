@@ -6,17 +6,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <meta name="description" content="Deposit items and coinflip them on the worlds first Adopt Me coinflipping site, BloxLuck.">
-    <meta name="keywords" content="adopt me, bloxluck, blox, luck, pets, roblox, coinflip, items, bet">
+    <meta name="description" content="Deposit items and coinflip them on the worlds first Adopt Me coinflipping site, AdmLuck.">
+    <meta name="keywords" content="adopt me, admluck, adm, luck, pets, roblox, coinflip, items, bet">
     <meta name="theme-color" content="#1d2333">
-    <meta property="og:title" content="BloxLuck - The First Adopt Me Coinflipping Site" />
+    <meta property="og:title" content="AdmLuck - The First Adopt Me Coinflipping Site" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://bloxluck.com" />
-    <meta property="og:image" content="https://bloxluck.com/img/favicon.png" />
-    <meta property="og:description" content="Deposit items and coinflip them on the worlds first Adopt Me coinflipping site, BloxLuck." />
+    <meta property="og:url" content="https://admluck.com" />
+    <meta property="og:image" content="https://admluck.com/img/favicon.png" />
+    <meta property="og:description" content="Deposit items and coinflip them on the worlds first Adopt Me coinflipping site, AdmLuck." />
 
     <!-- Title -->
-    <title>BloxLuck - The First Adopt Me Coinflipping Site</title>
+    <title>AdmLuck - The First Adopt Me Coinflipping Site</title>
 
     <!-- Scripts -->
     <script src="js/jquery.min.js"></script>
@@ -49,7 +49,7 @@
 <body>
     <header>
         <div class="logo" onclick="showCoinflipView()" style="cursor:pointer;" title="Coinflip">
-            <img src="img/logo.png" alt="BloksLuck">
+            <img src="img/logo.png" alt="AdmLuck">
         </div>
         <nav>
             <button onclick="toggleMenu()" class="btn-primary mobile mobile-only">
@@ -323,36 +323,34 @@
     }
 
     function createPetImg(cls, url, altText, titleText, fullPetName) {
+        var safeUrl = isSafeItemImageUrl(url) ? url : "img/dog.png";
         var img = $("<img>")
             .addClass("pet-thumb-img")
             .attr("alt", altText || "Pet")
+            .attr("decoding", "async")
             .attr("referrerpolicy", "no-referrer")
-            .attr("src", url);
+            .attr("src", safeUrl);
         var badges = parsePetBadges(fullPetName || altText);
         var hasBadges = badges.neon || badges.mega || badges.fly || badges.ride;
+        function handleImgError(el) {
+            var stage = el.dataset.fallbackStage || "";
+            if (!stage && /^https:\/\/static\.amvgg\.com\/items\//i.test(safeUrl)) {
+                el.dataset.fallbackStage = "proxy";
+                el.src = "/api/pet-img?url=" + encodeURIComponent(safeUrl);
+            } else if (stage !== "dog") {
+                el.dataset.fallbackStage = "dog";
+                el.src = "img/dog.png";
+            }
+        }
         if (!hasBadges) {
             img.addClass(cls);
             if (titleText) img.attr("title", titleText);
-            img.on("error", function() {
-                if (!this.dataset.fallbackApplied) {
-                    this.dataset.fallbackApplied = "1";
-                    this.src = "img/dog.png";
-                } else {
-                    $(this).remove();
-                }
-            });
+            img.on("error", function() { handleImgError(this); });
             return img;
         }
         var wrap = $('<div class="pet-thumb-wrap"></div>').addClass(cls);
         if (titleText) wrap.attr("title", titleText);
-        img.on("error", function() {
-            if (!this.dataset.fallbackApplied) {
-                this.dataset.fallbackApplied = "1";
-                this.src = "img/dog.png";
-            } else {
-                wrap.remove();
-            }
-        });
+        img.on("error", function() { handleImgError(this); });
         wrap.append(img);
         var badgeBar = $('<div class="pet-badges" aria-hidden="true"></div>');
         if (badges.neon) badgeBar.append('<img class="pet-badge-icon" src="img/NeonIcon.webp" alt="">');
@@ -399,7 +397,7 @@
 
         var itemsEl = $('<div class="match-history-items"></div>');
         (Array.isArray(itemsList) ? itemsList : []).forEach(function(item) {
-            if (item && isSafeItemImageUrl(item.imageUrl)) {
+            if (item) {
                 var shortMatchPet = formatShortPetName(item.name || "Pet");
                 itemsEl.append(
                     createPetImg("match-pet-img", item.imageUrl, shortMatchPet, shortMatchPet + " (" + formatValue(item.value) + ")", item.name || shortMatchPet)
@@ -503,11 +501,6 @@
         if (isMine) {
             var actions = $('<div class="match-actions-inline"></div>');
             actions.append(
-                $('<button type="button" class="btn-primary match-join-btn">Call Bot</button>').on("click", function() {
-                    callBot(match.id);
-                })
-            );
-            actions.append(
                 $('<button type="button" class="btn-secondary match-cancel-btn">Cancel</button>').on("click", function() {
                     cancelMatch(match.id);
                 })
@@ -526,7 +519,7 @@
 
         var itemsWrap = $('<div class="match-items"></div>');
         (match.starterItems || []).forEach(function(item) {
-            if (isSafeItemImageUrl(item.imageUrl)) {
+            if (item) {
                 var shortMatchPet = formatShortPetName(item.name || "Pet");
                 itemsWrap.append(
                     createPetImg("match-pet-img", item.imageUrl, shortMatchPet, shortMatchPet + " (" + formatValue(item.value) + ")", item.name || shortMatchPet)
@@ -878,43 +871,6 @@
         .catch(function() {
             Swal.close();
             Swal.fire({ title: "Error", text: "Failed to join match.", icon: "error" });
-        });
-    }
-
-    function callBot(game_id) {
-        if (!currentUser) {
-            login();
-            return;
-        }
-        Swal.fire({
-            allowOutsideClick: false,
-            allowEscapeKey: false,
-            allowEnterKey: false
-        });
-        Swal.showLoading();
-        fetch("/api/matches/call-bot", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ gameId: game_id })
-        })
-        .then(function(res) { return res.json(); })
-        .then(function(data) {
-            if (data.error) {
-                Swal.close();
-                Swal.fire({
-                    title: "Error",
-                    text: data.error,
-                    icon: "error",
-                    confirmButtonText: "OK"
-                });
-            } else if (data.user) {
-                pendingMatchResultUser = data.user;
-            }
-        })
-        .catch(function() {
-            Swal.close();
-            Swal.fire({ title: "Error", text: "Failed to call bot.", icon: "error" });
         });
     }
 
@@ -1927,7 +1883,7 @@
                             notFoundNote +
                             "<div>Save a Roblox Outfit (Avatar &rarr; Characters / Creations) with this exact name so we can confirm this is you:</div>" +
                             "<div style=\"margin:12px 0;font-weight:700;color:#fff;user-select:all;\">" + safePhrase + "</div>" +
-                            "<div style=\"font-size:13px;color:#cbd5e1;\">After saving the outfit on Roblox, click Login again (you can delete it once logged in). By signing up to BloxLuck, you agree to our Terms of Service.</div>" +
+                            "<div style=\"font-size:13px;color:#cbd5e1;\">After saving the outfit on Roblox, click Login again (you can delete it once logged in). By signing up to AdmLuck, you agree to our Terms of Service.</div>" +
                             "</div>"
                         );
                         return false;
@@ -2341,7 +2297,7 @@
             title: 'Frequently Asked Questions',
             html: `
                 <div style="max-height: 320px; overflow-y: auto; text-align: left; padding: 6px 10px; font-size: 14px; line-height: 1.5;">
-                    <p><strong style="color: #1ae9b7;">Q: What is BloxLuck?</strong><br>A: BloxLuck is the first Adopt Me coinflipping platform where you can deposit items and flip against other players in real-time.</p>
+                    <p><strong style="color: #1ae9b7;">Q: What is AdmLuck?</strong><br>A: AdmLuck is the first Adopt Me coinflipping platform where you can deposit items and flip against other players in real-time.</p>
                     <p style="margin-top: 12px;"><strong style="color: #1ae9b7;">Q: How do I create or join a match?</strong><br>A: Click "Login", select items from your inventory, choose your side (Heads or Tails), and enter the match.</p>
                     <p style="margin-top: 12px;"><strong style="color: #1ae9b7;">Q: What are the bet value limits?</strong><br>A: The minimum match value is 1. You can bet up to 8 items per game.</p>
                     <p style="margin-top: 12px;"><strong style="color: #1ae9b7;">Q: Is it provably fair?</strong><br>A: Yes! Every flip uses cryptographic hashing with server and client seeds.</p>
@@ -2356,10 +2312,10 @@
             title: 'Terms of Service',
             html: `
                 <div style="max-height: 320px; overflow-y: auto; text-align: left; padding: 6px 10px; font-size: 14px; line-height: 1.6;">
-                    <p>1. By accessing BloxLuck, you agree to comply with all community guidelines and fair-play regulations.</p>
+                    <p>1. By accessing AdmLuck, you agree to comply with all community guidelines and fair-play regulations.</p>
                     <p style="margin-top: 10px;">2. All trades and coinflip outcomes are final once verified on the game server.</p>
                     <p style="margin-top: 10px;">3. Exploiting, spamming, or fraudulent botting is strictly prohibited and subject to account restriction.</p>
-                    <p style="margin-top: 10px;">4. BloxLuck is an independent enthusiast platform and is not affiliated with or endorsed by Roblox Corporation.</p>
+                    <p style="margin-top: 10px;">4. AdmLuck is an independent enthusiast platform and is not affiliated with or endorsed by Roblox Corporation.</p>
                 </div>
             `,
             confirmButtonText: 'I Accept'
@@ -2371,7 +2327,7 @@
             title: 'Provably Fair System',
             html: `
                 <div style="max-height: 320px; overflow-y: auto; text-align: left; padding: 6px 10px; font-size: 14px; line-height: 1.5;">
-                    <p>BloxLuck uses a verifiable random generation algorithm ensuring that neither the player nor the server can manipulate the coinflip result.</p>
+                    <p>AdmLuck uses a verifiable random generation algorithm ensuring that neither the player nor the server can manipulate the coinflip result.</p>
                     <div style="background: #13161e; padding: 12px; border-radius: 6px; margin: 12px 0; font-family: monospace; font-size: 13px; color: #1ae9b7; word-break: break-all;">
                         result = SHA256(ServerSeed + ClientSeed + Nonce) % 2
                     </div>
@@ -2384,7 +2340,7 @@
 
     function openStats() {
         Swal.fire({
-            title: 'BloxLuck Statistics',
+            title: 'AdmLuck Statistics',
             html: `
                 <div style="display: flex; flex-direction: column; gap: 10px; padding: 6px 4px; font-size: 14px;">
                     <div style="background: #13161e; padding: 12px 14px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">

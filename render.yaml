@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: bloxluck
+    name: admluck
     runtime: node
     buildCommand: npm install --include=dev && npm run build
     startCommand: npm start
