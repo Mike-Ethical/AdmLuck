@@ -342,66 +342,77 @@
   cursor: pointer;
 }
 .swal2-styled.swal2-confirm {
-  border: 0;
-  border-radius: 0.25em;
+  border-radius: 7px;
   background: initial;
-  background-color: #1ae9b7;
-  color: #13161e;
+  background-color: #1d2333;
+  color: #1ae9b7;
   font-weight: 600;
   text-decoration: none;
-  border: none;
+  border: 1px solid #1ae9b7;
   cursor: pointer;
 }
 .swal2-styled.swal2-confirm:focus {
-  background-color: #36f2c4;
+  background-color: #273046;
+  color: #36f2c4;
+  border-color: #36f2c4;
 }
 .swal2-styled.swal2-confirm:hover {
-  background-color: #36f2c4;
+  background-color: #273046;
+  color: #36f2c4;
+  border-color: #36f2c4;
 }
 .swal2-styled.swal2-confirm:active {
-  background-color: #14cc9f;
+  background-color: #1a2130;
+  color: #14cc9f;
+  border-color: #14cc9f;
 }
 .swal2-styled.swal2-deny {
-  border-radius: 0.25em;
+  border-radius: 7px;
   background: initial;
-  background-color: rgba(0,0,0,0);
+  background-color: #1d2333;
   color: #1ae9b7;
-  border: #1ae9b7 1px solid;
+  border: 1px solid #1ae9b7;
   text-decoration: none;
   font-size: 1em;
 }
 .swal2-styled.swal2-deny:focus {
-  background-color: #1ae9b733;
-  color: white;
+  background-color: #273046;
+  color: #36f2c4;
+  border-color: #36f2c4;
 }
 .swal2-styled.swal2-deny:hover {
-  background-color: #1ae9b733;
-  color: white;
+  background-color: #273046;
+  color: #36f2c4;
+  border-color: #36f2c4;
 }
 .swal2-styled.swal2-deny:active {
-  background-color: #1ae9b766;
-  color: white;
+  background-color: #1a2130;
+  color: #14cc9f;
+  border-color: #14cc9f;
 }
 .swal2-styled.swal2-cancel {
-  border-radius: 0.25em;
+  border-radius: 7px;
   background: initial;
-  background-color: rgba(0,0,0,0);
+  background-color: #1d2333;
   color: #1ae9b7;
-  border:none;
-  text-decoration: underline;
+  border: 1px solid #1ae9b7;
+  text-decoration: none;
   font-size: 1em;
 }
 .swal2-styled.swal2-cancel:focus {
-  background-color: #1ae9b726;
-  color: white;
+  background-color: #273046;
+  color: #36f2c4;
+  border-color: #36f2c4;
 }
 .swal2-styled.swal2-cancel:hover {
-  background-color: #1ae9b726;
-  color: white;
+  background-color: #273046;
+  color: #36f2c4;
+  border-color: #36f2c4;
 }
 .swal2-styled.swal2-cancel:active {
-  background-color: #1ae9b7;
-  color: #13161e;
+  background-color: #1a2130;
+  color: #14cc9f;
+  border-color: #14cc9f;
 }
 .swal2-styled.swal2-default-outline:focus {
   box-shadow: 0 0 0 1px #19191a, 0 0 0 3px rgba(138, 176, 213, 0.5);

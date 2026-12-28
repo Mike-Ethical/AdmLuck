@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: bloxluck
+    runtime: node
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 20
+      # Optional: if you attach a Render Persistent Disk mounted at /var/data,
+      # the server automatically saves accounts, inventory, matches, and chat there.
+      # - key: DATA_DIR
+      #   value: /var/data

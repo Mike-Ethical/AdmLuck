@@ -53,13 +53,13 @@
 }
 
 .coin.flipblue {
-    -webkit-animation: flipBlue 4.8s cubic-bezier(0.15, 0.85, 0.25, 1) forwards;
-    animation: flipBlue 4.8s cubic-bezier(0.15, 0.85, 0.25, 1) forwards;
+    -webkit-animation: flipBlue 6.2s cubic-bezier(0.24, 0.52, 0.34, 1) forwards;
+    animation: flipBlue 6.2s cubic-bezier(0.24, 0.52, 0.34, 1) forwards;
 }
 
 .coin.flipred {
-    -webkit-animation: flipRed 4.8s cubic-bezier(0.15, 0.85, 0.25, 1) forwards;
-    animation: flipRed 4.8s cubic-bezier(0.15, 0.85, 0.25, 1) forwards;
+    -webkit-animation: flipRed 6.2s cubic-bezier(0.24, 0.52, 0.34, 1) forwards;
+    animation: flipRed 6.2s cubic-bezier(0.24, 0.52, 0.34, 1) forwards;
 }
 
 @-webkit-keyframes flipBlue {
@@ -68,8 +68,8 @@
         transform: rotateY(0deg);
     }
     to {
-        -webkit-transform: rotateY(2880deg);
-        transform: rotateY(2880deg);
+        -webkit-transform: rotateY(3240deg);
+        transform: rotateY(3240deg);
     }
 }
 
@@ -78,7 +78,7 @@
         transform: rotateY(0deg);
     }
     to {
-        transform: rotateY(2880deg);
+        transform: rotateY(3240deg);
     }
 }
 
@@ -88,8 +88,8 @@
         transform: rotateY(0deg);
     }
     to {
-        -webkit-transform: rotateY(3060deg);
-        transform: rotateY(3060deg);
+        -webkit-transform: rotateY(3420deg);
+        transform: rotateY(3420deg);
     }
 }
 
@@ -98,6 +98,6 @@
         transform: rotateY(0deg);
     }
     to {
-        transform: rotateY(3060deg);
+        transform: rotateY(3420deg);
     }
 }

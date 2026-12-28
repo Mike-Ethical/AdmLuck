@@ -6,17 +6,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
-    <meta name="description" content="Deposit items and coinflip them on the worlds first MM2 coinflipping site, BloxLuck.">
-    <meta name="keywords" content="mm2, bloxluck, blox, luck, murder, mystery, 2, murder mystery 2, gamble, coinflip, items, bet">
+    <meta name="description" content="Deposit items and coinflip them on the worlds first Adopt Me coinflipping site, BloxLuck.">
+    <meta name="keywords" content="adopt me, bloxluck, blox, luck, pets, roblox, coinflip, items, bet">
     <meta name="theme-color" content="#1d2333">
-    <meta property="og:title" content="BloxLuck - The First MM2 Coinflipping Site" />
+    <meta property="og:title" content="BloxLuck - The First Adopt Me Coinflipping Site" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://bloxluck.com" />
     <meta property="og:image" content="https://bloxluck.com/img/favicon.png" />
-    <meta property="og:description" content="Deposit items and coinflip them on the worlds first MM2 coinflipping site, BloxLuck." />
+    <meta property="og:description" content="Deposit items and coinflip them on the worlds first Adopt Me coinflipping site, BloxLuck." />
 
     <!-- Title -->
-    <title>BloxLuck - The First MM2 Coinflipping Site</title>
+    <title>BloxLuck - The First Adopt Me Coinflipping Site</title>
 
     <!-- Scripts -->
     <script src="js/jquery.min.js"></script>
@@ -77,21 +77,34 @@
                 </svg>
                 Inventory
             </button>
-            <img id="userAvatarImg" onclick="logOut()" class="userthumb nav-avatar hidden" alt="Account" title="Logout">
+            <img id="userAvatarImg" onclick="logOut()" class="userthumb nav-avatar hidden" alt="Account" title="Logout" referrerpolicy="no-referrer" onerror="if(currentUser&&!this.dataset.avFallback){this.dataset.avFallback='1';this.src='/api/avatar/'+currentUser.userId;}">
         </nav>
     </header>
     <div class="leftsidebar desktop-only">
         <div class="sidebar-top">
             <a href="javascript:void(0)" onclick="showCoinflipView()" class="sidebar-item" title="Coinflip">
-                <img src="img/sidebar/icon_coinflip.png" class="sidebar-icon" alt="Coinflip">
+                <svg class="sidebar-icon" width="44" height="44" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                    <ellipse cx="29" cy="14" rx="11.5" ry="4.5" fill="#ffffff"/>
+                    <path d="M17.5 16.5V21C17.5 23.5 22.6 25.5 29 25.5C35.4 25.5 40.5 23.5 40.5 21V16.5C37.9 18.4 33.7 19.5 29 19.5C24.3 19.5 20.1 18.4 17.5 16.5Z" fill="#ffffff"/>
+                    <path d="M29 27.3C33.4 27.3 37.5 26.2 40.5 24.4V27.6C40.5 30.1 35.4 32.1 29 32.1C28.3 32.1 27.6 32.1 27 32C28.3 30.8 29 29.1 29 27.3Z" fill="#ffffff"/>
+                    <ellipse cx="19" cy="24" rx="11.5" ry="4.5" fill="#ffffff" stroke="#1d2333" stroke-width="1.8"/>
+                    <path d="M7.5 26.5V31C7.5 33.5 12.6 35.5 19 35.5C25.4 35.5 30.5 33.5 30.5 31V26.5C27.9 28.4 23.7 29.5 19 29.5C14.3 29.5 10.1 28.4 7.5 26.5Z" fill="#ffffff"/>
+                    <path d="M7.5 33.5V37.8C7.5 40.3 12.6 42.3 19 42.3C25.4 42.3 30.5 40.3 30.5 37.8V33.5C27.9 35.4 23.7 36.5 19 36.5C14.3 36.5 10.1 35.4 7.5 33.5Z" fill="#ffffff"/>
+                </svg>
                 <span class="sidebar-label">COINFLIP</span>
             </a>
             <a href="javascript:void(0)" onclick="openLeaderboard()" class="sidebar-item" title="Leaderboard">
-                <img src="img/sidebar/icon_leaderboard.png" class="sidebar-icon" alt="Leaderboard">
+                <svg class="sidebar-icon" width="44" height="44" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                    <path d="M13 8H35V12H41V19C41 23.2 37.8 26.4 33.7 26.8C32.4 29.7 29.8 31.8 26.5 32.4V37H32.5C33.6 37 34.5 37.9 34.5 39V41H13.5V39C13.5 37.9 14.4 37 15.5 37H21.5V32.4C18.2 31.8 15.6 29.7 14.3 26.8C10.2 26.4 7 23.2 7 19V12H13V8ZM10.5 15.5V19C10.5 21.1 11.7 22.8 13.4 23.3C13.1 21.9 13 20.5 13 19V15.5H10.5ZM35 15.5V19C35 20.5 34.9 21.9 34.6 23.3C36.3 22.8 37.5 21.1 37.5 19V15.5H35Z" fill="#ffffff"/>
+                </svg>
                 <span class="sidebar-label">LEADER<br>BOARD</span>
             </a>
             <a href="javascript:void(0)" onclick="openFAQ()" class="sidebar-item" title="FAQ">
-                <img src="img/sidebar/icon_faq.png" class="sidebar-icon" alt="FAQ">
+                <svg class="sidebar-icon" width="44" height="44" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                    <circle cx="24" cy="24" r="18" fill="#ffffff"/>
+                    <circle cx="24" cy="15.5" r="2.7" fill="#1d2333"/>
+                    <rect x="21.6" y="21" width="4.8" height="14" rx="2.4" fill="#1d2333"/>
+                </svg>
                 <span class="sidebar-label">FAQ</span>
             </a>
         </div>
@@ -267,17 +280,135 @@
         );
     }
 
-    function toggleMatches() {
-        var nextLabel = $("#matchbtn").text() == "Active Matches" ? "My Matches" : "Active Matches";
-        $("#matchbtn").text(nextLabel);
-        publicmatches = nextLabel === "My Matches";
+    function createAvatarImg(cls, url, altText, fallbackInitial) {
+        var img = $("<img>")
+            .addClass(cls)
+            .attr("alt", altText || "")
+            .attr("referrerpolicy", "no-referrer")
+            .attr("src", url);
+        img.on("error", function() {
+            if (fallbackInitial) {
+                $(this).replaceWith($('<span class="match-bot-avatar" aria-hidden="true"></span>').text(fallbackInitial));
+            } else {
+                $(this).remove();
+            }
+        });
+        return img;
+    }
+
+    function parsePetBadges(raw) {
+        var name = String(raw || "").trim();
+        var badges = { neon: false, mega: false, fly: false, ride: false };
+        if (!name) return badges;
+        var longMatch = name.match(/^(?:(Mega(?:\s+Neon)?|Neon)\s+)?(?:(Fly)\s+)?(?:(Ride)\s+)?(.+)$/i);
+        if (longMatch && (longMatch[1] || longMatch[2] || longMatch[3])) {
+            var rest = String(longMatch[4] || "").trim().toLowerCase();
+            if (rest && rest !== "potion") {
+                var tier = (longMatch[1] || "").toLowerCase();
+                badges.mega = tier.indexOf("mega") === 0;
+                badges.neon = !badges.mega && tier.indexOf("neon") === 0;
+                badges.fly = Boolean(longMatch[2]);
+                badges.ride = Boolean(longMatch[3]);
+                return badges;
+            }
+        }
+        var shortMatch = name.match(/^(M|N)?(F)?(R)?\s+(.+)$/);
+        if (shortMatch && (shortMatch[1] || shortMatch[2] || shortMatch[3])) {
+            badges.mega = shortMatch[1] === "M";
+            badges.neon = shortMatch[1] === "N";
+            badges.fly = Boolean(shortMatch[2]);
+            badges.ride = Boolean(shortMatch[3]);
+        }
+        return badges;
+    }
+
+    function createPetImg(cls, url, altText, titleText, fullPetName) {
+        var img = $("<img>")
+            .addClass("pet-thumb-img")
+            .attr("alt", altText || "Pet")
+            .attr("referrerpolicy", "no-referrer")
+            .attr("src", url);
+        var badges = parsePetBadges(fullPetName || altText);
+        var hasBadges = badges.neon || badges.mega || badges.fly || badges.ride;
+        if (!hasBadges) {
+            img.addClass(cls);
+            if (titleText) img.attr("title", titleText);
+            img.on("error", function() {
+                if (!this.dataset.fallbackApplied) {
+                    this.dataset.fallbackApplied = "1";
+                    this.src = "img/dog.png";
+                } else {
+                    $(this).remove();
+                }
+            });
+            return img;
+        }
+        var wrap = $('<div class="pet-thumb-wrap"></div>').addClass(cls);
+        if (titleText) wrap.attr("title", titleText);
+        img.on("error", function() {
+            if (!this.dataset.fallbackApplied) {
+                this.dataset.fallbackApplied = "1";
+                this.src = "img/dog.png";
+            } else {
+                wrap.remove();
+            }
+        });
+        wrap.append(img);
+        var badgeBar = $('<div class="pet-badges" aria-hidden="true"></div>');
+        if (badges.neon) badgeBar.append('<img class="pet-badge-icon" src="img/NeonIcon.webp" alt="">');
+        if (badges.mega) badgeBar.append('<img class="pet-badge-icon" src="img/MegaIcon.webp" alt="">');
+        if (badges.fly) badgeBar.append('<img class="pet-badge-icon" src="img/FlyIcon.webp" alt="">');
+        if (badges.ride) badgeBar.append('<img class="pet-badge-icon" src="img/RideIcon.webp" alt="">');
+        wrap.append(badgeBar);
+        return wrap;
+    }
+
+    function applyMatchVisibility() {
         if (publicmatches) {
-            $(".publicmatch").removeClass("hidden");
-            $(".mymatch").removeClass("hidden");
+            $(".match-row").not(".mymatch-completed").removeClass("hidden");
+            $(".mymatch-completed").addClass("hidden");
         } else {
             $(".publicmatch").addClass("hidden");
             $(".mymatch").removeClass("hidden");
         }
+    }
+
+    function toggleMatches() {
+        var nextLabel = $("#matchbtn").text() == "Active Matches" ? "My Matches" : "Active Matches";
+        $("#matchbtn").text(nextLabel);
+        publicmatches = nextLabel === "My Matches";
+        applyMatchVisibility();
+    }
+
+    function buildHistoryParticipantRow(coinClass, avatarUrl, username, itemsList, valueNum, isBot) {
+        var line = $('<div class="match-history-participant"></div>');
+        var coinLabel = coinClass === "coin-heads" ? "Heads" : "Tails";
+        line.append(
+            $('<span class="coin-badge"></span>')
+                .addClass(coinClass)
+                .attr("title", coinLabel)
+                .attr("aria-label", coinLabel)
+        );
+        if (isSafeAvatarUrl(avatarUrl)) {
+            line.append(createAvatarImg("match-avatar", avatarUrl, username || "Player"));
+        } else if (isBot) {
+            var initial = String(username || "B").trim().charAt(0).toUpperCase() || "B";
+            line.append($('<span class="match-bot-avatar" aria-hidden="true"></span>').text(initial));
+        }
+        line.append($('<div class="match-username"></div>').text(username || "Player"));
+
+        var itemsEl = $('<div class="match-history-items"></div>');
+        (Array.isArray(itemsList) ? itemsList : []).forEach(function(item) {
+            if (item && isSafeItemImageUrl(item.imageUrl)) {
+                var shortMatchPet = formatShortPetName(item.name || "Pet");
+                itemsEl.append(
+                    createPetImg("match-pet-img", item.imageUrl, shortMatchPet, shortMatchPet + " (" + formatValue(item.value) + ")", item.name || shortMatchPet)
+                );
+            }
+        });
+        line.append(itemsEl);
+        line.append($('<div class="match-history-value"></div>').text("Value: " + formatValue(valueNum)));
+        return line;
     }
 
     function upsertMatchRow(match) {
@@ -290,15 +421,56 @@
         var isMine = Boolean(myUserId && (Number(match.starterId) === Number(myUserId) || Number(match.playerId) === Number(myUserId)));
         var starterIsBlue = match.starterSide === 1;
 
-        if (isCompleted && !isMine) return; // Only show user's own completed matches under My Matches
+        if (isCompleted && !isMine) return;
 
         var row = $("<div></div>")
             .attr("id", rowId)
             .addClass("match-row")
             .addClass(isMine ? "mymatch" : "publicmatch");
 
-        if (!isMine && !publicmatches) {
-            row.addClass("hidden");
+        if (isCompleted) {
+            row.addClass("mymatch-completed");
+            var rowsWrap = $('<div class="match-history-rows"></div>');
+            rowsWrap.append(
+                buildHistoryParticipantRow(
+                    starterIsBlue ? "coin-heads" : "coin-tails",
+                    match.starterAvatarUrl,
+                    match.starterUsername || "Player",
+                    match.starterItems,
+                    match.starterValue,
+                    false
+                )
+            );
+            rowsWrap.append(
+                buildHistoryParticipantRow(
+                    starterIsBlue ? "coin-tails" : "coin-heads",
+                    match.playerAvatarUrl,
+                    match.playerUsername || "Bot",
+                    match.playerItems,
+                    match.playerValue,
+                    Number(match.playerId) === -1 || !isSafeAvatarUrl(match.playerAvatarUrl)
+                )
+            );
+
+            var winnerHeads = Number(match.winnerSide) === 1;
+            var winnerCoinWrap = $('<div class="match-winner-coin-wrap"></div>');
+            winnerCoinWrap.append(
+                $('<span class="coin-badge match-winner-coin"></span>')
+                    .addClass(winnerHeads ? "coin-heads" : "coin-tails")
+                    .attr("title", winnerHeads ? "Heads Won" : "Tails Won")
+                    .attr("aria-label", winnerHeads ? "Heads Won" : "Tails Won")
+            );
+
+            row.append(rowsWrap).append(winnerCoinWrap);
+            var anchor = $(".match-row").not(".mymatch-completed").last();
+            if (anchor.length) {
+                row.insertAfter(anchor);
+            } else {
+                row.insertAfter("#gamesheader");
+            }
+            $(".mymatch-completed").slice(5).remove();
+            applyMatchVisibility();
+            return;
         }
 
         var leftWrap = $('<div class="match-left-wrap"></div>');
@@ -312,73 +484,52 @@
                 .attr("aria-label", starterIsBlue ? "Heads" : "Tails")
         );
         if (isSafeAvatarUrl(match.starterAvatarUrl)) {
-            topSlot.append($('<img class="match-avatar" alt="Avatar">').attr("src", match.starterAvatarUrl));
+            var starterInit = String(match.starterUsername || "P").trim().charAt(0).toUpperCase() || "P";
+            topSlot.append(createAvatarImg("match-avatar", match.starterAvatarUrl, "Avatar", starterInit));
         }
         topSlot.append($('<div class="match-username"></div>').text(match.starterUsername || "Player"));
         leftCol.append(topSlot);
 
         var bottomSlot = $('<div class="match-slot"></div>');
-        if (isCompleted) {
-            var playerIsBlue = match.winnerSide !== undefined ? (match.winnerSide === 1 ? (match.winnerId === match.starterId ? starterIsBlue : !starterIsBlue) : !starterIsBlue) : !starterIsBlue;
-            bottomSlot.append(
-                $('<span class="coin-badge"></span>')
-                    .addClass(playerIsBlue ? "coin-heads" : "coin-tails")
-                    .attr("title", playerIsBlue ? "Heads" : "Tails")
-                    .attr("aria-label", playerIsBlue ? "Heads" : "Tails")
+        bottomSlot.append(
+            $('<span class="coin-badge"></span>')
+                .addClass(starterIsBlue ? "coin-tails" : "coin-heads")
+                .attr("title", starterIsBlue ? "Tails" : "Heads")
+                .attr("aria-label", starterIsBlue ? "Tails" : "Heads")
+        );
+
+        var minStr = formatValue(match.minJoinValue);
+        var maxStr = formatValue(match.maxJoinValue);
+        if (isMine) {
+            var actions = $('<div class="match-actions-inline"></div>');
+            actions.append(
+                $('<button type="button" class="btn-primary match-join-btn">Call Bot</button>').on("click", function() {
+                    callBot(match.id);
+                })
             );
-            if (isSafeAvatarUrl(match.playerAvatarUrl)) {
-                bottomSlot.append($('<img class="match-avatar" alt="Avatar">').attr("src", match.playerAvatarUrl));
-            }
-            var resultText = match.winnerId === myUserId ? "Won" : (match.winnerId === -1 && match.starterId === myUserId ? "Won" : "Lost");
-            var resultBadge = $('<span style="font-size:14px;font-weight:700;padding:2px 10px;border-radius:4px;"></span>')
-                .addClass(resultText === "Won" ? "owner-badge-owner" : "owner-badge-banned")
-                .text(resultText + " vs " + (match.playerUsername || "Bot"));
-            bottomSlot.append(resultBadge);
+            actions.append(
+                $('<button type="button" class="btn-secondary match-cancel-btn">Cancel</button>').on("click", function() {
+                    cancelMatch(match.id);
+                })
+            );
+            bottomSlot.append(actions);
         } else {
             bottomSlot.append(
-                $('<span class="coin-badge"></span>')
-                    .addClass(starterIsBlue ? "coin-tails" : "coin-heads")
-                    .attr("title", starterIsBlue ? "Tails" : "Heads")
-                    .attr("aria-label", starterIsBlue ? "Tails" : "Heads")
+                $('<button type="button" class="btn-primary match-join-btn"></button>')
+                    .text("Join Match (" + minStr + " - " + maxStr + ")")
+                    .on("click", function() {
+                        joinMatch(match.id, match.minJoinValue, match.maxJoinValue);
+                    })
             );
-
-            var minStr = formatValue(match.minJoinValue);
-            var maxStr = formatValue(match.maxJoinValue);
-            if (isMine) {
-                var actions = $('<div class="match-actions-inline"></div>');
-                actions.append(
-                    $('<button type="button" class="btn-primary match-join-btn">Call Bot</button>').on("click", function() {
-                        callBot(match.id);
-                    })
-                );
-                actions.append(
-                    $('<button type="button" class="btn-secondary match-cancel-btn">Cancel</button>').on("click", function() {
-                        cancelMatch(match.id);
-                    })
-                );
-                bottomSlot.append(actions);
-            } else {
-                bottomSlot.append(
-                    $('<button type="button" class="btn-primary match-join-btn"></button>')
-                        .text("Join Match (" + minStr + " - " + maxStr + ")")
-                        .on("click", function() {
-                            joinMatch(match.id, match.minJoinValue, match.maxJoinValue);
-                        })
-                );
-            }
         }
         leftCol.append(bottomSlot);
 
         var itemsWrap = $('<div class="match-items"></div>');
-        var allItems = isCompleted ? [...(match.starterItems || []), ...(match.playerItems || [])] : (match.starterItems || []);
-        allItems.forEach(function(item) {
+        (match.starterItems || []).forEach(function(item) {
             if (isSafeItemImageUrl(item.imageUrl)) {
                 var shortMatchPet = formatShortPetName(item.name || "Pet");
                 itemsWrap.append(
-                    $('<img class="match-pet-img">')
-                        .attr("src", item.imageUrl)
-                        .attr("alt", shortMatchPet)
-                        .attr("title", shortMatchPet + " (" + formatValue(item.value) + ")")
+                    createPetImg("match-pet-img", item.imageUrl, shortMatchPet, shortMatchPet + " (" + formatValue(item.value) + ")", item.name || shortMatchPet)
                 );
             }
         });
@@ -387,16 +538,12 @@
 
         var valBox = $('<div class="match-val-box"></div>');
         valBox.append($('<div class="match-val-label">Pot Value</div>'));
-        var totalPot = isCompleted ? formatValue((match.starterValue || 0) + (match.playerValue || 0)) : formatValue(match.starterValue);
-        valBox.append($('<div class="match-val-num"></div>').text(totalPot));
-        if (!isCompleted) {
-            var minStr = formatValue(match.minJoinValue);
-            var maxStr = formatValue(match.maxJoinValue);
-            valBox.append($('<div class="match-val-range"></div>').text("(" + minStr + " - " + maxStr + ")"));
-        }
+        valBox.append($('<div class="match-val-num"></div>').text(formatValue(match.starterValue)));
+        valBox.append($('<div class="match-val-range"></div>').text("(" + minStr + " - " + maxStr + ")"));
 
         row.append(leftWrap).append(valBox);
         row.insertAfter("#gamesheader");
+        applyMatchVisibility();
     }
 
     function upsertGiveawayRow(g) {
@@ -407,7 +554,7 @@
         var row = $("<div></div>").attr("id", rowId).addClass("giveaway-row");
         var left = $('<div class="giveaway-left"></div>');
         if (g.item && isSafeItemImageUrl(g.item.imageUrl)) {
-            left.append($('<img class="giveaway-img">').attr("src", g.item.imageUrl).attr("alt", g.item.name || "Pet"));
+            left.append(createPetImg("giveaway-img", g.item.imageUrl, g.item.name || "Pet", undefined, g.item.name || "Pet"));
         }
         var info = $('<div class="giveaway-info"></div>');
         info.append(
@@ -480,9 +627,22 @@
         .then(function(data) {
             $(".match-row").remove();
             if (!data || !Array.isArray(data.matches)) return;
-            for (var i = data.matches.length - 1; i >= 0; i--) {
-                upsertMatchRow(data.matches[i]);
+            var openList = data.matches.filter(function(m) { return m && m.status !== "completed"; });
+            var completedList = data.matches
+                .filter(function(m) { return m && m.status === "completed"; })
+                .sort(function(a, b) {
+                    return (Number(b.completedAt || b.createdAt) - Number(a.completedAt || a.createdAt)) || (b.id - a.id);
+                })
+                .slice(0, 5);
+
+            openList.sort(function(a, b) { return (Number(a.createdAt) - Number(b.createdAt)) || (a.id - b.id); });
+            for (var i = 0; i < openList.length; i++) {
+                upsertMatchRow(openList[i]);
             }
+            for (var j = completedList.length - 1; j >= 0; j--) {
+                upsertMatchRow(completedList[j]);
+            }
+            applyMatchVisibility();
         })
         .catch(function() {});
     }
@@ -683,6 +843,8 @@
         });
     }
 
+    var pendingMatchResultUser = null;
+
     function joinMatchOK(game_id, selectedItems) {
         Swal.fire({
             allowOutsideClick: false,
@@ -710,9 +872,7 @@
                     confirmButtonText: "OK"
                 });
             } else if (data.user) {
-                currentUser = data.user;
-                $("#profitValue").text(formatValue(data.user.profit));
-                renderInventory(data.user);
+                pendingMatchResultUser = data.user;
             }
         })
         .catch(function() {
@@ -749,9 +909,7 @@
                     confirmButtonText: "OK"
                 });
             } else if (data.user) {
-                currentUser = data.user;
-                $("#profitValue").text(formatValue(data.user.profit));
-                renderInventory(data.user);
+                pendingMatchResultUser = data.user;
             }
         })
         .catch(function() {
@@ -773,7 +931,7 @@
             var shortName = formatShortPetName(item.name || "Pet");
             var card = $('<div class="selitem-card"></div>').attr("id", "item-" + itemId);
             if (isSafeItemImageUrl(item.imageUrl) || isSafeAvatarUrl(item.imageUrl)) {
-                card.append($('<img class="selitem-img">').attr("src", item.imageUrl).attr("alt", shortName));
+                card.append(createPetImg("selitem-img", item.imageUrl, shortName, undefined, item.name || shortName));
             }
             card.append($('<div class="selitem-name"></div>').text(shortName));
             card.append($('<div class="selitem-val"></div>').text(formatValue(itemVal) + " Value"));
@@ -934,8 +1092,8 @@
         Swal.fire({
             title: 'Choose a Side',
             html: `<div style='display:flex;justify-content:space-around;flex-wrap:wrap;gap:14px;padding:6px 0;'>
-                    <button onclick='createMatchOK(1,items)' class="btn-primary" style="flex-direction:column;padding:12px 22px;"><span class="coin-badge coin-heads coin-picker-face" aria-hidden="true"></span><span>Heads</span></button>
-                    <button onclick='createMatchOK(0,items)' class="btn-primary" style="flex-direction:column;padding:12px 22px;"><span class="coin-badge coin-tails coin-picker-face" aria-hidden="true"></span><span>Tails</span></button>
+                    <button onclick='createMatchOK(1,items)' class="btn-primary side-pick-btn" style="flex-direction:column;padding:12px 22px;"><span class="coin-badge coin-heads coin-picker-face" aria-hidden="true"></span><span>Heads</span></button>
+                    <button onclick='createMatchOK(0,items)' class="btn-primary side-pick-btn" style="flex-direction:column;padding:12px 22px;"><span class="coin-badge coin-tails coin-picker-face" aria-hidden="true"></span><span>Tails</span></button>
                 </div>`,
             showCancelButton: true,
             showConfirmButton: false
@@ -959,7 +1117,24 @@
 </div>
 <script>
     var authToken = null;
+    var lastSocketAuth = null;
     var currentUser = null;
+
+    function syncSocketAuth(token) {
+        var nextToken = (typeof token === "string" && token.length > 0) ? token : null;
+        authToken = nextToken;
+        if (typeof socket === "undefined" || !socket) return;
+        if (lastSocketAuth !== nextToken) {
+            lastSocketAuth = nextToken;
+            socket.auth = nextToken ? { token: nextToken } : {};
+            if (socket.connected) {
+                socket.disconnect();
+            }
+            socket.connect();
+        } else if (!socket.connected) {
+            socket.connect();
+        }
+    }
 
     function escapeHtml(str) {
         return String(str)
@@ -984,6 +1159,29 @@
     var ownerSelectedUserId = null;
     var ownerActiveTab = "logs";
     var ownerPetsCache = [];
+    var ownerSelectedBaseId = "";
+    var ownerSearchQuery = "";
+    var ownerSearchTimer = null;
+    var ownerVariantState = { tier: "reg", fly: true, ride: true };
+
+    function getUserAvatarSrc(user) {
+        if (!user) return "";
+        if (isSafeAvatarUrl(user.avatarUrl)) return user.avatarUrl;
+        if (user.userId) return "/api/avatar/" + Math.floor(Math.abs(Number(user.userId)));
+        return "";
+    }
+
+    function syncUserAvatarElements() {
+        if (!currentUser) return;
+        var src = getUserAvatarSrc(currentUser);
+        if (src) {
+            $("#userAvatarImg").removeData("avFallback").removeAttr("data-av-fallback");
+            if (document.getElementById("userAvatarImg")) {
+                delete document.getElementById("userAvatarImg").dataset.avFallback;
+            }
+            $("#userAvatarImg").attr("src", src).removeClass("hidden");
+        }
+    }
 
     function showCoinflipView() {
         closeMobileDrawers();
@@ -1008,11 +1206,7 @@
         $("#inventoryView").removeClass("hidden");
         $(".leftsidebar").addClass("inv-sidebar-hidden");
         $(".main").addClass("main-no-left");
-        if (isSafeAvatarUrl(currentUser.avatarUrl)) {
-            $("#userAvatarImg").attr("src", currentUser.avatarUrl).removeClass("hidden");
-        } else {
-            $("#userAvatarImg").addClass("hidden");
-        }
+        syncUserAvatarElements();
         renderInventory(currentUser);
     }
 
@@ -1024,9 +1218,7 @@
         $("#ownerView").removeClass("hidden");
         $(".leftsidebar").addClass("inv-sidebar-hidden");
         $(".main").addClass("main-no-left");
-        if (isSafeAvatarUrl(currentUser.avatarUrl)) {
-            $("#userAvatarImg").attr("src", currentUser.avatarUrl).removeClass("hidden");
-        }
+        syncUserAvatarElements();
         loadOwnerOverview();
     }
 
@@ -1097,8 +1289,8 @@
 
     function loadOwnerPets(query) {
         ownerFetch("/api/admin/pets?q=" + encodeURIComponent(query || "")).then(function(res) {
-            if (res.ok && res.data && Array.isArray(res.data.pets)) {
-                ownerPetsCache = res.data.pets;
+            if (res.ok && res.data && Array.isArray(res.data.petGroups)) {
+                ownerPetsCache = res.data.petGroups;
                 renderOwnerPetOptions();
             }
         });
@@ -1114,7 +1306,7 @@
             ["Open Giveaways", s.openGiveaways],
             ["Banned", s.bannedUsers],
             ["Muted", s.mutedUsers],
-            ["Synced Pets", s.syncedPets]
+            ["Synced Pets", (s.syncedBasePets || s.syncedPets || 0)]
         ].forEach(function(pair) {
             var card = $('<div class="owner-stat-card"></div>');
             card.append($('<span class="owner-stat-label"></span>').text(pair[0]));
@@ -1173,7 +1365,7 @@
                 });
             var left = $('<div style="display:flex;align-items:center;gap:8px;min-width:0;"></div>');
             if (isSafeAvatarUrl(u.avatarUrl)) {
-                left.append($('<img class="match-avatar" alt="">').attr("src", u.avatarUrl));
+                left.append(createAvatarImg("match-avatar", u.avatarUrl, ""));
             }
             var info = $('<div style="min-width:0;"></div>');
             info.append($('<div style="font-weight:700;color:#fff;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>').text(u.username));
@@ -1190,15 +1382,103 @@
         });
     }
 
+    function getOwnerVariantCode() {
+        var t = ownerVariantState.tier;
+        var f = ownerVariantState.fly;
+        var r = ownerVariantState.ride;
+        if (t === "mega") {
+            if (f && r) return "mfr";
+            if (f) return "mf";
+            if (r) return "mr";
+            return "m";
+        }
+        if (t === "neon") {
+            if (f && r) return "nfr";
+            if (f) return "nf";
+            if (r) return "nr";
+            return "n";
+        }
+        if (f && r) return "fr";
+        if (f) return "f";
+        if (r) return "r";
+        return "np";
+    }
+
+    function applyVariantCodeToState(code) {
+        ownerVariantState.tier = code.indexOf("m") === 0 ? "mega" : code.indexOf("n") === 0 && code !== "np" ? "neon" : "reg";
+        ownerVariantState.fly = code.indexOf("f") !== -1;
+        ownerVariantState.ride = code.indexOf("r") !== -1;
+    }
+
+    function getSelectedOwnerGroup() {
+        var baseId = $("#ownerPetSelect").val();
+        return ownerPetsCache.find(function(g) { return g.baseId === baseId; }) || ownerPetsCache[0] || null;
+    }
+
+    function refreshOwnerVariantPreview(autoPickAvailable) {
+        var group = getSelectedOwnerGroup();
+        var previewEl = $("#ownerVariantPreview");
+        var giveBtn = $("#ownerGivePetBtn");
+        $(".owner-var-tier-btn").removeClass("is-active");
+        $('.owner-var-tier-btn[data-tier="' + ownerVariantState.tier + '"]').addClass("is-active");
+        $(".owner-var-fly-btn").toggleClass("is-active", Boolean(ownerVariantState.fly));
+        $(".owner-var-ride-btn").toggleClass("is-active", Boolean(ownerVariantState.ride));
+
+        if (!group || !group.variants) {
+            previewEl.text("No pets loaded").css("color", "#8c96ad");
+            giveBtn.prop("disabled", true).data("catalogId", "");
+            return;
+        }
+
+        var code = getOwnerVariantCode();
+        var chosen = group.variants[code];
+        if (!chosen && autoPickAvailable) {
+            var order = ["fr", "nfr", "mfr", "r", "f", "np", "nr", "nf", "n", "mr", "mf", "m"];
+            for (var i = 0; i < order.length; i++) {
+                if (group.variants[order[i]]) {
+                    applyVariantCodeToState(order[i]);
+                    code = order[i];
+                    chosen = group.variants[code];
+                    $(".owner-var-tier-btn").removeClass("is-active");
+                    $('.owner-var-tier-btn[data-tier="' + ownerVariantState.tier + '"]').addClass("is-active");
+                    $(".owner-var-fly-btn").toggleClass("is-active", Boolean(ownerVariantState.fly));
+                    $(".owner-var-ride-btn").toggleClass("is-active", Boolean(ownerVariantState.ride));
+                    break;
+                }
+            }
+        }
+
+        if (chosen) {
+            previewEl
+                .text(formatShortPetName(chosen.name) + " • " + formatValue(chosen.value) + " Val")
+                .css("color", "#1ae9b7");
+            giveBtn.prop("disabled", false).data("catalogId", chosen.catalogId);
+        } else {
+            previewEl.text("Under 1 Val (Unavailable)").css("color", "#f87171");
+            giveBtn.prop("disabled", true).data("catalogId", "");
+        }
+    }
+
     function renderOwnerPetOptions() {
         var select = $("#ownerPetSelect");
         if (!select.length) return;
-        var prev = select.val();
+        var prev = ownerSelectedBaseId || String(select.val() || "");
         select.empty();
-        ownerPetsCache.forEach(function(p) {
-            select.append($('<option></option>').attr("value", p.catalogId).text(formatShortPetName(p.name) + " (" + formatValue(p.value) + " Val)"));
+        ownerPetsCache.forEach(function(g) {
+            select.append($('<option></option>').attr("value", g.baseId).text(g.name + " (up to " + formatValue(g.maxValue) + " Val)"));
         });
-        if (prev) select.val(prev);
+        if (prev && ownerPetsCache.some(function(g) { return g.baseId === prev; })) {
+            select.val(prev);
+            ownerSelectedBaseId = prev;
+            refreshOwnerVariantPreview(false);
+        } else if (ownerPetsCache[0]) {
+            ownerSelectedBaseId = ownerPetsCache[0].baseId;
+            select.val(ownerSelectedBaseId);
+            refreshOwnerVariantPreview(true);
+        } else {
+            ownerSelectedBaseId = "";
+            refreshOwnerVariantPreview(false);
+        }
     }
 
     function renderOwnerUserDetail() {
@@ -1227,7 +1507,7 @@
                     ownerBanUser(u.userId, false, "");
                 }));
             } else {
-                modBtns.append($('<button type="button" class="btn-secondary" style="padding:6px 12px;font-size:12px;background:#dc2626;">Ban</button>').on("click", function() {
+                modBtns.append($('<button type="button" class="btn-secondary" style="padding:6px 12px;font-size:12px;border-color:#f87171;color:#f87171;">Ban</button>').on("click", function() {
                     Swal.fire({ title: "Ban " + u.username + "?", input: "text", inputPlaceholder: "Reason (optional)", showCancelButton: true, confirmButtonText: "Ban" }).then(function(r) {
                         if (r.isConfirmed) ownerBanUser(u.userId, true, r.value || "");
                     });
@@ -1252,23 +1532,77 @@
         }
         box.append(top);
 
-        // Give pet controls
+        // Give pet controls with Neon / Mega / Fly / Ride picker
         var giveRow = $('<div class="owner-toolbar" style="border-top:1px solid #2b3245;padding-top:12px;"></div>');
-        var searchIn = $('<input type="text" class="owner-input" placeholder="Search pet to give..." style="width:170px;">').on("input", function() {
-            loadOwnerPets($(this).val());
+        var searchIn = $('<input type="text" class="owner-input" placeholder="Search pet to give..." style="width:170px;">')
+            .val(ownerSearchQuery)
+            .on("input", function() {
+                var val = String($(this).val() || "");
+                ownerSearchQuery = val;
+                if (ownerSearchTimer) clearTimeout(ownerSearchTimer);
+                ownerSearchTimer = setTimeout(function() {
+                    loadOwnerPets(val);
+                }, 160);
+            });
+        var petSelect = $('<select id="ownerPetSelect" class="owner-select" style="flex:1;min-width:190px;min-height:40px;"></select>').on("change", function() {
+            ownerSelectedBaseId = String($(this).val() || "");
+            var grp = getSelectedOwnerGroup();
+            var curCode = getOwnerVariantCode();
+            var missingVariant = !grp || !grp.variants || !grp.variants[curCode];
+            refreshOwnerVariantPreview(missingVariant);
         });
-        var petSelect = $('<select id="ownerPetSelect" class="owner-select" style="flex:1;min-width:190px;"></select>');
-        var countIn = $('<input id="ownerPetCount" type="number" min="1" max="25" value="1" class="owner-input" style="width:62px;">');
-        var giveBtn = $('<button type="button" class="btn-primary" style="padding:7px 14px;font-size:13px;">Give Pet</button>').on("click", function() {
-            ownerGivePet(u.userId, $("#ownerPetSelect").val(), Number($("#ownerPetCount").val()) || 1);
+        var countIn = $('<input id="ownerPetCount" type="number" min="1" max="25" value="1" class="owner-input" style="width:64px;min-height:40px;">');
+        var giveBtn = $('<button id="ownerGivePetBtn" type="button" class="btn-primary" style="padding:8px 16px;font-size:14px;min-height:40px;">Give Pet</button>').on("click", function() {
+            var catId = $(this).data("catalogId");
+            if (catId) {
+                ownerGivePet(u.userId, catId, Number($("#ownerPetCount").val()) || 1);
+            }
         });
-        var clearBtn = $('<button type="button" class="btn-secondary" style="padding:7px 12px;font-size:13px;">Clear Inv</button>').on("click", function() {
+        var clearBtn = $('<button type="button" class="btn-secondary" style="padding:8px 14px;font-size:14px;min-height:40px;">Clear Inv</button>').on("click", function() {
             Swal.fire({ title: "Clear " + u.username + "'s inventory?", icon: "warning", showCancelButton: true, confirmButtonText: "Clear" }).then(function(r) {
                 if (r.isConfirmed) ownerClearInventory(u.userId);
             });
         });
         giveRow.append(searchIn, petSelect, countIn, giveBtn, clearBtn);
-        box.append(giveRow);
+
+        var varBar = $('<div class="owner-variant-bar"></div>');
+        var tierGroup = $('<div class="owner-var-group"></div>');
+        [
+            { key: "reg", label: "Normal", cls: "", icon: "" },
+            { key: "neon", label: "Neon", cls: "is-neon", icon: "img/NeonIcon.webp" },
+            { key: "mega", label: "Mega", cls: "is-mega", icon: "img/MegaIcon.webp" }
+        ].forEach(function(t) {
+            var btn = $('<button type="button" class="owner-var-btn owner-var-tier-btn"></button>')
+                .addClass(t.cls)
+                .attr("data-tier", t.key)
+                .on("click", function() {
+                    ownerVariantState.tier = t.key;
+                    refreshOwnerVariantPreview(false);
+                });
+            if (t.icon) {
+                btn.append($('<img class="owner-var-btn-icon" alt="">').attr("src", t.icon));
+            }
+            btn.append($('<span></span>').text(t.label));
+            tierGroup.append(btn);
+        });
+        var potGroup = $('<div class="owner-var-group"></div>');
+        var flyBtn = $('<button type="button" class="owner-var-btn owner-var-fly-btn is-fly"></button>')
+            .append('<img class="owner-var-btn-icon" src="img/FlyIcon.webp" alt=""><span>Fly</span>')
+            .on("click", function() {
+                ownerVariantState.fly = !ownerVariantState.fly;
+                refreshOwnerVariantPreview(false);
+            });
+        var rideBtn = $('<button type="button" class="owner-var-btn owner-var-ride-btn is-ride"></button>')
+            .append('<img class="owner-var-btn-icon" src="img/RideIcon.webp" alt=""><span>Ride</span>')
+            .on("click", function() {
+                ownerVariantState.ride = !ownerVariantState.ride;
+                refreshOwnerVariantPreview(false);
+            });
+        potGroup.append(flyBtn, rideBtn);
+        var previewEl = $('<span id="ownerVariantPreview" class="owner-var-preview"></span>');
+        varBar.append(tierGroup, potGroup, previewEl);
+
+        box.append(giveRow, varBar);
         renderOwnerPetOptions();
 
         // Inventory items
@@ -1280,7 +1614,8 @@
                 var card = $('<div class="owner-inv-item"></div>');
                 var left = $('<div style="display:flex;align-items:center;gap:8px;min-width:0;"></div>');
                 if (isSafeItemImageUrl(item.imageUrl)) {
-                    left.append($('<img style="width:32px;height:32px;object-fit:contain;" alt="">').attr("src", item.imageUrl));
+                    var ownerPetImg = createPetImg("owner-pet-img", item.imageUrl, formatShortPetName(item.name), item.name, item.name);
+                    left.append(ownerPetImg);
                 }
                 var txt = $('<div style="min-width:0;"></div>');
                 txt.append($('<div style="font-size:12px;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>').text(formatShortPetName(item.name)));
@@ -1468,7 +1803,7 @@
                 var shortName = formatShortPetName(item.name || "Item");
                 var card = $("<div class=\"inv-card\"></div>");
                 if (isSafeItemImageUrl(item.imageUrl) || isSafeAvatarUrl(item.imageUrl)) {
-                    card.append($("<img class=\"inv-card-img\">").attr("src", item.imageUrl).attr("alt", shortName));
+                    card.append(createPetImg("inv-card-img", item.imageUrl, shortName, undefined, item.name || shortName));
                 }
                 var body = $("<div class=\"inv-card-body\"></div>");
                 var info = $("<div class=\"inv-card-info\"></div>");
@@ -1494,11 +1829,16 @@
         }
     }
 
-    function applyLoggedInUI(user, keepView) {
+    function applyLoggedInUI(user, keepView, socketToken) {
         currentUser = user;
+        if (typeof socketToken === "string" && socketToken.length > 0) {
+            syncSocketAuth(socketToken);
+        }
         $("#loginBtn").addClass("hidden");
         $("#inventoryBtn").removeClass("hidden");
-        if (user && user.isOwner) {
+        var isOwner = Boolean(user && user.isOwner);
+        document.body.classList.toggle("is-owner", isOwner);
+        if (isOwner) {
             $("#ownerBtn").removeClass("hidden");
         } else {
             $("#ownerBtn").addClass("hidden");
@@ -1507,19 +1847,25 @@
         $("#profitValue").text(formatValue(user.profit));
         $("#profitDisplay").removeClass("hidden");
         $("#matchbtn").removeClass("hidden");
-        if (isSafeAvatarUrl(user.avatarUrl)) {
-            $("#userAvatarImg").attr("src", user.avatarUrl);
+        var avatarSrc = getUserAvatarSrc(user);
+        if (avatarSrc) {
+            $("#userAvatarImg").attr("src", avatarSrc);
         }
         renderInventory(user);
         loadMatches();
         if (!keepView) {
             showCoinflipView();
+        } else if (!$("#inventoryView").hasClass("hidden") || !$("#ownerView").hasClass("hidden")) {
+            syncUserAvatarElements();
         }
     }
 
     function applyLoggedOutUI() {
-        authToken = null;
+        syncSocketAuth(null);
         currentUser = null;
+        publicmatches = true;
+        document.body.classList.remove("is-owner");
+        $("#matchbtn").text("My Matches");
         $("#ownerBtn").addClass("hidden");
         $("#ownerView").addClass("hidden");
         $("#inventoryBtn").addClass("hidden");
@@ -1563,75 +1909,25 @@
                     if (data.status === "verified" && data.user) {
                         verifiedInModal = true;
                         activePendingUser = null;
-                        authToken = null;
-                        applyLoggedInUI(data.user);
+                        applyLoggedInUI(data.user, false, data.socketToken || null);
                         return true;
-                    }
-                    if (data.status === "verify" && data.mode === "avatar" && data.item && data.item.id && data.item.name) {
-                        activePendingUser = String(data.username || username || "").trim().toLowerCase();
-                        var safeItemName = escapeHtml(data.item.name);
-                        var rawUrl = String(data.item.url || "");
-                        var safeItemUrl = /^https:\/\/www\.roblox\.com\/catalog\/\d+$/.test(rawUrl)
-                            ? rawUrl
-                            : ("https://www.roblox.com/catalog/" + Math.floor(Math.abs(Number(data.item.id) || 0)));
-                        var avatarNotFoundNote = data.notFound
-                            ? "<div style=\"color:#f87171;margin-bottom:8px;font-size:13px;\">Item not detected on your avatar yet. Equip it on Roblox and click Login again.</div>"
-                            : "";
-                        Swal.showValidationMessage(
-                            "<div style=\"text-align:left;line-height:1.5;font-size:14px;\">" +
-                            avatarNotFoundNote +
-                            "<div>Please equip this free item on your ROBLOX avatar so we can confirm this is you:</div>" +
-                            "<div style=\"margin:12px 0;font-weight:700;\"><a href=\"" + safeItemUrl + "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#1ae9b7;text-decoration:underline;\">" + safeItemName + "</a></div>" +
-                            "<div style=\"font-size:13px;color:#cbd5e1;\">After equipping it, click Login again. By signing up to BloxLuck, you agree to our Terms of Service.</div>" +
-                            "</div>"
-                        );
-                        return false;
                     }
                     if (data.status === "verify" && data.phrase) {
                         activePendingUser = String(data.username || username || "").trim().toLowerCase();
                         var safePhrase = escapeHtml(data.phrase);
-                        var bioSupported = Boolean(data.bioSupported);
-                        var targetPlace = data.targetPlace && data.targetPlace.universeId ? data.targetPlace : null;
-                        var rawConfigUrl = targetPlace ? String(targetPlace.configureUrl || "") : "https://create.roblox.com/dashboard/creations";
-                        var safeConfigUrl = /^https:\/\/create\.roblox\.com\/dashboard\/creations(\/experiences\/\d+\/configure)?$/.test(rawConfigUrl)
-                            ? rawConfigUrl
-                            : "https://create.roblox.com/dashboard/creations";
-                        var targetLabel = targetPlace
-                            ? ("Open \"" + escapeHtml(targetPlace.name || "Starter Place") + "\" Settings")
-                            : "Open Roblox Creator Hub";
 
                         var notFoundNote = data.unavailableReason
                             ? "<div style=\"color:#fbbf24;margin-bottom:8px;font-size:13px;\">" + escapeHtml(data.unavailableReason) + "</div>"
                             : (data.notFound
-                                ? "<div style=\"color:#f87171;margin-bottom:8px;font-size:13px;\">" +
-                                  (bioSupported
-                                      ? "Code not found in your ROBLOX Profile Bio or Experience Description yet. Save it and click Login again."
-                                      : (targetPlace
-                                          ? "Code not found in your ROBLOX Experience Description yet. Save it and click Login again."
-                                          : "No public ROBLOX Experience description with that code was found yet. Set your starter Experience to Public, save the code in its Description, and click Login again.")) +
-                                  "</div>"
+                                ? "<div style=\"color:#f87171;margin-bottom:8px;font-size:13px;\">Outfit with this code not found on your Roblox Avatar yet. Save it and click Login again.</div>"
                                 : "");
-
-                        var instructionText = bioSupported
-                            ? "Please put this code into your ROBLOX Profile Bio or Experience Description so we can confirm this is you:"
-                            : (targetPlace
-                                ? "Please put this code into your ROBLOX Experience Description so we can confirm this is you:"
-                                : "Set your starter ROBLOX Experience to Public and put this code into its Description so we can confirm this is you:");
-
-                        var helperLinkHtml = bioSupported
-                            ? ""
-                            : ("<div style=\"margin-bottom:10px;font-size:13px;\">" +
-                               "<a href=\"" + safeConfigUrl + "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#1ae9b7;text-decoration:underline;font-weight:600;\">" + targetLabel + "</a>" +
-                               "<span style=\"color:#94a3b8;\"> — paste in Description, Save, then click Login.</span>" +
-                               "</div>");
 
                         Swal.showValidationMessage(
                             "<div style=\"text-align:left;line-height:1.5;font-size:14px;\">" +
                             notFoundNote +
-                            "<div>" + instructionText + "</div>" +
+                            "<div>Save a Roblox Outfit (Avatar &rarr; Characters / Creations) with this exact name so we can confirm this is you:</div>" +
                             "<div style=\"margin:12px 0;font-weight:700;color:#fff;user-select:all;\">" + safePhrase + "</div>" +
-                            helperLinkHtml +
-                            "<div style=\"font-size:13px;color:#cbd5e1;\">By signing up to BloxLuck, you agree to our Terms of Service.</div>" +
+                            "<div style=\"font-size:13px;color:#cbd5e1;\">After saving the outfit on Roblox, click Login again (you can delete it once logged in). By signing up to BloxLuck, you agree to our Terms of Service.</div>" +
                             "</div>"
                         );
                         return false;
@@ -1668,7 +1964,7 @@
         })
         .then(function(data) {
             if (data && data.user) {
-                applyLoggedInUI(data.user, keepView);
+                applyLoggedInUI(data.user, keepView, data.socketToken || null);
             } else {
                 loadMatches();
             }
@@ -1715,7 +2011,8 @@
 <script>
     var socket = io({
         withCredentials: true,
-        transports: ["polling", "websocket"]
+        transports: ["polling", "websocket"],
+        auth: authToken ? { token: authToken } : {}
     });
     var renderedChatIds = new Set();
 
@@ -1734,16 +2031,13 @@
             element.attr("data-chat-id", msg.id);
         }
         if (isSafeAvatarUrl(thumbnail)) {
-            element.append($("<img class=\"userthumb\" alt=\"\">").attr("src", thumbnail));
+            element.append(createAvatarImg("userthumb", thumbnail, ""));
         }
         var text = $('<div></div>');
         var nameEl = $("<div></div>")
             .addClass("name")
             .addClass(rank == 3 ? "server" : rank == 2 ? "owner" : rank == 1 ? "mod" : "")
             .text(displayname);
-        if (rank == 2) {
-            nameEl.append($('<span class="owner-chat-tag">OWNER</span>'));
-        }
         text.append(nameEl);
         text.append($("<div class='msg'></div>").text(textContent));
         element.append(text);
@@ -1793,17 +2087,10 @@
         });
     });
 
-    $("#chatform").submit(function() {
+    $("#chatform").submit(function(e) {
+        e.preventDefault();
         var msgInput = $("#chatmsg");
         var text = String(msgInput.val() || "").trim();
-        if (!socket.connected) {
-            Swal.fire({
-                titleText: "Error",
-                text: "You are not connected to the chat",
-                icon: "error"
-            });
-            return false;
-        }
         if (!currentUser) {
             Swal.fire({
                 titleText: "Error",
@@ -1815,7 +2102,10 @@
         if (!text) {
             return false;
         }
-        socket.emit("chat message", text);
+        if (!socket.connected) {
+            socket.connect();
+        }
+        socket.emit("chat message", { message: text, token: authToken || undefined });
         msgInput.val("");
         return false;
     });
@@ -1830,7 +2120,7 @@
     });
     
     socket.on("delete game", function(data) {
-        $("#game" + data).remove();
+        $("#game" + data).not(".mymatch-completed").remove();
     });
 
     socket.on("new game", function(data) {
@@ -1890,9 +2180,55 @@
     });
 
     socket.on("game played", function(data) {
+        if (!data) return;
         var activeUserId = currentUser ? currentUser.userId : false;
-        if (activeUserId && (activeUserId == data["starter_id"] || activeUserId == data["player_id"])) {
+        var isParticipant = Boolean(
+            activeUserId && (Number(activeUserId) === Number(data["starter_id"]) || Number(activeUserId) === Number(data["player_id"]))
+        );
+
+        $("#game" + data["game_id"]).remove();
+
+        if (isParticipant) {
             var landedHeads = Number(data["winner_side"]) === 1;
+            var spinHandled = false;
+            var fallbackTimer = null;
+
+            function finishMatchSpin() {
+                if (spinHandled) return;
+                spinHandled = true;
+                if (fallbackTimer) {
+                    clearTimeout(fallbackTimer);
+                    fallbackTimer = null;
+                }
+                Swal.close();
+                if (pendingMatchResultUser && Number(pendingMatchResultUser.userId) === Number(activeUserId)) {
+                    currentUser = pendingMatchResultUser;
+                    $("#profitValue").text(formatValue(pendingMatchResultUser.profit));
+                    renderInventory(pendingMatchResultUser);
+                    pendingMatchResultUser = null;
+                } else {
+                    restoreSession(true);
+                }
+                if (data.match) {
+                    upsertMatchRow(data.match);
+                }
+                if (data[`${data['winner_side'] == data['starter_side'] ? 'starter' : 'player'}_id`] == activeUserId) {
+                    Swal.fire({
+                        title: 'Winner!',
+                        text: 'You Won This Game.',
+                        icon: 'success',
+                        confirmButtonText: 'Continue'
+                    });
+                } else {
+                    Swal.fire({
+                        title: 'Loser :(',
+                        text: 'You lost This Game.',
+                        icon: 'warning',
+                        confirmButtonText: 'Continue'
+                    });
+                }
+            }
+
             Swal.close();
             Swal.fire({
                 iconHtml: `<div class="coin-stage">
@@ -1905,32 +2241,17 @@
                 showConfirmButton: false,
                 background: "#ffffff00",
                 allowOutsideClick: false,
-                allowEscapeKey: false
-            });
-            setTimeout(() => {
-                Swal.close();
-                if (data[`${data['winner_side'] == data['starter_side'] ? 'starter' : 'player'}_id`] == activeUserId) {
-                    Swal.fire({
-                        title: 'Winner!',
-                        text: 'You Won This Game.',
-                        icon: 'success',
-                        confirmButtonText: 'Continue'
-                    }).then(function() {
-                        restoreSession(true);
-                    });
-                } else {
-                    Swal.fire({
-                        title: 'Loser :(',
-                        text: 'You lost This Game.',
-                        icon: 'warning',
-                        confirmButtonText: 'Continue'
-                    }).then(function() {
-                        restoreSession(true);
-                    });
+                allowEscapeKey: false,
+                didOpen: function(popup) {
+                    var coinEl = popup.querySelector(".coin");
+                    if (coinEl) {
+                        coinEl.addEventListener("animationend", function() {
+                            setTimeout(finishMatchSpin, 180);
+                        }, { once: true });
+                    }
                 }
-            }, 5500);
-        } else {
-            $("#game" + data["game_id"]).remove();
+            });
+            fallbackTimer = setTimeout(finishMatchSpin, 6500);
         }
     });
 
@@ -1969,28 +2290,49 @@
     function openLeaderboard() {
         Swal.fire({
             title: 'Top Coinflippers',
-            html: `
-                <div style="max-height: 320px; overflow-y: auto; text-align: left; padding: 4px 8px; font-family: inherit;">
-                    <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
-                        <thead>
-                            <tr style="border-bottom: 1px solid #2b3245; color: #8c96ad;">
-                                <th style="padding: 8px 4px; text-align: left;">#</th>
-                                <th style="padding: 8px; text-align: left;">Player</th>
-                                <th style="padding: 8px; text-align: right;">Total Wagered</th>
-                                <th style="padding: 8px; text-align: right;">Wins</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td colspan="4" style="padding: 28px 8px; text-align: center; color: #8c96ad;">
-                                    No leaderboard data yet.
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            `,
-            confirmButtonText: 'Close'
+            html: '<div id="leaderboardBody" style="max-height:340px;overflow-y:auto;text-align:left;padding:6px 4px;font-family:inherit;color:#8c96ad;">Loading leaderboard...</div>',
+            confirmButtonText: 'Close',
+            didOpen: function() {
+                fetch("/api/leaderboard", { method: "GET", credentials: "same-origin" })
+                    .then(function(res) { return res.json(); })
+                    .then(function(data) {
+                        var wrap = $("#leaderboardBody").empty();
+                        var rows = data && Array.isArray(data.leaderboard) ? data.leaderboard : [];
+                        var table = $('<table style="width:100%;border-collapse:collapse;font-size:14px;"></table>');
+                        table.append(
+                            '<thead><tr style="border-bottom:1px solid #2b3245;color:#8c96ad;">' +
+                            '<th style="padding:8px 4px;text-align:left;">#</th>' +
+                            '<th style="padding:8px;text-align:left;">Player</th>' +
+                            '<th style="padding:8px;text-align:right;">Total Wagered</th>' +
+                            '<th style="padding:8px;text-align:right;">Wins</th>' +
+                            '</tr></thead>'
+                        );
+                        var tbody = $('<tbody></tbody>');
+                        if (rows.length === 0) {
+                            tbody.append('<tr><td colspan="4" style="padding:28px 8px;text-align:center;color:#8c96ad;">No leaderboard data yet.</td></tr>');
+                        } else {
+                            rows.forEach(function(entry, idx) {
+                                var tr = $('<tr style="border-bottom:1px solid #1f2536;"></tr>');
+                                tr.append($('<td style="padding:9px 4px;font-weight:800;color:#1ae9b7;"></td>').text("#" + (idx + 1)));
+                                var playerTd = $('<td style="padding:9px 8px;"></td>');
+                                var playerFlex = $('<div style="display:flex;align-items:center;gap:8px;"></div>');
+                                var avSrc = isSafeAvatarUrl(entry.avatarUrl) ? entry.avatarUrl : ("/api/avatar/" + Math.floor(Math.abs(Number(entry.userId) || 0)));
+                                playerFlex.append(createAvatarImg("match-avatar", avSrc, ""));
+                                playerFlex.append($('<span style="font-weight:700;color:#fff;"></span>').text(entry.username || "Player"));
+                                playerTd.append(playerFlex);
+                                tr.append(playerTd);
+                                tr.append($('<td style="padding:9px 8px;text-align:right;font-weight:700;color:#fff;"></td>').text(formatValue(entry.totalWagered) + " Val"));
+                                tr.append($('<td style="padding:9px 8px;text-align:right;font-weight:700;color:#1ae9b7;"></td>').text(String(entry.wins || 0)));
+                                tbody.append(tr);
+                            });
+                        }
+                        table.append(tbody);
+                        wrap.append(table);
+                    })
+                    .catch(function() {
+                        $("#leaderboardBody").text("Could not load leaderboard right now.");
+                    });
+            }
         });
     }
 
@@ -1999,8 +2341,8 @@
             title: 'Frequently Asked Questions',
             html: `
                 <div style="max-height: 320px; overflow-y: auto; text-align: left; padding: 6px 10px; font-size: 14px; line-height: 1.5;">
-                    <p><strong style="color: #1ae9b7;">Q: What is BloxLuck?</strong><br>A: BloxLuck is the first MM2 coinflipping platform where you can deposit items and flip against other players in real-time.</p>
-                    <p style="margin-top: 12px;"><strong style="color: #1ae9b7;">Q: How do I create or join a match?</strong><br>A: Click "Login", select items from your inventory, choose your side (Red or Blue), and enter the match.</p>
+                    <p><strong style="color: #1ae9b7;">Q: What is BloxLuck?</strong><br>A: BloxLuck is the first Adopt Me coinflipping platform where you can deposit items and flip against other players in real-time.</p>
+                    <p style="margin-top: 12px;"><strong style="color: #1ae9b7;">Q: How do I create or join a match?</strong><br>A: Click "Login", select items from your inventory, choose your side (Heads or Tails), and enter the match.</p>
                     <p style="margin-top: 12px;"><strong style="color: #1ae9b7;">Q: What are the bet value limits?</strong><br>A: The minimum match value is 1. You can bet up to 8 items per game.</p>
                     <p style="margin-top: 12px;"><strong style="color: #1ae9b7;">Q: Is it provably fair?</strong><br>A: Yes! Every flip uses cryptographic hashing with server and client seeds.</p>
                 </div>
@@ -2047,19 +2389,37 @@
                 <div style="display: flex; flex-direction: column; gap: 10px; padding: 6px 4px; font-size: 14px;">
                     <div style="background: #13161e; padding: 12px 14px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
                         <span style="color: #8c96ad;">Total Matches:</span>
-                        <strong style="color: #fff; font-size: 16px;">0</strong>
+                        <strong id="statTotalMatches" style="color: #fff; font-size: 16px;">...</strong>
                     </div>
                     <div style="background: #13161e; padding: 12px 14px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
                         <span style="color: #8c96ad;">Total Value Flipped:</span>
-                        <strong style="color: #1ae9b7; font-size: 16px;">0 Val</strong>
+                        <strong id="statValueFlipped" style="color: #1ae9b7; font-size: 16px;">...</strong>
                     </div>
                     <div style="background: #13161e; padding: 12px 14px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
                         <span style="color: #8c96ad;">Registered Players:</span>
-                        <strong style="color: #fff; font-size: 16px;">0</strong>
+                        <strong id="statPlayers" style="color: #fff; font-size: 16px;">...</strong>
+                    </div>
+                    <div style="background: #13161e; padding: 12px 14px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
+                        <span style="color: #8c96ad;">Open Matches:</span>
+                        <strong id="statOpenMatches" style="color: #fff; font-size: 16px;">...</strong>
                     </div>
                 </div>
             `,
-            confirmButtonText: 'Done'
+            confirmButtonText: 'Done',
+            didOpen: function() {
+                fetch("/api/stats", { method: "GET", credentials: "same-origin" })
+                    .then(function(res) { return res.json(); })
+                    .then(function(data) {
+                        $("#statTotalMatches").text(String(formatValue(data && data.totalMatches)));
+                        $("#statValueFlipped").text(formatValue(data && data.totalValueFlipped) + " Val");
+                        $("#statPlayers").text(String(formatValue(data && data.registeredPlayers)));
+                        $("#statOpenMatches").text(String(formatValue(data && data.openMatches)));
+                    })
+                    .catch(function() {
+                        $("#statTotalMatches, #statPlayers, #statOpenMatches").text("0");
+                        $("#statValueFlipped").text("0 Val");
+                    });
+            }
         });
     }
 </script>

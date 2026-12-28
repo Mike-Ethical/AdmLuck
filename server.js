@@ -1,4 +1,5 @@
 // server.ts
+import "dotenv/config";
 import crypto from "crypto";
 import express from "express";
 import fs from "fs";
@@ -187,28 +188,6 @@ var WORD_LIST = [
   "willow",
   "yellow"
 ];
-var FREE_AVATAR_ITEMS = [
-  { id: 48474313, name: "Red Roblox Cap" },
-  { id: 4819740796, name: "Robox" },
-  { id: 63690008, name: "Pal Hair" },
-  { id: 376524487, name: "Blonde Spiked Hair" },
-  { id: 376548738, name: "Brown Charmer Hair" },
-  { id: 62234425, name: "Brown Hair" },
-  { id: 451220849, name: "Lavender Updo" },
-  { id: 144076358, name: "Blue and Black Motorcycle Shirt" },
-  { id: 382538059, name: "Green Jersey" },
-  { id: 398633584, name: "Denim Jacket with White Hoodie" },
-  { id: 398634295, name: "Pastel Starburst Top with Gray Jacket" },
-  { id: 398635081, name: "Blue Plaid Shirt" },
-  { id: 4047884939, name: "My Favorite Pizza Shirt" },
-  { id: 382537569, name: "Black Jeans" },
-  { id: 144076760, name: "Dark Green Jeans" },
-  { id: 382537950, name: "Jean Shorts with White Shoes" },
-  { id: 398633812, name: "Black Jeans with White Shoes" },
-  { id: 398635338, name: "Ripped Skater Pants" },
-  { id: 382538503, name: "Black Jeans with Sneakers" },
-  { id: 398634487, name: "Beautiful You Jeans" }
-];
 var USERNAME_REGEX = /^[a-zA-Z0-9_]{3,20}$/;
 var PHRASE_TTL_MS = 10 * 60 * 1e3;
 var SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1e3;
@@ -219,11 +198,35 @@ var RATE_MAX_REQUESTS = 30;
 var ALLOWED_AVATAR_HOST_REGEX = /^https:\/\/(tr|[tc][0-7])\.rbxcdn\.com\//;
 var ALLOWED_ITEM_IMAGE_REGEX = /^https:\/\/static\.amvgg\.com\/items\/[a-zA-Z0-9%_.~()-]+\.webp$/i;
 var AMVGG_SYNC_TTL_MS = 6 * 60 * 60 * 1e3;
-var AMVGG_VALUES_UNIT = "ridePotionStraight";
+var AMVGG_VALUES_UNIT = "ridePotionStraightV3";
 var DEFAULT_RIDE_POTION_MULTIPLIER = 143;
 var GIVEAWAY_DURATION_MS = 2 * 60 * 1e3;
 var OWNER_USER_IDS = /* @__PURE__ */ new Set([1217156548]);
-var DATA_DIR = path.resolve(__dirname, ".data");
+var MAX_MY_MATCH_HISTORY = 5;
+function resolveDataDir() {
+  const fallbackDir = path.resolve(__dirname, ".data");
+  const configured = (process.env.DATA_DIR || process.env.RENDER_DISK_PATH || "").trim();
+  const candidates = [];
+  if (configured) {
+    candidates.push(path.resolve(configured));
+  } else if (process.env.RENDER === "true" && fs.existsSync("/var/data")) {
+    candidates.push("/var/data");
+  }
+  candidates.push(fallbackDir);
+  for (const dir of candidates) {
+    try {
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true, mode: 448 });
+      }
+      fs.accessSync(dir, fs.constants.R_OK | fs.constants.W_OK);
+      return dir;
+    } catch (err) {
+      console.warn(`[storage] Data directory "${dir}" is not writable, trying fallback.`, err);
+    }
+  }
+  return fallbackDir;
+}
+var DATA_DIR = resolveDataDir();
 var USERS_FILE = path.join(DATA_DIR, "users.json");
 var SESSIONS_FILE = path.join(DATA_DIR, "sessions.json");
 var CHAT_FILE = path.join(DATA_DIR, "chat.json");
@@ -231,24 +234,29 @@ var VALUES_FILE = path.join(DATA_DIR, "values.json");
 var MATCHES_FILE = path.join(DATA_DIR, "matches.json");
 var GIVEAWAYS_FILE = path.join(DATA_DIR, "giveaways.json");
 var AUDIT_FILE = path.join(DATA_DIR, "audit.json");
+var STATS_FILE = path.join(DATA_DIR, "stats.json");
 var CHAT_HISTORY_LIMIT = 50;
 var AUDIT_HISTORY_LIMIT = 500;
 var CHAT_COOLDOWN_MS = 700;
 var pendingVerifications = /* @__PURE__ */ new Map();
 var lastPhraseByUser = /* @__PURE__ */ new Map();
-var lastItemByUser = /* @__PURE__ */ new Map();
 var usersStore = /* @__PURE__ */ new Map();
 var sessionsStore = /* @__PURE__ */ new Map();
+var socketTokenToSession = /* @__PURE__ */ new Map();
+var avatarImageCache = /* @__PURE__ */ new Map();
 var chatHistory = [];
 var auditLogs = [];
 var petValuesList = [];
 var petValuesByCatalogId = /* @__PURE__ */ new Map();
 var petValuesByNameLower = /* @__PURE__ */ new Map();
+var petBaseGroupsList = [];
+var petBaseGroupsById = /* @__PURE__ */ new Map();
 var lastValuesSyncedAt = 0;
 var matchesStore = /* @__PURE__ */ new Map();
 var nextMatchId = 1;
 var giveawaysStore = /* @__PURE__ */ new Map();
 var nextGiveawayId = 1;
+var siteStats = { totalMatches: 0, totalValueFlipped: 0 };
 var rateLimits = /* @__PURE__ */ new Map();
 var lockQueues = /* @__PURE__ */ new Map();
 function isOwnerUser(userId) {
@@ -307,9 +315,29 @@ function ensureDataDir() {
 }
 function writeJsonAtomic(filePath, data) {
   ensureDataDir();
-  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(data), { encoding: "utf-8", mode: 384 });
-  fs.renameSync(tmpPath, filePath);
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  try {
+    fs.writeFileSync(tmpPath, JSON.stringify(data), { encoding: "utf-8", mode: 384 });
+    try {
+      fs.renameSync(tmpPath, filePath);
+    } catch (renameErr) {
+      const code = renameErr?.code;
+      if (code === "EXDEV" || code === "EPERM") {
+        fs.copyFileSync(tmpPath, filePath);
+        fs.unlinkSync(tmpPath);
+      } else {
+        throw renameErr;
+      }
+    }
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmpPath)) {
+        fs.unlinkSync(tmpPath);
+      }
+    } catch {
+    }
+    throw err;
+  }
 }
 function persistUsers() {
   try {
@@ -333,6 +361,9 @@ function loadPersistentStores() {
         if (user && typeof user.userId === "number" && typeof user.username === "string") {
           user.inventory = dedupeInventoryItems(Array.isArray(user.inventory) ? user.inventory : []);
           user.history = Array.isArray(user.history) ? user.history : [];
+          user.totalWagered = typeof user.totalWagered === "number" && Number.isFinite(user.totalWagered) ? Math.max(0, Math.floor(user.totalWagered)) : 0;
+          user.wins = typeof user.wins === "number" && Number.isFinite(user.wins) ? Math.max(0, Math.floor(user.wins)) : 0;
+          user.matchesPlayed = typeof user.matchesPlayed === "number" && Number.isFinite(user.matchesPlayed) ? Math.max(0, Math.floor(user.matchesPlayed)) : 0;
           user.role = isOwnerUser(user.userId) ? "owner" : "user";
           user.banned = Boolean(user.banned) && !isOwnerUser(user.userId);
           user.mutedUntil = !isOwnerUser(user.userId) && typeof user.mutedUntil === "number" ? user.mutedUntil : 0;
@@ -371,7 +402,7 @@ function loadPersistentStores() {
           (m) => m && typeof m.id === "string" && typeof m.displayname === "string" && typeof m.message === "string"
         ).slice(-CHAT_HISTORY_LIMIT).map((m) => ({
           ...m,
-          rank: isOwnerUser(m.userid) ? 2 : m.rank || 0
+          rank: isOwnerUser(m.userid) ? 2 : 0
         }));
         chatHistory.push(...recent);
       }
@@ -405,6 +436,9 @@ function loadPersistentStores() {
               nextMatchId = m.id + 1;
             }
           }
+        }
+        if (pruneOldCompletedMatches()) {
+          persistMatches();
         }
       }
     }
@@ -440,25 +474,132 @@ function loadPersistentStores() {
   } catch (err) {
     console.error("Failed to load audit log:", err);
   }
+  try {
+    if (fs.existsSync(STATS_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(STATS_FILE, "utf-8"));
+      if (typeof raw.totalMatches === "number" && Number.isFinite(raw.totalMatches)) {
+        siteStats.totalMatches = Math.max(0, Math.floor(raw.totalMatches));
+      }
+      if (typeof raw.totalValueFlipped === "number" && Number.isFinite(raw.totalValueFlipped)) {
+        siteStats.totalValueFlipped = Math.max(0, Math.floor(raw.totalValueFlipped));
+      }
+    } else {
+      let completedCount = 0;
+      let flippedTotal = 0;
+      let updatedUsersFromMatches = false;
+      for (const m of matchesStore.values()) {
+        if (m.status === "completed") {
+          completedCount += 1;
+          flippedTotal += roundValue((Number(m.starterValue) || 0) + (Number(m.playerValue) || 0));
+          const starter = usersStore.get(m.starterId);
+          if (starter && (starter.matchesPlayed || 0) === 0) {
+            starter.totalWagered = roundValue((starter.totalWagered || 0) + (Number(m.starterValue) || 0));
+            starter.matchesPlayed = (starter.matchesPlayed || 0) + 1;
+            if (m.winnerId === starter.userId) {
+              starter.wins = (starter.wins || 0) + 1;
+            }
+            updatedUsersFromMatches = true;
+          }
+          if (typeof m.playerId === "number" && m.playerId > 0) {
+            const player = usersStore.get(m.playerId);
+            if (player && (player.matchesPlayed || 0) === 0) {
+              player.totalWagered = roundValue((player.totalWagered || 0) + (Number(m.playerValue) || 0));
+              player.matchesPlayed = (player.matchesPlayed || 0) + 1;
+              if (m.winnerId === player.userId) {
+                player.wins = (player.wins || 0) + 1;
+              }
+              updatedUsersFromMatches = true;
+            }
+          }
+        }
+      }
+      if (completedCount > 0) {
+        siteStats.totalMatches = completedCount;
+        siteStats.totalValueFlipped = flippedTotal;
+        persistStats();
+        if (updatedUsersFromMatches) {
+          persistUsers();
+        }
+      }
+    }
+  } catch (err) {
+    console.error("Failed to load site stats:", err);
+  }
+}
+function persistStats() {
+  try {
+    writeJsonAtomic(STATS_FILE, siteStats);
+  } catch (err) {
+    console.error("Failed to persist site stats:", err);
+  }
 }
 function roundValue(n) {
   const num = Number(n);
   if (!Number.isFinite(num)) return 0;
   return num >= 0 ? Math.floor(num) : Math.ceil(num);
 }
+var VALID_VARIANT_CODES = /* @__PURE__ */ new Set([
+  "np",
+  "r",
+  "f",
+  "fr",
+  "n",
+  "nr",
+  "nf",
+  "nfr",
+  "m",
+  "mr",
+  "mf",
+  "mfr"
+]);
+function deriveBaseNameFromItemName(name) {
+  return name.replace(/^(?:Mega|Neon)\s+(?:Fly\s+)?(?:Ride\s+)?|^(?:Fly\s+)?(?:Ride\s+)/i, "").trim() || name;
+}
 function setPetValuesCache(items) {
   petValuesList.length = 0;
   petValuesByCatalogId.clear();
   petValuesByNameLower.clear();
+  petBaseGroupsList.length = 0;
+  petBaseGroupsById.clear();
   for (const item of items) {
     if (item && typeof item.catalogId === "string" && typeof item.name === "string" && typeof item.value === "number" && Number.isFinite(item.value) && item.value >= 1 && ALLOWED_ITEM_IMAGE_REGEX.test(item.imageUrl)) {
+      const parts = item.catalogId.split(":");
+      const inferredBaseId = item.baseId || parts[0] || item.catalogId;
+      const rawVar = item.variant || parts[1] || "fr";
+      const variantCode = VALID_VARIANT_CODES.has(rawVar) ? rawVar : "fr";
+      const baseName = (item.baseName || deriveBaseNameFromItemName(item.name)).trim();
       const normalized = {
-        ...item,
-        value: Math.floor(item.value)
+        catalogId: item.catalogId,
+        baseId: inferredBaseId,
+        baseName,
+        variant: variantCode,
+        name: item.name,
+        value: Math.floor(item.value),
+        imageUrl: item.imageUrl
       };
       petValuesList.push(normalized);
       petValuesByCatalogId.set(normalized.catalogId, normalized);
       petValuesByNameLower.set(normalized.name.toLowerCase(), normalized);
+      let group = petBaseGroupsById.get(inferredBaseId);
+      if (!group) {
+        group = {
+          baseId: inferredBaseId,
+          name: baseName,
+          imageUrl: normalized.imageUrl,
+          maxValue: normalized.value,
+          variants: {}
+        };
+        petBaseGroupsById.set(inferredBaseId, group);
+        petBaseGroupsList.push(group);
+      }
+      if (normalized.value > group.maxValue) {
+        group.maxValue = normalized.value;
+      }
+      group.variants[variantCode] = {
+        catalogId: normalized.catalogId,
+        name: normalized.name,
+        value: normalized.value
+      };
     }
   }
 }
@@ -483,6 +624,28 @@ function persistMatches() {
   } catch (err) {
     console.error("Failed to persist matches store:", err);
   }
+}
+function pruneOldCompletedMatches() {
+  const completed = Array.from(matchesStore.values()).filter((m) => m.status === "completed").sort((a, b) => (b.completedAt || b.createdAt) - (a.completedAt || a.createdAt) || b.id - a.id);
+  const countPerUser = /* @__PURE__ */ new Map();
+  let removedAny = false;
+  for (const m of completed) {
+    const starterNeeds = m.starterId > 0 && (countPerUser.get(m.starterId) || 0) < MAX_MY_MATCH_HISTORY;
+    const playerId = typeof m.playerId === "number" ? m.playerId : 0;
+    const playerNeeds = playerId > 0 && playerId !== m.starterId && (countPerUser.get(playerId) || 0) < MAX_MY_MATCH_HISTORY;
+    if (starterNeeds || playerNeeds) {
+      if (starterNeeds) {
+        countPerUser.set(m.starterId, (countPerUser.get(m.starterId) || 0) + 1);
+      }
+      if (playerNeeds) {
+        countPerUser.set(playerId, (countPerUser.get(playerId) || 0) + 1);
+      }
+    } else {
+      matchesStore.delete(m.id);
+      removedAny = true;
+    }
+  }
+  return removedAny;
 }
 function persistGiveaways() {
   try {
@@ -520,11 +683,71 @@ function recordAudit(category, actorId, actorUsername, action, details) {
   }
   persistAuditLogs();
 }
-async function fetchAmvggRidePotMultiplier(html) {
+var DEFAULT_CATEGORY_COEFFICIENTS = {
+  "1": { NP: 0.08, R: 0.5, F: 0.575, NNP: 0.21, NR: 0.575, NF: 0.625, MNP: 0.425, MR: 0.6, MF: 0.7 },
+  "2": { NP: 0.1, R: 0.525, F: 0.6, NNP: 0.3, NR: 0.6, NF: 0.675, MNP: 0.48, MR: 0.625, MF: 0.775 },
+  "3": { NP: 0.125, R: 0.575, F: 0.625, NNP: 0.375, NR: 0.65, NF: 0.725, MNP: 0.575, MR: 0.675, MF: 0.81 },
+  "4": { NP: 0.166, R: 0.625, F: 0.675, NNP: 0.475, NR: 0.725, NF: 0.8, MNP: 0.65, MR: 0.75, MF: 0.825 },
+  "5": { NP: 0.2, R: 0.675, F: 0.725, NNP: 0.6, NR: 0.8, NF: 0.825, MNP: 0.725, MR: 0.8, MF: 0.875 },
+  "6": { NP: 0.3, R: 0.7, F: 0.75, NNP: 0.7, NR: 0.825, NF: 0.85, MNP: 0.79, MR: 0.85, MF: 0.9 },
+  "7": { NP: 0.45, R: 0.725, F: 0.75, NNP: 0.75, NR: 0.875, NF: 0.9, MNP: 0.825, MR: 0.875, MF: 0.925 },
+  "8": { NP: 0.55, R: 0.75, F: 0.8, NNP: 0.775, NR: 0.9, NF: 0.92, MNP: 0.86, MR: 0.91, MF: 0.95 },
+  "9": { NP: 0.67, R: 0.81, F: 0.85, NNP: 0.825, NR: 0.92, NF: 0.94, MNP: 0.925, MR: 0.95, MF: 0.975 },
+  "10": { NP: 0.8, R: 0.9, F: 0.92, NNP: 0.925, NR: 0.96, NF: 0.97, MNP: 1.05, MR: 0.98, MF: 0.99 },
+  "11": { NP: 0.9, R: 0.95, F: 0.975, NNP: 1, NR: 0.98, NF: 0.985, MNP: 1.05, MR: 1, MF: 1 },
+  "12": { NP: 0.9, R: 0.95, F: 0.975, NNP: 1.03, NR: 0.98, NF: 0.985, MNP: 1.1, MR: 1, MF: 1 },
+  "19": { NP: 0.79, R: 0.875, F: 0.9, NNP: 0.92, NR: 0.95, NF: 0.975, MNP: 0.975, MR: 0.985, MF: 0.992 },
+  "20": { NP: 0.79, R: 0.875, F: 0.9, NNP: 0.92, NR: 0.95, NF: 0.975, MNP: 1, MR: 0.985, MF: 0.992 },
+  "21": { NP: 0.76, R: 0.86, F: 0.875, NNP: 0.9, NR: 0.93, NF: 0.95, MNP: 1, MR: 0.98, MF: 0.99 },
+  "22": { NP: 0.76, R: 0.86, F: 0.875, NNP: 0.9, NR: 0.93, NF: 0.95, MNP: 0.97, MR: 0.98, MF: 0.99 },
+  "23": { NP: 0.71, R: 0.8, F: 0.85, NNP: 0.86, NR: 0.9, NF: 0.93, MNP: 0.95, MR: 0.965, MF: 0.985 },
+  "33": { NP: 0.15, R: 0.6, F: 0.65, NNP: 0.35, NR: 0.75, NF: 0.8, MNP: 0.5, MR: 0.7, MF: 0.8 },
+  "44": { NP: 0.97, R: 0.98, F: 0.985, NNP: 1, NR: 1, NF: 1, MNP: 1.025, MR: 1, MF: 1 },
+  "45": { NP: 0.97, R: 0.98, F: 0.985, NNP: 1, NR: 1, NF: 1, MNP: 1, MR: 1, MF: 1 },
+  "46": { NP: 0.98, R: 0.985, F: 0.99, NNP: 1, NR: 1, NF: 1, MNP: 1, MR: 1, MF: 1 },
+  "47": { NP: 0.98, R: 0.985, F: 0.99, NNP: 1, NR: 1, NF: 1, MNP: 1.05, MR: 1, MF: 1 },
+  "48": { NP: 0.985, R: 0.99, F: 0.995, NNP: 1, NR: 1, NF: 1, MNP: 1, MR: 1, MF: 1 },
+  "49": { NP: 0.985, R: 0.99, F: 0.995, NNP: 1, NR: 1, NF: 1, MNP: 1.05, MR: 1, MF: 1 },
+  "50": { NP: 0.985, R: 0.99, F: 0.995, NNP: 1, NR: 1, NF: 1, MNP: 1.025, MR: 1, MF: 1 },
+  "55": { NP: 0.9, R: 0.95, F: 0.975, NNP: 1, NR: 0.98, NF: 0.985, MNP: 1.075, MR: 1, MF: 1 },
+  "66": { NP: 0.9, R: 0.95, F: 0.975, NNP: 1, NR: 0.98, NF: 0.985, MNP: 1.125, MR: 1, MF: 1 },
+  "67": { NP: 0.9, R: 0.95, F: 0.975, NNP: 0.96, NR: 0.98, NF: 0.985, MNP: 1.05, MR: 1, MF: 1 },
+  "68": { NP: 0.9, R: 0.95, F: 0.975, NNP: 0.96, NR: 0.98, NF: 0.985, MNP: 1.025, MR: 1, MF: 1 },
+  "69": { NP: 0.9, R: 0.95, F: 0.975, NNP: 0.96, NR: 0.98, NF: 0.985, MNP: 1, MR: 1, MF: 1 },
+  "70": { NP: 0.94, R: 0.96, F: 0.98, NNP: 0.97, NR: 0.98, NF: 0.99, MNP: 1, MR: 1, MF: 1 },
+  "71": { NP: 0.94, R: 0.96, F: 0.98, NNP: 0.97, NR: 0.98, NF: 0.99, MNP: 1.025, MR: 1, MF: 1 },
+  "72": { NP: 0.94, R: 0.96, F: 0.98, NNP: 0.97, NR: 0.98, NF: 0.99, MNP: 1.05, MR: 1, MF: 1 },
+  "73": { NP: 0.94, R: 0.96, F: 0.98, NNP: 1, NR: 1, NF: 1, MNP: 1.05, MR: 1, MF: 1 },
+  "74": { NP: 0.94, R: 0.96, F: 0.98, NNP: 1, NR: 1, NF: 1, MNP: 1.025, MR: 1, MF: 1 },
+  "75": { NP: 0.94, R: 0.96, F: 0.98, NNP: 1, NR: 1, NF: 1, MNP: 1, MR: 1, MF: 1 },
+  "79": { NP: 0.97, R: 0.98, F: 0.985, NNP: 1, NR: 1, NF: 1, MNP: 1.05, MR: 1, MF: 1 },
+  "81": { NP: 0.98, R: 0.985, F: 0.99, NNP: 1, NR: 1, NF: 1, MNP: 1.025, MR: 1, MF: 1 },
+  "92": { NP: 0.84, R: 0.9, F: 0.92, NNP: 0.94, NR: 0.96, NF: 0.975, MNP: 0.9825, MR: 0.9875, MF: 0.9925 },
+  "93": { NP: 0.84, R: 0.9, F: 0.92, NNP: 0.94, NR: 0.96, NF: 0.975, MNP: 1, MR: 0.9875, MF: 0.9925 },
+  "94": { NP: 0.84, R: 0.9, F: 0.92, NNP: 0.94, NR: 0.96, NF: 0.975, MNP: 1.025, MR: 0.9875, MF: 0.9925 },
+  "95": { NP: 0.84, R: 0.9, F: 0.92, NNP: 0.94, NR: 0.96, NF: 0.975, MNP: 1.05, MR: 0.9875, MF: 0.9925 },
+  "96": { NP: 0.84, R: 0.9, F: 0.92, NNP: 0.95, NR: 0.965, NF: 0.98, MNP: 0.987, MR: 0.99, MF: 0.994 },
+  "97": { NP: 0.84, R: 0.9, F: 0.92, NNP: 0.95, NR: 0.965, NF: 0.98, MNP: 1, MR: 0.99, MF: 0.994 },
+  "98": { NP: 0.84, R: 0.9, F: 0.92, NNP: 0.95, NR: 0.965, NF: 0.98, MNP: 1.025, MR: 0.99, MF: 0.994 },
+  "99": { NP: 0.84, R: 0.9, F: 0.92, NNP: 0.95, NR: 0.965, NF: 0.98, MNP: 1.05, MR: 0.99, MF: 0.994 },
+  "100": { NP: 0.9, R: 0.95, F: 0.975, NNP: 0.95, NR: 0.965, NF: 0.98, MNP: 1, MR: 0.99, MF: 0.994 },
+  "101": { NP: 0.9, R: 0.95, F: 0.975, NNP: 0.95, NR: 0.97, NF: 0.98, MNP: 0.9825, MR: 0.9875, MF: 0.9925 },
+  "102": { NP: 0.9, R: 0.95, F: 0.975, NNP: 0.94, NR: 0.96, NF: 0.975, MNP: 1.05, MR: 0.9875, MF: 0.9925 },
+  "111": { NP: 0.04, R: 0.5, F: 0.6, NNP: 0.125, NR: 0.6, NF: 0.75, MNP: 0.33, MR: 0.65, MF: 0.75 },
+  "222": { NP: 0.02, R: 0.45, F: 0.55, NNP: 0.07, NR: 0.5, NF: 0.65, MNP: 0.275, MR: 0.55, MF: 0.65 },
+  "333": { NP: 0.03, R: 0.5, F: 0.6, NNP: 0.1, NR: 0.55, NF: 0.7, MNP: 0.3, MR: 0.6, MF: 0.7 }
+};
+async function fetchAmvggChunkConfig(html) {
+  let ridePotMultiplier = DEFAULT_RIDE_POTION_MULTIPLIER;
+  let coefficients = DEFAULT_CATEGORY_COEFFICIENTS;
   try {
-    const pageChunkMatch = html.match(/src="(\/_next\/static\/chunks\/app\/values\/pets\/page-[^"]+\.js)"/);
-    if (pageChunkMatch && pageChunkMatch[1]) {
-      const chunkRes = await fetch(`https://amvgg.com${pageChunkMatch[1]}`, {
+    const pageChunkMatch = html.match(/src="(\/_next\/static\/chunks\/app\/values\/pets\/page-[a-zA-Z0-9._-]+\.js)"/);
+    if (pageChunkMatch && pageChunkMatch[1] && !pageChunkMatch[1].includes("..") && !pageChunkMatch[1].includes("\\")) {
+      const chunkUrl = new URL(pageChunkMatch[1], "https://amvgg.com");
+      if (chunkUrl.hostname !== "amvgg.com" || chunkUrl.protocol !== "https:") {
+        return { ridePotMultiplier, coefficients };
+      }
+      const chunkRes = await fetch(chunkUrl.toString(), {
         method: "GET",
         headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" },
         signal: AbortSignal.timeout(8e3)
@@ -535,19 +758,68 @@ async function fetchAmvggRidePotMultiplier(html) {
         if (factorMatch && factorMatch[1]) {
           const parsed = Number(factorMatch[1]);
           if (Number.isFinite(parsed) && parsed > 0) {
-            return parsed;
+            ridePotMultiplier = parsed;
+          }
+        }
+        const coeffMatch = js.match(/134:e=>\{"use strict";e\.exports=JSON\.parse\('([^']+)'\)\}/);
+        if (coeffMatch && coeffMatch[1]) {
+          const parsedCoeffs = JSON.parse(coeffMatch[1]);
+          if (parsedCoeffs && typeof parsedCoeffs["1"]?.NP === "number") {
+            coefficients = parsedCoeffs;
           }
         }
       }
     }
   } catch {
   }
-  return DEFAULT_RIDE_POTION_MULTIPLIER;
+  return { ridePotMultiplier, coefficients };
+}
+function roundAmvggCoeff(value, maxDecimals) {
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  const precision = Math.min(maxDecimals, value !== 0 && Math.abs(value) < 1e-3 ? 5 : 4);
+  const factor = Math.pow(10, precision);
+  return Math.round((value + Number.EPSILON) * factor) / factor;
 }
 function toStraightRidePotValue(rawBaseless, ridePotMultiplier) {
   if (!Number.isFinite(rawBaseless) || rawBaseless <= 0) return 0;
   const amvggRidePot = Math.round(20 * (ridePotMultiplier * rawBaseless)) / 20;
   return Math.floor(amvggRidePot);
+}
+function extractNextJsArrayFromHtml(html, keyName) {
+  const pushRegex = /self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)<\/script>/g;
+  const decodedChunks = [];
+  let m;
+  while ((m = pushRegex.exec(html)) !== null) {
+    try {
+      decodedChunks.push(JSON.parse(`"${m[1]}"`));
+    } catch {
+    }
+  }
+  const combined = decodedChunks.join("\n");
+  const keyMarker = `"${keyName}":`;
+  const keyIdx = combined.indexOf(keyMarker);
+  if (keyIdx === -1) {
+    return [];
+  }
+  const arrStart = combined.indexOf("[", keyIdx + keyMarker.length);
+  if (arrStart === -1) {
+    return [];
+  }
+  let depth = 0;
+  let arrEnd = arrStart;
+  for (let i = arrStart; i < combined.length; i++) {
+    const ch = combined[i];
+    if (ch === "[") depth += 1;
+    else if (ch === "]") {
+      depth -= 1;
+      if (depth === 0) {
+        arrEnd = i + 1;
+        break;
+      }
+    }
+  }
+  if (arrEnd <= arrStart) return [];
+  return JSON.parse(combined.slice(arrStart, arrEnd));
 }
 async function syncAmvggValues(force = false) {
   if (!force && petValuesList.length > 0 && Date.now() - lastValuesSyncedAt < AMVGG_SYNC_TTL_MS) {
@@ -566,39 +838,8 @@ async function syncAmvggValues(force = false) {
       throw new Error(`AMVGG HTTP ${res.status}`);
     }
     const html = await res.text();
-    const ridePotMultiplier = await fetchAmvggRidePotMultiplier(html);
-    const pushRegex = /self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)<\/script>/g;
-    let decodedBiggest = "";
-    let m;
-    while ((m = pushRegex.exec(html)) !== null) {
-      if (m[1].length > decodedBiggest.length) {
-        decodedBiggest = m[1];
-      }
-    }
-    if (!decodedBiggest) {
-      throw new Error("Could not find AMVGG payload");
-    }
-    const decoded = JSON.parse(`"${decodedBiggest}"`);
-    const keyMarker = '"pets":';
-    const keyIdx = decoded.indexOf(keyMarker);
-    if (keyIdx === -1) {
-      throw new Error("Could not locate pets array in AMVGG payload");
-    }
-    const arrStart = decoded.indexOf("[", keyIdx + keyMarker.length);
-    let depth = 0;
-    let arrEnd = arrStart;
-    for (let i = arrStart; i < decoded.length; i++) {
-      const ch = decoded[i];
-      if (ch === "[") depth += 1;
-      else if (ch === "]") {
-        depth -= 1;
-        if (depth === 0) {
-          arrEnd = i + 1;
-          break;
-        }
-      }
-    }
-    const rawPets = JSON.parse(decoded.slice(arrStart, arrEnd));
+    const { ridePotMultiplier, coefficients } = await fetchAmvggChunkConfig(html);
+    const rawPets = extractNextJsArrayFromHtml(html, "pets");
     const synced = [];
     for (const pet of rawPets) {
       if (!pet || typeof pet.id !== "string" || typeof pet.name !== "string") continue;
@@ -606,31 +847,121 @@ async function syncAmvggValues(force = false) {
       if (!baseName) continue;
       const imageUrl = buildAmvggImageUrl(baseName);
       if (!ALLOWED_ITEM_IMAGE_REGEX.test(imageUrl)) continue;
-      const regVal = toStraightRidePotValue(Number(pet.regularValue), ridePotMultiplier);
-      if (regVal >= 1) {
-        synced.push({
-          catalogId: `${pet.id}:fr`,
-          name: baseName,
-          value: regVal,
-          imageUrl
-        });
+      const frBase = Number(pet.regularValue) || 0;
+      const nfrBase = Number(pet.neonValue) || 0;
+      const mfrBase = Number(pet.megaValue) || 0;
+      const variantBaseless = {};
+      if (pet.category === void 0 || pet.category === null) {
+        const singleVal = Number(pet.value ?? pet.regularValue) || 0;
+        variantBaseless.fr = singleVal;
+      } else if (pet.category === 13) {
+        variantBaseless.np = Number(pet.npRegularValue) || 0;
+        variantBaseless.r = Number(pet.rValue) || 0;
+        variantBaseless.f = Number(pet.fValue) || 0;
+        variantBaseless.fr = frBase;
+        variantBaseless.n = Number(pet.npNeonValue) || 0;
+        variantBaseless.nr = Number(pet.nrValue) || 0;
+        variantBaseless.nf = Number(pet.nfValue) || 0;
+        variantBaseless.nfr = nfrBase;
+        variantBaseless.m = Number(pet.npMegaValue) || 0;
+        variantBaseless.mr = Number(pet.mrValue) || 0;
+        variantBaseless.mf = Number(pet.mfValue) || 0;
+        variantBaseless.mfr = mfrBase;
+      } else {
+        const c = coefficients[String(pet.category)];
+        if (!c) {
+          variantBaseless.fr = frBase;
+          variantBaseless.nfr = nfrBase;
+          variantBaseless.mfr = mfrBase;
+        } else {
+          const decReg = frBase >= 0.0175 ? 3 : 5;
+          const decNeonMega = 5;
+          const isCat11High = pet.category === 11 && frBase > 0.08;
+          variantBaseless.np = isCat11High ? roundAmvggCoeff(0.95 * frBase, decReg) : roundAmvggCoeff(frBase * c.NP, decReg);
+          variantBaseless.r = isCat11High ? roundAmvggCoeff(0.975 * frBase, decReg) : roundAmvggCoeff(frBase * c.R, decReg);
+          variantBaseless.f = isCat11High ? roundAmvggCoeff(0.975 * frBase, decReg) : roundAmvggCoeff(frBase * c.F, decReg);
+          variantBaseless.fr = frBase;
+          variantBaseless.n = roundAmvggCoeff(nfrBase * c.NNP, decNeonMega);
+          variantBaseless.nr = isCat11High && nfrBase > 0.2 ? nfrBase : roundAmvggCoeff(nfrBase * c.NR, decNeonMega);
+          variantBaseless.nf = isCat11High && nfrBase > 0.2 ? nfrBase : roundAmvggCoeff(nfrBase * c.NF, decNeonMega);
+          variantBaseless.nfr = nfrBase;
+          variantBaseless.m = roundAmvggCoeff(mfrBase * c.MNP, decNeonMega);
+          variantBaseless.mr = isCat11High && mfrBase > 0.9 ? mfrBase : roundAmvggCoeff(mfrBase * c.MR, decNeonMega);
+          variantBaseless.mf = isCat11High && mfrBase > 0.9 ? mfrBase : roundAmvggCoeff(mfrBase * c.MF, decNeonMega);
+          variantBaseless.mfr = mfrBase;
+        }
       }
-      const neonVal = toStraightRidePotValue(Number(pet.neonValue), ridePotMultiplier);
-      if (neonVal >= 1) {
-        synced.push({
-          catalogId: `${pet.id}:nfr`,
-          name: `Neon ${baseName}`,
-          value: neonVal,
-          imageUrl
-        });
+      const variantDefs = [
+        { code: "np", label: baseName },
+        { code: "r", label: `Ride ${baseName}` },
+        { code: "f", label: `Fly ${baseName}` },
+        { code: "fr", label: `Fly Ride ${baseName}` },
+        { code: "n", label: `Neon ${baseName}` },
+        { code: "nr", label: `Neon Ride ${baseName}` },
+        { code: "nf", label: `Neon Fly ${baseName}` },
+        { code: "nfr", label: `Neon Fly Ride ${baseName}` },
+        { code: "m", label: `Mega ${baseName}` },
+        { code: "mr", label: `Mega Ride ${baseName}` },
+        { code: "mf", label: `Mega Fly ${baseName}` },
+        { code: "mfr", label: `Mega Fly Ride ${baseName}` }
+      ];
+      for (const def of variantDefs) {
+        const val = toStraightRidePotValue(variantBaseless[def.code] ?? 0, ridePotMultiplier);
+        if (val >= 1) {
+          synced.push({
+            catalogId: `${pet.id}:${def.code}`,
+            baseId: pet.id,
+            baseName,
+            variant: def.code,
+            name: def.label,
+            value: val,
+            imageUrl
+          });
+        }
       }
-      const megaVal = toStraightRidePotValue(Number(pet.megaValue), ridePotMultiplier);
-      if (megaVal >= 1) {
+    }
+    const potionDefaults = [
+      { id: "64d4cdc12050d1fdab2b4182", name: "Fly-A-Pet Potion", rawValue: 0.013 },
+      { id: "64d4ce0b2050d1fdab2b4183", name: "Ride-A-Pet Potion", rawValue: 7e-3 }
+    ];
+    try {
+      const foodRes = await fetch("https://amvgg.com/values/food", {
+        method: "GET",
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+          Accept: "text/html"
+        },
+        signal: AbortSignal.timeout(1e4)
+      });
+      if (foodRes.ok) {
+        const foodHtml = await foodRes.text();
+        const foodItems = extractNextJsArrayFromHtml(foodHtml, "items");
+        for (const pDef of potionDefaults) {
+          const found = foodItems.find(
+            (x) => x && typeof x.name === "string" && x.name.trim().toLowerCase() === pDef.name.toLowerCase()
+          );
+          if (found) {
+            if (typeof found.id === "string" && found.id) pDef.id = found.id;
+            const numVal = Number(found.value);
+            if (Number.isFinite(numVal) && numVal > 0) pDef.rawValue = numVal;
+          }
+        }
+      }
+    } catch {
+    }
+    for (const pDef of potionDefaults) {
+      const amvggPot = Math.round(20 * (ridePotMultiplier * pDef.rawValue)) / 20;
+      const straightVal = amvggPot >= 1 ? Math.round(amvggPot) : 0;
+      const imgUrl = buildAmvggImageUrl(pDef.name);
+      if (straightVal >= 1 && ALLOWED_ITEM_IMAGE_REGEX.test(imgUrl)) {
         synced.push({
-          catalogId: `${pet.id}:mfr`,
-          name: `Mega ${baseName}`,
-          value: megaVal,
-          imageUrl
+          catalogId: `${pDef.id}:np`,
+          baseId: pDef.id,
+          baseName: pDef.name,
+          variant: "np",
+          name: pDef.name,
+          value: straightVal,
+          imageUrl: imgUrl
         });
       }
     }
@@ -978,30 +1309,11 @@ function filterChatMessage(raw) {
   });
   return text;
 }
-function pickFreeAvatarItem(wornIds, previousItemId) {
-  const notWornNotPrev = FREE_AVATAR_ITEMS.filter((item) => !wornIds.has(item.id) && item.id !== previousItemId);
-  if (notWornNotPrev.length > 0) {
-    return notWornNotPrev[crypto.randomInt(notWornNotPrev.length)];
-  }
-  const notWorn = FREE_AVATAR_ITEMS.filter((item) => !wornIds.has(item.id));
-  if (notWorn.length > 0) {
-    return notWorn[crypto.randomInt(notWorn.length)];
-  }
-  const notPrev = FREE_AVATAR_ITEMS.filter((item) => item.id !== previousItemId);
-  if (notPrev.length > 0) {
-    return notPrev[crypto.randomInt(notPrev.length)];
-  }
-  return FREE_AVATAR_ITEMS[crypto.randomInt(FREE_AVATAR_ITEMS.length)];
-}
-function getCatalogUrl(itemId) {
-  const safeId = Math.floor(Math.abs(itemId));
-  return `https://www.roblox.com/catalog/${safeId}`;
-}
 function generateVerificationPhrase(previousPhrase) {
-  for (let attempt = 0; attempt < 5; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     const chosen = [];
     const used = /* @__PURE__ */ new Set();
-    while (chosen.length < 6) {
+    while (chosen.length < 4) {
       const word = WORD_LIST[crypto.randomInt(WORD_LIST.length)];
       if (!used.has(word)) {
         used.add(word);
@@ -1009,27 +1321,40 @@ function generateVerificationPhrase(previousPhrase) {
       }
     }
     const phrase = chosen.join(" ");
-    if (phrase !== previousPhrase) {
+    if (phrase.length <= 38 && phrase !== previousPhrase) {
       return phrase;
     }
   }
-  return WORD_LIST.slice(0, 6).join(" ");
+  return WORD_LIST.slice(0, 4).join(" ");
 }
 function getClientIp(req) {
-  const forwarded = req.headers["x-forwarded-for"];
-  if (typeof forwarded === "string" && forwarded.length > 0) {
-    return forwarded.split(",")[0].trim();
-  }
-  return req.socket.remoteAddress || "unknown";
+  const ip = typeof req.ip === "string" ? req.ip.trim() : "";
+  return ip || req.socket.remoteAddress || "unknown";
 }
-function checkRateLimit(key) {
+var RATE_LIMIT_MAX_ENTRIES = 1e4;
+var PENDING_VERIFICATION_MAX = 5e3;
+var AVATAR_CACHE_MAX_ENTRIES = 500;
+var AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+var ALLOWED_IMAGE_MIME_TYPES = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
+var MAX_SOCKETS_PER_IP = 15;
+function checkRateLimit(key, maxRequests = RATE_MAX_REQUESTS) {
   const now = Date.now();
   const entry = rateLimits.get(key);
   if (!entry || now > entry.resetAt) {
+    if (rateLimits.size >= RATE_LIMIT_MAX_ENTRIES) {
+      for (const [k, v] of rateLimits.entries()) {
+        if (now > v.resetAt) rateLimits.delete(k);
+        if (rateLimits.size < RATE_LIMIT_MAX_ENTRIES * 0.8) break;
+      }
+      if (rateLimits.size >= RATE_LIMIT_MAX_ENTRIES) {
+        const oldestKey = rateLimits.keys().next().value;
+        if (oldestKey) rateLimits.delete(oldestKey);
+      }
+    }
     rateLimits.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
     return true;
   }
-  if (entry.count >= RATE_MAX_REQUESTS) {
+  if (entry.count >= maxRequests) {
     return false;
   }
   entry.count += 1;
@@ -1040,10 +1365,20 @@ function cleanupExpired() {
   for (const [k, v] of pendingVerifications.entries()) {
     if (now > v.expiresAt) pendingVerifications.delete(k);
   }
+  if (lastPhraseByUser.size > PENDING_VERIFICATION_MAX) {
+    const excess = lastPhraseByUser.size - PENDING_VERIFICATION_MAX;
+    let removed = 0;
+    for (const k of lastPhraseByUser.keys()) {
+      lastPhraseByUser.delete(k);
+      removed += 1;
+      if (removed >= excess) break;
+    }
+  }
   let removedSessions = false;
   for (const [k, v] of sessionsStore.entries()) {
     if (now > v.expiresAt) {
       sessionsStore.delete(k);
+      revokeSocketTokensForSession(k);
       removedSessions = true;
     }
   }
@@ -1053,17 +1388,20 @@ function cleanupExpired() {
   for (const [k, v] of rateLimits.entries()) {
     if (now > v.resetAt) rateLimits.delete(k);
   }
+  for (const [uid, cached] of avatarImageCache.entries()) {
+    if (now > cached.expiresAt) avatarImageCache.delete(uid);
+  }
 }
 setInterval(cleanupExpired, 60 * 1e3).unref();
 function parseCookieHeader(raw) {
-  const cookies = {};
+  const cookies = /* @__PURE__ */ Object.create(null);
   if (!raw || typeof raw !== "string") return cookies;
   for (const part of raw.split(";")) {
     const idx = part.indexOf("=");
     if (idx === -1) continue;
     const key = part.slice(0, idx).trim();
     const val = part.slice(idx + 1).trim();
-    if (key) {
+    if (key && key !== "__proto__" && key !== "constructor" && key !== "prototype") {
       try {
         cookies[key] = decodeURIComponent(val);
       } catch {
@@ -1076,6 +1414,39 @@ function parseCookieHeader(raw) {
 function parseCookies(req) {
   return parseCookieHeader(req.headers.cookie);
 }
+function issueSocketToken(sessionTokenHash) {
+  const socketToken = crypto.randomBytes(32).toString("hex");
+  socketTokenToSession.set(hashSessionToken(socketToken), sessionTokenHash);
+  if (socketTokenToSession.size > 5e3) {
+    for (const [sHash, sessHash] of socketTokenToSession.entries()) {
+      if (!sessionsStore.has(sessHash)) {
+        socketTokenToSession.delete(sHash);
+      }
+    }
+  }
+  return socketToken;
+}
+function revokeSocketTokensForSession(sessionTokenHash) {
+  for (const [sHash, sessHash] of socketTokenToSession.entries()) {
+    if (sessHash === sessionTokenHash) {
+      socketTokenToSession.delete(sHash);
+    }
+  }
+}
+function resolveUserFromSocketToken(rawToken) {
+  if (typeof rawToken !== "string" || !/^[a-f0-9]{64}$/.test(rawToken)) {
+    return null;
+  }
+  const sHash = hashSessionToken(rawToken);
+  const sessionHash = socketTokenToSession.get(sHash);
+  if (!sessionHash) return null;
+  const session = sessionsStore.get(sessionHash);
+  if (!session || Date.now() > session.expiresAt) {
+    socketTokenToSession.delete(sHash);
+    return null;
+  }
+  return usersStore.get(session.userId) || null;
+}
 function resolveUserFromCookieHeader(cookieHeader) {
   const cookies = parseCookieHeader(cookieHeader);
   const token = cookies[SESSION_COOKIE_NAME];
@@ -1084,6 +1455,13 @@ function resolveUserFromCookieHeader(cookieHeader) {
   const session = sessionsStore.get(tokenHash);
   if (!session || Date.now() > session.expiresAt) return null;
   return usersStore.get(session.userId) || null;
+}
+function resolveUserFromSocket(socket, overrideToken) {
+  const byOverride = resolveUserFromSocketToken(overrideToken);
+  if (byOverride) return byOverride;
+  const byAuth = resolveUserFromSocketToken(socket.handshake.auth?.token);
+  if (byAuth) return byAuth;
+  return resolveUserFromCookieHeader(socket.handshake.headers.cookie);
 }
 function isHttpsRequest(req) {
   const forwarded = req.headers["x-forwarded-proto"];
@@ -1197,54 +1575,8 @@ async function fetchRobloxBio(userId) {
       return {
         bio: "",
         available: false,
-        reason: "Roblox did not return a description for this profile. Make sure your bio is saved and set to public."
+        reason: "Roblox did not return a bio for this profile. Make sure your bio is saved and public."
       };
-    }
-  }
-  const robloxCookie = (process.env.ROBLOX_COOKIE || "").trim();
-  if (robloxCookie.length > 0) {
-    try {
-      const profileRes = await fetch("https://apis.roblox.com/profile-platform-api/v1/profiles/get", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          Cookie: `.ROBLOSECURITY=${robloxCookie}`,
-          "Cache-Control": "no-cache"
-        },
-        body: JSON.stringify({
-          profileId: String(numericId),
-          profileType: "User",
-          components: [{ component: "About" }]
-        }),
-        signal: AbortSignal.timeout(8e3)
-      });
-      if (profileRes.ok) {
-        const profileData = await profileRes.json();
-        const desc = profileData.components?.About?.description;
-        if (typeof desc === "string") {
-          return { bio: desc, available: true };
-        }
-      }
-    } catch {
-    }
-    try {
-      const cookieUsersRes = await fetch(`https://users.roblox.com/v1/users/${numericId}`, {
-        method: "GET",
-        headers: {
-          Accept: "application/json",
-          Cookie: `.ROBLOSECURITY=${robloxCookie}`,
-          "Cache-Control": "no-cache"
-        },
-        signal: AbortSignal.timeout(8e3)
-      });
-      if (cookieUsersRes.ok) {
-        const cookieData = await cookieUsersRes.json();
-        if (typeof cookieData.description === "string") {
-          return { bio: cookieData.description, available: true };
-        }
-      }
-    } catch {
     }
   }
   try {
@@ -1290,20 +1622,18 @@ async function fetchRobloxBio(userId) {
   return {
     bio: "",
     available: false,
-    reason: openCloudKey.length > 0 ? "Could not read your Roblox bio using the configured Open Cloud key. Check that the key has Users v2 read permission." : robloxCookie.length > 0 ? "Could not read your Roblox bio using the configured ROBLOX_COOKIE. Check that the cookie is valid and your bio is visible." : "Roblox hides profile descriptions from unauthenticated requests."
+    reason: openCloudKey.length > 0 ? "Could not read your Roblox bio using ROBLOX_OPEN_CLOUD_KEY. Check that the API key has Users v2 read permission." : "Roblox hides profile bios from unauthenticated requests. Configure ROBLOX_OPEN_CLOUD_KEY (Users v2 read permission) on the server to read bios."
   };
 }
-function hasBioSecretConfigured() {
-  return (process.env.ROBLOX_OPEN_CLOUD_KEY || "").trim().length > 0 || (process.env.ROBLOX_COOKIE || "").trim().length > 0;
-}
-async function fetchUserPublicExperiences(userId) {
+async function fetchRobloxOutfitNames(userId) {
   const numericId = Math.floor(Math.abs(userId));
   if (!Number.isSafeInteger(numericId) || numericId <= 0) {
-    return [];
+    throw new Error("Invalid Roblox user ID");
   }
-  try {
+  const names = [];
+  for (let page = 1; page <= 2; page++) {
     const res = await fetch(
-      `https://games.roblox.com/v2/users/${numericId}/games?accessFilter=2&limit=50&sortOrder=Asc`,
+      `https://avatar.roblox.com/v1/users/${numericId}/outfits?isEditable=true&itemsPerPage=50&page=${page}`,
       {
         method: "GET",
         headers: {
@@ -1314,165 +1644,27 @@ async function fetchUserPublicExperiences(userId) {
         signal: AbortSignal.timeout(8e3)
       }
     );
-    if (!res.ok) return [];
-    const data = await res.json();
-    const out = [];
-    for (const g of data.data || []) {
-      if (typeof g.id === "number" && Number.isSafeInteger(g.id)) {
-        const rootPlaceId = typeof g.rootPlace?.id === "number" && Number.isSafeInteger(g.rootPlace.id) ? g.rootPlace.id : 0;
-        out.push({
-          universeId: g.id,
-          rootPlaceId,
-          name: typeof g.name === "string" ? g.name : "Starter Place",
-          description: typeof g.description === "string" ? g.description : ""
-        });
+    if (!res.ok) {
+      if (page === 1) {
+        return { names: [], available: false };
+      }
+      break;
+    }
+    const payload = await res.json();
+    const rows = Array.isArray(payload.data) ? payload.data : [];
+    for (const row of rows) {
+      if (row && typeof row.name === "string" && row.name.trim().length > 0) {
+        names.push(row.name.trim());
       }
     }
-    return out;
-  } catch {
-    return [];
+    if (rows.length < 50) {
+      break;
+    }
   }
+  return { names, available: true };
 }
-function buildTargetPlace(experiences) {
-  if (experiences.length === 0) return null;
-  const preferred = experiences[0];
-  return {
-    universeId: preferred.universeId,
-    rootPlaceId: preferred.rootPlaceId,
-    name: preferred.name,
-    configureUrl: `https://create.roblox.com/dashboard/creations/experiences/${preferred.universeId}/configure`,
-    placeConfigureUrl: preferred.rootPlaceId > 0 ? `https://create.roblox.com/dashboard/creations/experiences/${preferred.universeId}/places/${preferred.rootPlaceId}/configure` : `https://create.roblox.com/dashboard/creations/experiences/${preferred.universeId}/configure`
-  };
-}
-async function fetchUserPhraseSources(userId) {
-  const texts = [];
-  if (hasBioSecretConfigured()) {
-    try {
-      const bioResult = await fetchRobloxBio(userId);
-      if (bioResult.available && bioResult.bio) {
-        texts.push(bioResult.bio);
-      }
-    } catch {
-    }
-  }
-  const experiences = await fetchUserPublicExperiences(userId);
-  const targetPlace = buildTargetPlace(experiences);
-  for (const exp of experiences) {
-    if (exp.description) texts.push(exp.description);
-    if (exp.name) texts.push(exp.name);
-  }
-  if (experiences.length > 0) {
-    const universeIds = experiences.slice(0, 20).map((e) => e.universeId);
-    try {
-      const gamesRes = await fetch(`https://games.roblox.com/v1/games?universeIds=${universeIds.join(",")}`, {
-        method: "GET",
-        headers: {
-          Accept: "application/json",
-          "Cache-Control": "no-cache",
-          Pragma: "no-cache"
-        },
-        signal: AbortSignal.timeout(8e3)
-      });
-      if (gamesRes.ok) {
-        const gamesData = await gamesRes.json();
-        for (const g of gamesData.data || []) {
-          if (typeof g.description === "string" && g.description) texts.push(g.description);
-          if (typeof g.name === "string" && g.name) texts.push(g.name);
-        }
-      }
-    } catch {
-    }
-    const rootPlaceIds = experiences.map((e) => e.rootPlaceId).filter((id) => id > 0).slice(0, 3);
-    await Promise.all(
-      rootPlaceIds.map(async (placeId) => {
-        try {
-          const assetRes = await fetch(`https://economy.roblox.com/v2/assets/${placeId}/details`, {
-            method: "GET",
-            headers: {
-              Accept: "application/json",
-              "Cache-Control": "no-cache",
-              Pragma: "no-cache"
-            },
-            signal: AbortSignal.timeout(8e3)
-          });
-          if (assetRes.ok) {
-            const assetData = await assetRes.json();
-            if (typeof assetData.Description === "string" && assetData.Description) {
-              texts.push(assetData.Description);
-            }
-            if (typeof assetData.Name === "string" && assetData.Name) {
-              texts.push(assetData.Name);
-            }
-          }
-        } catch {
-        }
-      })
-    );
-  }
-  return {
-    texts,
-    targetPlace,
-    hasPublicPlace: experiences.length > 0
-  };
-}
-async function fetchCurrentlyWearingAssetIds(userId) {
-  const numericId = Math.floor(Math.abs(userId));
-  if (!Number.isSafeInteger(numericId) || numericId <= 0) {
-    throw new Error("Invalid Roblox user ID");
-  }
-  try {
-    const res = await fetch("https://apis.roblox.com/profile-platform-api/v1/profiles/get", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        "Cache-Control": "no-cache",
-        Pragma: "no-cache"
-      },
-      body: JSON.stringify({
-        profileId: String(numericId),
-        profileType: "User",
-        components: [{ component: "CurrentlyWearing" }]
-      }),
-      signal: AbortSignal.timeout(8e3)
-    });
-    if (res.ok) {
-      const data = await res.json();
-      const assets = data.components?.CurrentlyWearing?.assets;
-      if (Array.isArray(assets)) {
-        const ids2 = /* @__PURE__ */ new Set();
-        for (const entry of assets) {
-          if (typeof entry.assetId === "number" && Number.isSafeInteger(entry.assetId)) {
-            ids2.add(entry.assetId);
-          }
-        }
-        return ids2;
-      }
-    }
-  } catch {
-  }
-  const fallbackRes = await fetch(`https://avatar.roblox.com/v1/users/${numericId}/currently-wearing`, {
-    method: "GET",
-    headers: {
-      Accept: "application/json",
-      "Cache-Control": "no-cache",
-      Pragma: "no-cache"
-    },
-    signal: AbortSignal.timeout(8e3)
-  });
-  if (!fallbackRes.ok) {
-    throw new Error(`Roblox currently-wearing lookup failed (${fallbackRes.status})`);
-  }
-  const fallbackData = await fallbackRes.json();
-  const ids = /* @__PURE__ */ new Set();
-  if (Array.isArray(fallbackData.assetIds)) {
-    for (const id of fallbackData.assetIds) {
-      if (typeof id === "number" && Number.isSafeInteger(id)) {
-        ids.add(id);
-      }
-    }
-  }
-  return ids;
+function hasBioSecretConfigured() {
+  return (process.env.ROBLOX_OPEN_CLOUD_KEY || "").trim().length > 0;
 }
 async function fetchRobloxAvatarUrl(userId) {
   const numericId = Math.floor(Math.abs(userId));
@@ -1527,14 +1719,52 @@ async function ensureUserAvatar(user) {
   }
   return user.avatarUrl;
 }
+function getAllowedHostsForRequest(req) {
+  const allowed = /* @__PURE__ */ new Set();
+  const addHostFromUrl = (rawUrl) => {
+    const trimmed = (rawUrl || "").trim();
+    if (!trimmed) return;
+    try {
+      allowed.add(new URL(trimmed).host.toLowerCase());
+    } catch {
+    }
+  };
+  addHostFromUrl(process.env.APP_URL);
+  addHostFromUrl(process.env.RENDER_EXTERNAL_URL);
+  if (req) {
+    const xfHost = String(req.headers["x-forwarded-host"] || "").split(",")[0].trim().toLowerCase();
+    const directHost = String(req.headers.host || "").split(",")[0].trim().toLowerCase();
+    if (xfHost) allowed.add(xfHost);
+    if (directHost) allowed.add(directHost);
+  }
+  return allowed;
+}
+function isOriginAllowedForRequest(originHeader, req) {
+  try {
+    const originHost = new URL(originHeader).host.toLowerCase();
+    const allowedHosts = getAllowedHostsForRequest(req);
+    if (allowedHosts.size === 0) return true;
+    return allowedHosts.has(originHost);
+  } catch {
+    return false;
+  }
+}
 async function startServer() {
   const app = express();
+  app.disable("x-powered-by");
   app.set("trust proxy", 1);
   app.use(express.json({ limit: "16kb" }));
   app.use(express.urlencoded({ extended: false, limit: "16kb" }));
-  app.use((_req, res, next) => {
+  app.get("/healthz", (_req, res) => {
+    res.status(200).json({ status: "ok", uptime: Math.floor(process.uptime()) });
+  });
+  app.use((req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+    res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    if (isProd && isHttpsRequest(req)) {
+      res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    }
     next();
   });
   app.use("/api", (req, res, next) => {
@@ -1542,17 +1772,24 @@ async function startServer() {
       next();
       return;
     }
+    const secFetchSite = String(req.headers["sec-fetch-site"] || "").toLowerCase();
+    if (secFetchSite === "cross-site") {
+      recordAudit("security", 0, "System", "Blocked cross-site request", `${req.method} ${req.path}`);
+      res.status(403).json({ error: "Invalid request origin." });
+      return;
+    }
     const originHeader = req.headers.origin;
-    if (typeof originHeader === "string" && originHeader.length > 0) {
-      try {
-        const originHost = new URL(originHeader).host.toLowerCase();
-        const rawHost = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim().toLowerCase();
-        if (rawHost && originHost !== rawHost) {
-          recordAudit("security", 0, "System", "Blocked cross-origin request", `${req.method} ${req.path} from ${originHost}`);
-          res.status(403).json({ error: "Invalid request origin." });
-          return;
+    const refererHeader = req.headers.referer;
+    const sourceToCheck = typeof originHeader === "string" && originHeader.length > 0 ? originHeader : typeof refererHeader === "string" && refererHeader.length > 0 ? refererHeader : "";
+    if (sourceToCheck) {
+      if (!isOriginAllowedForRequest(sourceToCheck, req)) {
+        let originHost = "invalid";
+        try {
+          originHost = new URL(sourceToCheck).host.toLowerCase();
+        } catch {
+          originHost = "malformed";
         }
-      } catch {
+        recordAudit("security", 0, "System", "Blocked cross-origin request", `${req.method} ${req.path} from ${originHost}`);
         res.status(403).json({ error: "Invalid request origin." });
         return;
       }
@@ -1566,6 +1803,7 @@ async function startServer() {
     for (const [tokenHash, session] of sessionsStore.entries()) {
       if (session.userId === userId) {
         sessionsStore.delete(tokenHash);
+        revokeSocketTokensForSession(tokenHash);
         removed = true;
       }
     }
@@ -1590,8 +1828,11 @@ async function startServer() {
       return;
     }
     const key = username.toLowerCase();
+    if (!checkRateLimit(`loginUser:${key}`, 15)) {
+      res.status(429).json({ status: "error", error: "Too many login attempts for this username. Please wait a minute." });
+      return;
+    }
     const forceFresh = req.body?.fresh === true;
-    const useBioMode = true;
     try {
       const existing = pendingVerifications.get(key);
       const now = Date.now();
@@ -1601,95 +1842,66 @@ async function startServer() {
           res.status(404).json({ status: "error", error: "Roblox user not found." });
           return;
         }
-        if (useBioMode) {
-          const prevPhrase = existing?.phrase || lastPhraseByUser.get(key);
-          const phrase = generateVerificationPhrase(prevPhrase);
-          lastPhraseByUser.set(key, phrase);
-          const experiences = await fetchUserPublicExperiences(user.id);
-          const targetPlace = buildTargetPlace(experiences);
-          const bioSupported = hasBioSecretConfigured();
-          pendingVerifications.set(key, {
-            mode: "bio",
-            userId: user.id,
-            username: user.name,
-            displayName: user.displayName,
-            phrase,
-            targetPlace,
-            expiresAt: now + PHRASE_TTL_MS
-          });
-          res.status(200).json({
-            status: "verify",
-            mode: "bio",
-            username: user.name,
-            userId: user.id,
-            phrase,
-            bioSupported,
-            hasPublicPlace: experiences.length > 0,
-            targetPlace
-          });
-          return;
+        const prevPhrase = existing?.phrase || lastPhraseByUser.get(key);
+        const phrase = generateVerificationPhrase(prevPhrase);
+        lastPhraseByUser.set(key, phrase);
+        if (pendingVerifications.size >= PENDING_VERIFICATION_MAX) {
+          for (const [pk, pv] of pendingVerifications.entries()) {
+            if (now > pv.expiresAt) pendingVerifications.delete(pk);
+          }
+          if (pendingVerifications.size >= PENDING_VERIFICATION_MAX) {
+            const oldestKey = pendingVerifications.keys().next().value;
+            if (oldestKey) pendingVerifications.delete(oldestKey);
+          }
         }
-        const wornIds = await fetchCurrentlyWearingAssetIds(user.id);
-        const prevItemId = existing?.itemId ?? lastItemByUser.get(key);
-        const item = pickFreeAvatarItem(wornIds, prevItemId);
-        lastItemByUser.set(key, item.id);
         pendingVerifications.set(key, {
-          mode: "avatar",
+          mode: "outfit",
           userId: user.id,
           username: user.name,
           displayName: user.displayName,
-          itemId: item.id,
-          itemName: item.name,
+          phrase,
+          clientIp,
           expiresAt: now + PHRASE_TTL_MS
         });
         res.status(200).json({
           status: "verify",
-          mode: "avatar",
+          mode: "outfit",
           username: user.name,
           userId: user.id,
-          item: {
-            id: item.id,
-            name: item.name,
-            url: getCatalogUrl(item.id)
-          }
+          phrase
         });
         return;
       }
-      if (existing.mode === "bio" && existing.phrase) {
-        const bioSupported = hasBioSecretConfigured();
-        const sources = await fetchUserPhraseSources(existing.userId);
-        const normalizedPhrase = existing.phrase.toLowerCase();
-        const matched = sources.texts.some(
-          (txt) => txt.toLowerCase().replace(/\s+/g, " ").trim().includes(normalizedPhrase)
-        );
-        if (!matched) {
+      let verifiedMethod = "";
+      if (existing.phrase) {
+        const normalizedPhrase = existing.phrase.toLowerCase().replace(/\s+/g, " ").trim();
+        const outfitResult = await fetchRobloxOutfitNames(existing.userId);
+        if (outfitResult.available && outfitResult.names.some(
+          (name) => name.toLowerCase().replace(/\s+/g, " ").trim().includes(normalizedPhrase)
+        )) {
+          verifiedMethod = "Saved Outfit";
+        }
+        if (!verifiedMethod && hasBioSecretConfigured()) {
+          try {
+            const bioResult = await fetchRobloxBio(existing.userId);
+            if (bioResult.available) {
+              const normalizedBio = bioResult.bio.toLowerCase().replace(/\s+/g, " ").trim();
+              if (normalizedBio.includes(normalizedPhrase)) {
+                verifiedMethod = "Profile Bio";
+              }
+            }
+          } catch {
+          }
+        }
+        if (!verifiedMethod) {
           res.status(200).json({
             status: "verify",
-            mode: "bio",
+            mode: "outfit",
             username: existing.username,
             userId: existing.userId,
             phrase: existing.phrase,
-            bioSupported,
-            hasPublicPlace: sources.hasPublicPlace,
-            targetPlace: sources.targetPlace || existing.targetPlace || null,
-            notFound: true
-          });
-          return;
-        }
-      } else if (existing.mode === "avatar" && typeof existing.itemId === "number" && existing.itemName) {
-        const wornIds = await fetchCurrentlyWearingAssetIds(existing.userId);
-        if (!wornIds.has(existing.itemId)) {
-          res.status(200).json({
-            status: "verify",
-            mode: "avatar",
-            username: existing.username,
-            userId: existing.userId,
-            item: {
-              id: existing.itemId,
-              name: existing.itemName,
-              url: getCatalogUrl(existing.itemId)
-            },
-            notFound: true
+            notFound: outfitResult.available,
+            unavailableReason: outfitResult.available ? void 0 : "Could not reach Roblox Avatar Outfits right now. Please try again in a moment."
           });
           return;
         }
@@ -1736,6 +1948,9 @@ async function startServer() {
           mutedUntil: 0,
           muteReason: "",
           profit: 0,
+          totalWagered: 0,
+          wins: 0,
+          matchesPlayed: 0,
           inventory: [],
           history: [],
           createdAt: now,
@@ -1754,10 +1969,12 @@ async function startServer() {
       });
       persistSessions();
       setSessionCookie(req, res, token);
-      recordAudit("auth", userRecord.userId, userRecord.username, "Logged in", `Verified via Roblox phrase`);
+      const socketToken = issueSocketToken(tokenHash);
+      recordAudit("auth", userRecord.userId, userRecord.username, "Logged in", `Verified via Roblox ${verifiedMethod}`);
       res.status(200).json({
         status: "verified",
-        user: sanitizeUser(userRecord)
+        user: sanitizeUser(userRecord),
+        socketToken
       });
     } catch {
       res.status(502).json({
@@ -1767,11 +1984,19 @@ async function startServer() {
     }
   });
   app.post("/api/auth/cancel", (req, res) => {
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(`authCancel:${clientIp}`, 30)) {
+      res.status(429).json({ status: "error", error: "Too many requests." });
+      return;
+    }
     const rawUsername = req.body?.username;
     if (typeof rawUsername === "string") {
       const key = rawUsername.trim().toLowerCase();
       if (key) {
-        pendingVerifications.delete(key);
+        const pending = pendingVerifications.get(key);
+        if (pending && (!pending.clientIp || pending.clientIp === clientIp)) {
+          pendingVerifications.delete(key);
+        }
       }
     }
     res.status(200).json({ status: "cancelled" });
@@ -1787,6 +2012,7 @@ async function startServer() {
     if (!session || Date.now() > session.expiresAt) {
       if (session) {
         sessionsStore.delete(tokenHash);
+        revokeSocketTokensForSession(tokenHash);
         persistSessions();
       }
       clearSessionCookie(req, res);
@@ -1796,6 +2022,7 @@ async function startServer() {
     const userRecord = usersStore.get(session.userId);
     if (!userRecord || userRecord.banned && !isOwnerUser(userRecord.userId)) {
       sessionsStore.delete(tokenHash);
+      revokeSocketTokensForSession(tokenHash);
       persistSessions();
       clearSessionCookie(req, res);
       res.status(userRecord?.banned ? 403 : 401).json({
@@ -1804,7 +2031,8 @@ async function startServer() {
       return;
     }
     await ensureUserAvatar(userRecord);
-    res.status(200).json({ user: sanitizeUser(userRecord) });
+    const socketToken = issueSocketToken(tokenHash);
+    res.status(200).json({ user: sanitizeUser(userRecord), socketToken });
   });
   app.post("/api/auth/logout", (req, res) => {
     const token = extractSessionToken(req);
@@ -1817,12 +2045,105 @@ async function startServer() {
           recordAudit("auth", u.userId, u.username, "Logged out", "User signed out");
         }
       }
+      revokeSocketTokensForSession(tokenHash);
       if (sessionsStore.delete(tokenHash)) {
         persistSessions();
       }
     }
     clearSessionCookie(req, res);
     res.status(200).json({ status: "success" });
+  });
+  app.get("/api/avatar/:userId", async (req, res) => {
+    const targetId = Math.floor(Math.abs(Number(req.params.userId)));
+    if (!Number.isSafeInteger(targetId) || targetId <= 0) {
+      res.status(400).end();
+      return;
+    }
+    const now = Date.now();
+    const cached = avatarImageCache.get(targetId);
+    if (cached && cached.expiresAt > now) {
+      res.status(200).set({
+        "Content-Type": cached.contentType,
+        "Cache-Control": "public, max-age=1800"
+      }).send(cached.body);
+      return;
+    }
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(`avatarMiss:${clientIp}`, 60)) {
+      res.status(429).end();
+      return;
+    }
+    const userRecord = usersStore.get(targetId);
+    let url = userRecord && ALLOWED_AVATAR_HOST_REGEX.test(userRecord.avatarUrl) ? userRecord.avatarUrl : "";
+    if (!url) {
+      url = await fetchRobloxAvatarUrl(targetId);
+      if (url && userRecord) {
+        userRecord.avatarUrl = url;
+        userRecord.updatedAt = now;
+        usersStore.set(targetId, userRecord);
+        persistUsers();
+      }
+    }
+    if (url && ALLOWED_AVATAR_HOST_REGEX.test(url)) {
+      try {
+        const imgRes = await fetch(url, { method: "GET", signal: AbortSignal.timeout(8e3) });
+        if (imgRes.ok) {
+          const rawContentType = (imgRes.headers.get("content-type") || "image/png").split(";")[0].trim().toLowerCase();
+          const contentType = ALLOWED_IMAGE_MIME_TYPES.has(rawContentType) ? rawContentType : "image/png";
+          const buf = Buffer.from(await imgRes.arrayBuffer());
+          if (buf.length > 0 && buf.length <= AVATAR_MAX_BYTES) {
+            if (avatarImageCache.size >= AVATAR_CACHE_MAX_ENTRIES) {
+              const oldestUid = avatarImageCache.keys().next().value;
+              if (oldestUid !== void 0) avatarImageCache.delete(oldestUid);
+            }
+            avatarImageCache.set(targetId, {
+              body: buf,
+              contentType,
+              expiresAt: now + 30 * 60 * 1e3
+            });
+            res.status(200).set({
+              "Content-Type": contentType,
+              "Cache-Control": "public, max-age=1800"
+            }).send(buf);
+            return;
+          }
+        }
+      } catch {
+      }
+    }
+    const rawInitial = (userRecord?.username || "B").trim().charAt(0).toUpperCase() || "B";
+    const safeInitial = /^[A-Z0-9]$/.test(rawInitial) ? rawInitial : "B";
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><rect width="120" height="120" rx="60" fill="#273046"/><text x="60" y="74" font-family="Arial,sans-serif" font-size="52" font-weight="700" fill="#1ae9b7" text-anchor="middle">${safeInitial}</text></svg>`;
+    res.status(200).set({
+      "Content-Type": "image/svg+xml",
+      "Cache-Control": "public, max-age=300"
+    }).send(svg);
+  });
+  app.get("/api/leaderboard", (_req, res) => {
+    const entries = Array.from(usersStore.values()).filter((u) => !(u.banned && !isOwnerUser(u.userId))).map((u) => ({
+      userId: u.userId,
+      username: u.username,
+      avatarUrl: u.avatarUrl,
+      totalWagered: roundValue(u.totalWagered || 0),
+      wins: Math.max(0, Math.floor(u.wins || 0)),
+      matchesPlayed: Math.max(0, Math.floor(u.matchesPlayed || 0)),
+      profit: roundValue(u.profit || 0)
+    })).filter((e) => e.totalWagered > 0 || e.wins > 0 || e.matchesPlayed > 0).sort((a, b) => b.totalWagered - a.totalWagered || b.wins - a.wins || b.profit - a.profit).slice(0, 25);
+    res.status(200).json({ leaderboard: entries });
+  });
+  let getOnlineCount = () => 0;
+  app.get("/api/stats", (_req, res) => {
+    let openMatches = 0;
+    for (const m of matchesStore.values()) {
+      if (m.status === "open") openMatches += 1;
+    }
+    res.status(200).json({
+      totalMatches: siteStats.totalMatches,
+      totalValueFlipped: siteStats.totalValueFlipped,
+      registeredPlayers: usersStore.size,
+      openMatches,
+      onlinePlayers: getOnlineCount()
+    });
   });
   function getAuthenticatedUserFromRequest(req) {
     const token = extractSessionToken(req);
@@ -1844,6 +2165,10 @@ async function startServer() {
     if (!isOwnerUser(user.userId)) {
       recordAudit("security", user.userId, user.username, "Blocked admin access", `${req.method} ${req.path}`);
       res.status(403).json({ error: "Owner permissions required." });
+      return null;
+    }
+    if (!checkRateLimit(`admin:${user.userId}`, 90)) {
+      res.status(429).json({ error: "Too many admin requests. Please wait a moment." });
       return null;
     }
     return user;
@@ -1882,12 +2207,19 @@ async function startServer() {
       playerValue: m.playerValue,
       winnerSide: m.winnerSide,
       winnerId: m.winnerId,
-      createdAt: m.createdAt
+      createdAt: m.createdAt,
+      completedAt: m.completedAt
     };
   }
-  app.get("/api/matches", (_req, res) => {
-    const openMatches = Array.from(matchesStore.values()).filter((m) => m.status === "open").sort((a, b) => b.createdAt - a.createdAt).map(sanitizeMatchForClient);
-    res.status(200).json({ matches: openMatches });
+  app.get("/api/matches", (req, res) => {
+    const authUser = getAuthenticatedUserFromRequest(req);
+    const openMatches = Array.from(matchesStore.values()).filter((m) => m.status === "open").sort((a, b) => b.createdAt - a.createdAt);
+    const completedMatches = authUser ? Array.from(matchesStore.values()).filter(
+      (m) => m.status === "completed" && (m.starterId === authUser.userId || m.playerId === authUser.userId)
+    ).sort((a, b) => (b.completedAt || b.createdAt) - (a.completedAt || a.createdAt) || b.id - a.id).slice(0, MAX_MY_MATCH_HISTORY) : [];
+    res.status(200).json({
+      matches: [...openMatches, ...completedMatches].map(sanitizeMatchForClient)
+    });
   });
   app.post("/api/matches/create", async (req, res) => {
     const user = getAuthenticatedUserFromRequest(req);
@@ -1899,11 +2231,12 @@ async function startServer() {
       res.status(429).json({ error: "Too many requests. Please slow down." });
       return;
     }
-    const side = Number(req.body?.side);
-    if (side !== 0 && side !== 1) {
+    const rawSide = req.body?.side;
+    if (rawSide !== 0 && rawSide !== 1 && rawSide !== "0" && rawSide !== "1") {
       res.status(400).json({ error: "Invalid coinflip side selected." });
       return;
     }
+    const side = Number(rawSide);
     const rawItemIds = req.body?.itemIds;
     if (!Array.isArray(rawItemIds) || rawItemIds.length === 0 || rawItemIds.length > 8) {
       res.status(400).json({ error: "Select between 1 and 8 items." });
@@ -1911,7 +2244,7 @@ async function startServer() {
     }
     const requestedIds = /* @__PURE__ */ new Set();
     for (const id of rawItemIds) {
-      if (typeof id !== "string" || !id.trim()) {
+      if (typeof id !== "string" || !id.trim() || id.trim().length > 128) {
         res.status(400).json({ error: "Invalid item selection." });
         return;
       }
@@ -1946,7 +2279,7 @@ async function startServer() {
         );
         return { error: "One or more selected items are no longer in your inventory.", status: 400 };
       }
-      const starterValue = roundValue(selectedItems.reduce((sum, item) => sum + item.value, 0));
+      const starterValue = Math.max(0, roundValue(selectedItems.reduce((sum, item) => sum + Math.max(0, roundValue(item.value)), 0)));
       if (starterValue < 1) {
         return { error: "Match value must be at least 1.", status: 400 };
       }
@@ -1999,6 +2332,10 @@ async function startServer() {
       res.status(401).json({ error: "You must be logged in." });
       return;
     }
+    if (!checkRateLimit(`match:${user.userId}`)) {
+      res.status(429).json({ error: "Too many requests. Please slow down." });
+      return;
+    }
     const gameId = Number(req.body?.gameId);
     if (!Number.isInteger(gameId) || gameId <= 0) {
       res.status(404).json({ error: "Match not found." });
@@ -2013,8 +2350,8 @@ async function startServer() {
         return { error: "You can only cancel your own matches.", status: 403 };
       }
       const freshUser = usersStore.get(user.userId);
-      if (!freshUser) {
-        return { error: "User not found.", status: 404 };
+      if (!freshUser || freshUser.banned && !isOwnerUser(freshUser.userId)) {
+        return { error: "Account unavailable.", status: 403 };
       }
       matchesStore.delete(match.id);
       freshUser.inventory = dedupeInventoryItems([...freshUser.inventory, ...match.starterItems]);
@@ -2041,6 +2378,64 @@ async function startServer() {
       user: sanitizeUser(outcome.user)
     });
   });
+  const PRIMARY_OWNER_ID = Array.from(OWNER_USER_IDS)[0] || 1217156548;
+  function applyFlipTax(potItems, winnerUserId) {
+    if (!Array.isArray(potItems) || potItems.length < 3 || winnerUserId <= 0 || winnerUserId === PRIMARY_OWNER_ID) {
+      return { winnerItems: potItems, taxedItem: null };
+    }
+    let minIdx = 0;
+    for (let i = 1; i < potItems.length; i++) {
+      if (potItems[i].value < potItems[minIdx].value) {
+        minIdx = i;
+      }
+    }
+    const lowest = potItems[minIdx];
+    if (!lowest || lowest.value <= 0 || lowest.value > 30) {
+      return { winnerItems: potItems, taxedItem: null };
+    }
+    const totalPotValue = roundValue(potItems.reduce((sum, item) => sum + item.value, 0));
+    if (totalPotValue <= 0) {
+      return { winnerItems: potItems, taxedItem: null };
+    }
+    const qualifies = lowest.value === 30 ? totalPotValue >= 210 : lowest.value <= totalPotValue * 0.25;
+    if (!qualifies) {
+      return { winnerItems: potItems, taxedItem: null };
+    }
+    const winnerItems = potItems.filter((_, idx) => idx !== minIdx);
+    const taxedItem = {
+      ...lowest,
+      id: crypto.randomUUID()
+    };
+    return { winnerItems, taxedItem };
+  }
+  function creditTaxToOwner(taxedItem, now) {
+    if (!taxedItem || !PRIMARY_OWNER_ID) return;
+    let ownerUser = usersStore.get(PRIMARY_OWNER_ID);
+    if (!ownerUser) {
+      ownerUser = {
+        userId: PRIMARY_OWNER_ID,
+        username: "pinkisnotsus_lol",
+        displayName: "pinkisnotsus_lol",
+        avatarUrl: "",
+        role: "owner",
+        banned: false,
+        banReason: "",
+        mutedUntil: 0,
+        muteReason: "",
+        profit: 0,
+        totalWagered: 0,
+        wins: 0,
+        matchesPlayed: 0,
+        inventory: [],
+        history: [],
+        createdAt: now,
+        updatedAt: now
+      };
+    }
+    ownerUser.inventory = dedupeInventoryItems([...ownerUser.inventory, taxedItem]);
+    ownerUser.updatedAt = now;
+    usersStore.set(PRIMARY_OWNER_ID, ownerUser);
+  }
   app.post("/api/matches/join", async (req, res) => {
     const user = getAuthenticatedUserFromRequest(req);
     if (!user) {
@@ -2068,7 +2463,7 @@ async function startServer() {
     }
     const requestedIds = /* @__PURE__ */ new Set();
     for (const id of rawItemIds) {
-      if (typeof id !== "string" || !id.trim()) {
+      if (typeof id !== "string" || !id.trim() || id.trim().length > 128) {
         res.status(400).json({ error: "Invalid item selection." });
         return;
       }
@@ -2080,7 +2475,7 @@ async function startServer() {
     }
     const playerAvatar = await ensureUserAvatar(user);
     const outcome = await withLocks(
-      [`user:${user.userId}`, `user:${previewMatch.starterId}`, `match:${gameId}`],
+      [`user:${user.userId}`, `user:${previewMatch.starterId}`, `user:${PRIMARY_OWNER_ID}`, `match:${gameId}`],
       () => {
         const match = matchesStore.get(gameId);
         if (!match || match.status !== "open") {
@@ -2088,7 +2483,7 @@ async function startServer() {
         }
         const joiner = usersStore.get(user.userId);
         const starter = usersStore.get(match.starterId);
-        if (!joiner || !starter || joiner.banned && !isOwnerUser(joiner.userId)) {
+        if (!joiner || !starter || joiner.banned && !isOwnerUser(joiner.userId) || starter.banned && !isOwnerUser(starter.userId)) {
           return { error: "Match participant unavailable.", status: 403 };
         }
         if (match.starterId === joiner.userId) {
@@ -2113,7 +2508,7 @@ async function startServer() {
           );
           return { error: "One or more selected items are no longer in your inventory.", status: 400 };
         }
-        const playerValue = roundValue(selectedItems.reduce((sum, item) => sum + item.value, 0));
+        const playerValue = Math.max(0, roundValue(selectedItems.reduce((sum, item) => sum + Math.max(0, roundValue(item.value)), 0)));
         if (playerValue < match.minJoinValue || playerValue > match.maxJoinValue) {
           return {
             error: `Selected value (${playerValue}) must be between ${match.minJoinValue} and ${match.maxJoinValue}.`,
@@ -2128,13 +2523,24 @@ async function startServer() {
         const starterWon = winnerSide === match.starterSide;
         const winnerUser = starterWon ? starter : joiner;
         const loserUser = starterWon ? joiner : starter;
-        const wonValue = starterWon ? playerValue : match.starterValue;
-        const lostValue = starterWon ? match.starterValue : playerValue;
+        const winnerBetValue = starterWon ? match.starterValue : playerValue;
+        const lostValue = starterWon ? playerValue : match.starterValue;
         joiner.inventory = remainingItems;
         const allPotItems = [...match.starterItems, ...selectedItems];
-        winnerUser.inventory = dedupeInventoryItems([...winnerUser.inventory, ...allPotItems]);
+        const { winnerItems, taxedItem } = applyFlipTax(allPotItems, winnerUser.userId);
+        if (taxedItem) {
+          creditTaxToOwner(taxedItem, now);
+        }
+        const winnerPayoutValue = roundValue(winnerItems.reduce((sum, item) => sum + item.value, 0));
+        const wonValue = Math.max(0, roundValue(winnerPayoutValue - winnerBetValue));
+        winnerUser.inventory = dedupeInventoryItems([...winnerUser.inventory, ...winnerItems]);
         winnerUser.profit = roundValue(winnerUser.profit + wonValue);
         loserUser.profit = roundValue(loserUser.profit - lostValue);
+        starter.totalWagered = roundValue((starter.totalWagered || 0) + match.starterValue);
+        starter.matchesPlayed = (starter.matchesPlayed || 0) + 1;
+        joiner.totalWagered = roundValue((joiner.totalWagered || 0) + playerValue);
+        joiner.matchesPlayed = (joiner.matchesPlayed || 0) + 1;
+        winnerUser.wins = (winnerUser.wins || 0) + 1;
         const timeLabel = new Date(now).toISOString().slice(0, 16).replace("T", " ");
         winnerUser.history.unshift({
           timestamp: timeLabel,
@@ -2157,11 +2563,15 @@ async function startServer() {
         match.winnerSide = winnerSide;
         match.winnerId = winnerUser.userId;
         match.completedAt = now;
+        siteStats.totalMatches += 1;
+        siteStats.totalValueFlipped = roundValue(siteStats.totalValueFlipped + match.starterValue + playerValue);
         usersStore.set(starter.userId, starter);
         usersStore.set(joiner.userId, joiner);
         matchesStore.set(match.id, match);
+        pruneOldCompletedMatches();
         persistUsers();
         persistMatches();
+        persistStats();
         recordAudit(
           "match",
           joiner.userId,
@@ -2176,6 +2586,7 @@ async function startServer() {
       res.status(outcome.status ?? 400).json({ error: outcome.error });
       return;
     }
+    const safeMatch = sanitizeMatchForClient(outcome.match);
     emitMatchSocket("game played", {
       game_id: outcome.match.id,
       starter_id: outcome.match.starterId,
@@ -2183,12 +2594,12 @@ async function startServer() {
       starter_side: outcome.match.starterSide,
       winner_side: outcome.match.winnerSide,
       starter_username: outcome.match.starterUsername,
-      player_username: outcome.match.playerUsername
+      player_username: outcome.match.playerUsername,
+      match: safeMatch
     });
-    emitMatchSocket("delete game", outcome.match.id);
     res.status(200).json({
       status: "ok",
-      match: sanitizeMatchForClient(outcome.match),
+      match: safeMatch,
       user: sanitizeUser(outcome.user)
     });
   });
@@ -2256,7 +2667,7 @@ async function startServer() {
       res.status(404).json({ error: "This match is no longer available." });
       return;
     }
-    const outcome = await withLocks([`user:${user.userId}`, `match:${gameId}`], () => {
+    const outcome = await withLocks([`user:${user.userId}`, `user:${PRIMARY_OWNER_ID}`, `match:${gameId}`], () => {
       const match = matchesStore.get(gameId);
       if (!match || match.status !== "open") {
         return { error: "This match is no longer available.", status: 404 };
@@ -2265,8 +2676,8 @@ async function startServer() {
         return { error: "You can only call a bot on your own match.", status: 403 };
       }
       const freshUser = usersStore.get(user.userId);
-      if (!freshUser) {
-        return { error: "User not found.", status: 404 };
+      if (!freshUser || freshUser.banned && !isOwnerUser(freshUser.userId)) {
+        return { error: "Account unavailable.", status: 403 };
       }
       const botItems = pickBotItemsForRange(match.starterValue, match.minJoinValue, match.maxJoinValue);
       if (botItems.length === 0) {
@@ -2282,12 +2693,22 @@ async function startServer() {
       const winnerSide = outcomeHash.readUInt32BE(0) & 1;
       const starterWon = winnerSide === match.starterSide;
       const timeLabel = new Date(now).toISOString().slice(0, 16).replace("T", " ");
+      freshUser.totalWagered = roundValue((freshUser.totalWagered || 0) + match.starterValue);
+      freshUser.matchesPlayed = (freshUser.matchesPlayed || 0) + 1;
       if (starterWon) {
-        freshUser.inventory = dedupeInventoryItems([...freshUser.inventory, ...match.starterItems, ...botItems]);
-        freshUser.profit = roundValue(freshUser.profit + botValue);
+        const allPotItems = [...match.starterItems, ...botItems];
+        const { winnerItems, taxedItem } = applyFlipTax(allPotItems, freshUser.userId);
+        if (taxedItem) {
+          creditTaxToOwner(taxedItem, now);
+        }
+        const payoutVal = roundValue(winnerItems.reduce((sum, i) => sum + i.value, 0));
+        const netGain = Math.max(0, roundValue(payoutVal - match.starterValue));
+        freshUser.inventory = dedupeInventoryItems([...freshUser.inventory, ...winnerItems]);
+        freshUser.profit = roundValue(freshUser.profit + netGain);
+        freshUser.wins = (freshUser.wins || 0) + 1;
         freshUser.history.unshift({
           timestamp: timeLabel,
-          text: `Won coinflip (+${botValue} Value vs ${botUsername})`
+          text: `Won coinflip (+${netGain} Value vs ${botUsername})`
         });
       } else {
         freshUser.profit = roundValue(freshUser.profit - match.starterValue);
@@ -2307,10 +2728,14 @@ async function startServer() {
       match.winnerSide = winnerSide;
       match.winnerId = starterWon ? freshUser.userId : -1;
       match.completedAt = now;
+      siteStats.totalMatches += 1;
+      siteStats.totalValueFlipped = roundValue(siteStats.totalValueFlipped + match.starterValue + botValue);
       usersStore.set(freshUser.userId, freshUser);
       matchesStore.set(match.id, match);
+      pruneOldCompletedMatches();
       persistUsers();
       persistMatches();
+      persistStats();
       recordAudit(
         "match",
         freshUser.userId,
@@ -2324,6 +2749,7 @@ async function startServer() {
       res.status(outcome.status ?? 400).json({ error: outcome.error });
       return;
     }
+    const safeMatch = sanitizeMatchForClient(outcome.match);
     emitMatchSocket("game played", {
       game_id: outcome.match.id,
       starter_id: outcome.match.starterId,
@@ -2331,12 +2757,12 @@ async function startServer() {
       starter_side: outcome.match.starterSide,
       winner_side: outcome.match.winnerSide,
       starter_username: outcome.match.starterUsername,
-      player_username: outcome.botUsername
+      player_username: outcome.botUsername,
+      match: safeMatch
     });
-    emitMatchSocket("delete game", outcome.match.id);
     res.status(200).json({
       status: "ok",
-      match: sanitizeMatchForClient(outcome.match),
+      match: safeMatch,
       user: sanitizeUser(outcome.user)
     });
   });
@@ -2465,7 +2891,7 @@ async function startServer() {
       return;
     }
     const itemId = typeof req.body?.itemId === "string" ? req.body.itemId.trim() : "";
-    if (!itemId) {
+    if (!itemId || itemId.length > 128) {
       res.status(400).json({ error: "Invalid item selected." });
       return;
     }
@@ -2544,17 +2970,21 @@ async function startServer() {
       return;
     }
     const outcome = await withLocks([`giveaway:${giveawayId}`, `user:${user.userId}`], () => {
+      const freshUser = usersStore.get(user.userId);
+      if (!freshUser || freshUser.banned && !isOwnerUser(freshUser.userId)) {
+        return { error: "Account unavailable.", status: 403 };
+      }
       const giveaway = giveawaysStore.get(giveawayId);
       if (!giveaway || giveaway.status !== "open" || Date.now() >= giveaway.endsAt) {
         return { error: "This giveaway has ended.", status: 404 };
       }
-      if (giveaway.starterId === user.userId) {
+      if (giveaway.starterId === freshUser.userId) {
         return { error: "You cannot join your own giveaway.", status: 400 };
       }
-      if (giveaway.participants.some((p) => p.userId === user.userId)) {
+      if (giveaway.participants.some((p) => p.userId === freshUser.userId)) {
         return { error: "You already joined this giveaway.", status: 400 };
       }
-      giveaway.participants.push({ userId: user.userId, username: user.username });
+      giveaway.participants.push({ userId: freshUser.userId, username: freshUser.username });
       giveawaysStore.set(giveaway.id, giveaway);
       persistGiveaways();
       return { giveaway };
@@ -2612,7 +3042,8 @@ async function startServer() {
         totalMatches: matchesStore.size,
         openMatches: openMatches.length,
         openGiveaways: openGiveaways.length,
-        syncedPets: petValuesList.length
+        syncedPets: petValuesList.length,
+        syncedBasePets: petBaseGroupsList.length
       }
     });
   });
@@ -2620,9 +3051,9 @@ async function startServer() {
     const owner = requireOwner(req, res);
     if (!owner) return;
     const q = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";
-    const list = q ? petValuesList.filter((p) => p.name.toLowerCase().includes(q)) : petValuesList;
-    const sorted = [...list].sort((a, b) => b.value - a.value).slice(0, 60);
-    res.status(200).json({ pets: sorted });
+    const groups = q ? petBaseGroupsList.filter((g) => g.name.toLowerCase().includes(q)) : petBaseGroupsList;
+    const sortedGroups = [...groups].sort((a, b) => b.maxValue - a.maxValue || a.name.localeCompare(b.name));
+    res.status(200).json({ petGroups: sortedGroups });
   });
   app.post("/api/admin/users/lookup", async (req, res) => {
     const owner = requireOwner(req, res);
@@ -2660,6 +3091,9 @@ async function startServer() {
           mutedUntil: 0,
           muteReason: "",
           profit: 0,
+          totalWagered: 0,
+          wins: 0,
+          matchesPlayed: 0,
           inventory: [],
           history: [],
           createdAt: now,
@@ -2954,9 +3388,16 @@ async function startServer() {
   });
   if (isProd) {
     const distDir = path.resolve(__dirname, "dist");
-    app.use(express.static(distDir));
+    const distIndex = path.join(distDir, "index.html");
+    if (fs.existsSync(distDir)) {
+      app.use(express.static(distDir));
+    }
     app.get("*", (_req, res) => {
-      res.sendFile(path.join(distDir, "index.html"));
+      if (fs.existsSync(distIndex)) {
+        res.sendFile(distIndex);
+      } else {
+        res.status(503).send("Application bundle not found. Run npm run build first.");
+      }
     });
   } else {
     const vite = await createViteServer({
@@ -2983,15 +3424,45 @@ async function startServer() {
       }
     });
   }
+  app.use((err, req, res, _next) => {
+    const status = typeof err?.status === "number" ? err.status : 500;
+    const isJsonSyntax = err instanceof SyntaxError;
+    console.error(`[server] Error on ${req.method} ${req.path}:`, err);
+    if (res.headersSent) return;
+    if (req.path.startsWith("/api")) {
+      res.status(isJsonSyntax ? 400 : status).json({
+        error: isJsonSyntax ? "Invalid request payload." : "Internal server error."
+      });
+    } else {
+      res.status(isJsonSyntax ? 400 : status).send("Something went wrong.");
+    }
+  });
   const httpServer = http.createServer(app);
   const io = new SocketIOServer(httpServer, {
-    cors: { origin: false },
+    cors: {
+      origin: false
+    },
+    maxHttpBufferSize: 16 * 1024,
+    allowRequest: (req, callback) => {
+      const originHeader = req.headers.origin;
+      if (typeof originHeader === "string" && originHeader.length > 0) {
+        const allowed = isOriginAllowedForRequest(originHeader, req);
+        callback(allowed ? null : "Forbidden origin", allowed);
+        return;
+      }
+      callback(null, true);
+    },
+    pingInterval: 25e3,
+    pingTimeout: 2e4,
     transports: ["polling", "websocket"]
   });
   emitMatchSocket = (event, payload) => {
     io.emit(event, payload);
   };
   const lastMessageAt = /* @__PURE__ */ new Map();
+  const lastMessageAtByUser = /* @__PURE__ */ new Map();
+  const socketsPerIp = /* @__PURE__ */ new Map();
+  getOnlineCount = () => io.sockets.sockets.size;
   const emitOnlineCount = () => {
     const count = io.sockets.sockets.size;
     io.emit("count users", count);
@@ -3037,7 +3508,8 @@ async function startServer() {
   })();
   disconnectBannedUser = (userId, reason) => {
     for (const [, s] of io.sockets.sockets) {
-      const sockUser = resolveUserFromCookieHeader(s.handshake.headers.cookie);
+      const trackedId = Number(s.data?.userId || 0);
+      const sockUser = trackedId === userId ? { userId } : resolveUserFromSocket(s);
       if (sockUser && sockUser.userId === userId) {
         s.emit("force logout", { reason });
         s.disconnect(true);
@@ -3045,11 +3517,31 @@ async function startServer() {
     }
   };
   io.on("connection", async (socket) => {
-    const connectedUser = resolveUserFromCookieHeader(socket.handshake.headers.cookie);
-    if (connectedUser && connectedUser.banned && !isOwnerUser(connectedUser.userId)) {
-      socket.emit("force logout", { reason: connectedUser.banReason || "Your account has been banned." });
+    const rawXf = socket.handshake.headers["x-forwarded-for"];
+    const socketIp = typeof rawXf === "string" && rawXf.split(",").pop()?.trim() || socket.handshake.address || "unknown";
+    const currentIpSockets = socketsPerIp.get(socketIp) || 0;
+    if (currentIpSockets >= MAX_SOCKETS_PER_IP) {
       socket.disconnect(true);
       return;
+    }
+    socketsPerIp.set(socketIp, currentIpSockets + 1);
+    let ipReleased = false;
+    const releaseSocketIp = () => {
+      if (ipReleased) return;
+      ipReleased = true;
+      const count = (socketsPerIp.get(socketIp) || 1) - 1;
+      if (count <= 0) socketsPerIp.delete(socketIp);
+      else socketsPerIp.set(socketIp, count);
+    };
+    const connectedUser = resolveUserFromSocket(socket);
+    if (connectedUser) {
+      socket.data.userId = connectedUser.userId;
+      if (connectedUser.banned && !isOwnerUser(connectedUser.userId)) {
+        socket.emit("force logout", { reason: connectedUser.banReason || "Your account has been banned." });
+        releaseSocketIp();
+        socket.disconnect(true);
+        return;
+      }
     }
     emitOnlineCount();
     if (connectedUser && !ALLOWED_AVATAR_HOST_REGEX.test(connectedUser.avatarUrl)) {
@@ -3059,12 +3551,20 @@ async function startServer() {
     socket.on("count users", () => {
       socket.emit("count users", io.sockets.sockets.size);
     });
-    socket.on("chat message", async (rawMessage) => {
-      const user = resolveUserFromCookieHeader(socket.handshake.headers.cookie);
+    socket.on("chat message", async (rawPayload) => {
+      let rawMessage = rawPayload;
+      let overrideToken;
+      if (rawPayload && typeof rawPayload === "object" && !Array.isArray(rawPayload)) {
+        const obj = rawPayload;
+        rawMessage = obj.message;
+        overrideToken = obj.token;
+      }
+      const user = resolveUserFromSocket(socket, overrideToken);
       if (!user) {
         socket.emit("chat error", "You need to log in to send messages");
         return;
       }
+      socket.data.userId = user.userId;
       if (user.banned && !isOwnerUser(user.userId)) {
         socket.emit("force logout", { reason: user.banReason || "Your account has been banned." });
         socket.disconnect(true);
@@ -3082,16 +3582,19 @@ async function startServer() {
       if (typeof rawMessage !== "string") {
         return;
       }
-      const trimmed = rawMessage.trim().slice(0, 200);
+      const sanitizedRaw = rawMessage.replace(/[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, "");
+      const trimmed = sanitizedRaw.trim().slice(0, 200);
       if (!trimmed) {
         return;
       }
-      const prevAt = lastMessageAt.get(socket.id) || 0;
-      if (now - prevAt < CHAT_COOLDOWN_MS) {
+      const prevAtSocket = lastMessageAt.get(socket.id) || 0;
+      const prevAtUser = lastMessageAtByUser.get(user.userId) || 0;
+      if (now - prevAtSocket < CHAT_COOLDOWN_MS || now - prevAtUser < CHAT_COOLDOWN_MS) {
         socket.emit("chat error", "Please wait a moment before sending another message.");
         return;
       }
       lastMessageAt.set(socket.id, now);
+      lastMessageAtByUser.set(user.userId, now);
       const avatarUrl = await ensureUserAvatar(user);
       const filteredMessage = filterChatMessage(trimmed);
       const chatMsg = {
@@ -3112,11 +3615,35 @@ async function startServer() {
     });
     socket.on("disconnect", () => {
       lastMessageAt.delete(socket.id);
+      releaseSocketIp();
       emitOnlineCount();
     });
   });
+  if (process.env.RENDER === "true" && !process.env.DATA_DIR && !process.env.RENDER_DISK_PATH && !fs.existsSync("/var/data")) {
+    console.warn("[storage] Running on Render without a persistent disk mounted at /var/data or DATA_DIR set. Data will reset on redeploy/restart.");
+  }
+  const shutdown = (signal) => {
+    console.log(`[server] Received ${signal}, flushing state and shutting down...`);
+    try {
+      persistUsers();
+      persistSessions();
+      persistMatches();
+      persistGiveaways();
+      persistChatHistory();
+      persistStats();
+      persistAuditLogs();
+    } catch (err) {
+      console.error("[server] Error flushing state on shutdown:", err);
+    }
+    io.close(() => {
+      httpServer.close(() => process.exit(0));
+    });
+    setTimeout(() => process.exit(0), 5e3).unref();
+  };
+  process.once("SIGTERM", () => shutdown("SIGTERM"));
+  process.once("SIGINT", () => shutdown("SIGINT"));
   httpServer.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server listening on http://localhost:${PORT}`);
+    console.log(`Server listening on http://localhost:${PORT} (data dir: ${DATA_DIR})`);
   });
 }
 startServer().catch((err) => {
