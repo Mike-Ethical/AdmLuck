@@ -1554,6 +1554,56 @@ function extractSessionToken(req: Request): string | null {
   return /^[a-f0-9]{64}$/.test(token) ? token : null;
 }
 
+function extractProfitTrajectory(user: StoredUser): Array<{ label: string; profit: number }> {
+  const currentProfit = roundValue(Number(user.profit) || 0);
+  const deltas: Array<{ label: string; delta: number }> = [];
+
+  const chronological = (user.history || []).slice().reverse();
+  for (const entry of chronological) {
+    const text = entry.text || '';
+    let delta = 0;
+    const winMatch = text.match(/Won coinflip \(\+([0-9.]+)\s+Value/i);
+    const lossMatch = text.match(/Lost coinflip \(-([0-9.]+)\s+Value/i);
+    if (winMatch) {
+      delta = Number(winMatch[1]) || 0;
+    } else if (lossMatch) {
+      delta = -(Number(lossMatch[1]) || 0);
+    }
+    if (delta !== 0) {
+      deltas.push({ label: entry.timestamp || '', delta });
+    }
+  }
+
+  if (deltas.length === 0) {
+    if (currentProfit !== 0) {
+      return [
+        { label: 'Start', profit: 0 },
+        { label: 'Now', profit: currentProfit },
+      ];
+    }
+    return [{ label: 'Start', profit: 0 }];
+  }
+
+  const totalDeltas = deltas.reduce((sum, d) => sum + d.delta, 0);
+  let running = roundValue(currentProfit - totalDeltas);
+  const points: Array<{ label: string; profit: number }> = [
+    { label: 'Start', profit: roundValue(running) },
+  ];
+
+  for (let i = 0; i < deltas.length; i++) {
+    running = roundValue(running + deltas[i].delta);
+    points.push({
+      label: deltas[i].label || `Match ${i + 1}`,
+      profit: roundValue(running),
+    });
+  }
+
+  if (points.length > 0) {
+    points[points.length - 1].profit = currentProfit;
+  }
+  return points.slice(-30);
+}
+
 function sanitizeUser(user: StoredUser) {
   const owner = isOwnerUser(user.userId);
   return {
@@ -1571,6 +1621,7 @@ function sanitizeUser(user: StoredUser) {
     wins: Math.max(0, Math.floor(Number(user.wins) || 0)),
     matchesPlayed: Math.max(0, Math.floor(Number(user.matchesPlayed) || 0)),
     totalWagered: roundValue(Number(user.totalWagered) || 0),
+    profitHistory: extractProfitTrajectory(user),
     inventory: user.inventory,
     history: user.history,
   };
@@ -2374,14 +2425,16 @@ async function startServer() {
       .map((u) => ({
         userId: u.userId,
         username: u.username,
+        displayName: u.displayName || u.username,
         avatarUrl: u.avatarUrl,
+        isOwner: isOwnerUser(u.userId),
         totalWagered: roundValue(u.totalWagered || 0),
         wins: Math.max(0, Math.floor(u.wins || 0)),
         matchesPlayed: Math.max(0, Math.floor(u.matchesPlayed || 0)),
         profit: roundValue(u.profit || 0),
       }))
       .filter((e) => e.totalWagered > 0 || e.wins > 0 || e.matchesPlayed > 0)
-      .sort((a, b) => b.totalWagered - a.totalWagered || b.wins - a.wins || b.profit - a.profit)
+      .sort((a, b) => b.totalWagered - a.totalWagered || b.profit - a.profit || b.wins - a.wins)
       .slice(0, 25);
 
     res.status(200).json({ leaderboard: entries });
@@ -3203,6 +3256,8 @@ async function startServer() {
     const matchesPlayed = Math.max(wins, Math.floor(Number(target.matchesPlayed) || 0));
     const losses = Math.max(0, matchesPlayed - wins);
     const profit = roundValue(Number(target.profit) || 0);
+    const totalWagered = roundValue(Number(target.totalWagered) || 0);
+    const profitHistory = extractProfitTrajectory(target);
 
     res.status(200).json({
       user: {
@@ -3214,7 +3269,9 @@ async function startServer() {
         wins,
         losses,
         matchesPlayed,
+        totalWagered,
         profit,
+        profitHistory,
         joinedAt: target.createdAt || 0,
       },
     });

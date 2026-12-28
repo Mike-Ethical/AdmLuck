@@ -47,13 +47,6 @@
 </head>
 
 <body>
-    <div id="appLoader" class="app-loader">
-        <div class="app-loader-box">
-            <img src="img/logo.png" alt="AdmLuck" class="app-loader-logo">
-            <div class="app-loader-spinner"></div>
-            <div class="app-loader-text">Loading AdmLuck...</div>
-        </div>
-    </div>
     <canvas id="bgParticles" aria-hidden="true"></canvas>
     <header>
         <div class="logo" onclick="showCoinflipView()" style="cursor:pointer;" title="Coinflip">
@@ -226,14 +219,6 @@
             </svg>
             <span>Values</span>
         </button>
-        <button type="button" class="home-subtab-btn" data-home-tab="leaderboard" onclick="switchHomeTab('leaderboard')">
-            <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-                <path fill="#f59e0b" d="M3 2h10v2h-1v3h-1v2H9v2h2v3H5v-3h2V9H6V7H5V4H4V2z" transform="translate(1 1)"/>
-                <path fill="#ffffff" d="M3 2h10v2h-1v3h-1v2H9v2h2v3H5v-3h2V9H6V7H5V4H4V2z"/>
-                <rect x="6" y="4" width="4" height="2" fill="#f59e0b"/>
-            </svg>
-            <span>Leaderboard</span>
-        </button>
         <button type="button" class="home-subtab-btn" data-home-tab="faq" onclick="switchHomeTab('faq')">
             <img src="img/icon-faq.png" alt="" class="px-icon px-icon-sm">
             <span>FAQ</span>
@@ -278,34 +263,6 @@
             <div class="inv-empty-state">Loading pet values...</div>
         </div>
         <button id="valuesLoadMoreBtn" type="button" class="btn-secondary values-load-more hidden" onclick="loadMoreValues()">Load More Pets</button>
-    </div>
-
-    <div id="homeTabLeaderboard" class="home-panel hidden">
-        <div class="lb-wrapper">
-            <div class="lb-toolbar">
-                <div class="lb-title-group">
-                    <svg width="22" height="22" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-                        <path fill="#f59e0b" d="M3 2h10v2h-1v3h-1v2H9v2h2v3H5v-3h2V9H6V7H5V4H4V2z" transform="translate(1 1)"/>
-                        <path fill="#ffffff" d="M3 2h10v2h-1v3h-1v2H9v2h2v3H5v-3h2V9H6V7H5V4H4V2z"/>
-                        <rect x="6" y="4" width="4" height="2" fill="#f59e0b"/>
-                    </svg>
-                    <h3 class="home-panel-title">Top Coinflippers</h3>
-                </div>
-                <button type="button" class="btn-secondary" onclick="loadHomeLeaderboard()" style="min-height:36px;padding:0 14px;font-size:13.5px;border-radius:10px;">Refresh</button>
-            </div>
-            <div id="lbTop3Grid" class="lb-top3-grid"></div>
-            <div class="lb-table-card">
-                <div class="lb-table-head">
-                    <span>#</span>
-                    <span>Player</span>
-                    <span>Total Wagered</span>
-                    <span class="col-profit">Profit</span>
-                </div>
-                <div id="lbTableList" class="lb-list">
-                    <div class="inv-empty-state">Loading leaderboard...</div>
-                </div>
-            </div>
-        </div>
     </div>
 
     <div id="homeTabFaq" class="home-panel hidden">
@@ -388,39 +345,29 @@
         </div>
         <button type="button" onclick="showCoinflipView()" class="btn-secondary" style="min-height:38px;padding:0 14px;font-size:13.5px;border-radius:10px;">Back to Coinflip</button>
     </div>
-    <!-- Aviator Line Graph -->
-    <div class="aviator-chart-card">
-        <div class="aviator-chart-head">
-            <div class="aviator-chart-title">
-                <span class="aviator-pulse-dot"></span>
-                <span>Profit Trajectory</span>
-            </div>
-            <div id="myAviatorReadout" class="aviator-chart-readout is-pos">+0 Val</div>
-        </div>
-        <div class="aviator-canvas-wrap">
-            <canvas id="myAviatorCanvas" class="aviator-canvas"></canvas>
-            <div id="myAviatorTooltip" class="aviator-tooltip hidden"></div>
-        </div>
-    </div>
-
     <div class="stats-kpi-grid">
-        <div class="stats-kpi-card" style="border-color: rgba(8, 123, 255, 0.45); background: linear-gradient(180deg, rgba(8, 123, 255, 0.08) 0%, var(--bg-surface) 100%);">
-            <div class="stats-kpi-top">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="color:#38bdf8;" aria-hidden="true"><path d="M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19Zm0 3a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13Z"/></svg>
-                <span>Total Wagered</span>
-            </div>
-            <div id="myStatWagered" class="stats-kpi-val is-blue">0</div>
-        </div>
-        <div class="stats-kpi-card" style="border-color: rgba(74, 222, 128, 0.4); background: linear-gradient(180deg, rgba(34, 197, 94, 0.08) 0%, var(--bg-surface) 100%);">
+        <div class="stats-kpi-card">
             <div class="stats-kpi-top">
                 <img src="img/icon-profit.png" alt="" class="px-icon px-icon-sm">
-                <span>Net Profit</span>
+                <span>Profit</span>
             </div>
-            <div id="myStatProfit" class="stats-kpi-val is-pos">0</div>
+            <div id="myStatProfit" class="stats-kpi-val is-blue">0</div>
+        </div>
+        <div class="stats-kpi-card">
+            <div class="stats-kpi-top"><span>Wins</span></div>
+            <div id="myStatWins" class="stats-kpi-val is-pos">0</div>
+        </div>
+        <div class="stats-kpi-card">
+            <div class="stats-kpi-top"><span>Losses</span></div>
+            <div id="myStatLosses" class="stats-kpi-val is-neg">0</div>
         </div>
         <div class="stats-kpi-card">
             <div class="stats-kpi-top"><span>Win Rate</span></div>
             <div id="myStatWinRate" class="stats-kpi-val">0%</div>
+        </div>
+        <div class="stats-kpi-card">
+            <div class="stats-kpi-top"><span>Total Wagered</span></div>
+            <div id="myStatWagered" class="stats-kpi-val">0</div>
         </div>
         <div class="stats-kpi-card">
             <div class="stats-kpi-top"><span>Matches Played</span></div>
@@ -1530,16 +1477,12 @@
         $(".home-subtab-btn").removeClass("is-active");
         $('.home-subtab-btn[data-home-tab="' + tab + '"]').addClass("is-active");
         $("#homeTabValues").toggleClass("hidden", tab !== "values");
-        $("#homeTabLeaderboard").toggleClass("hidden", tab !== "leaderboard");
         $("#homeTabFaq").toggleClass("hidden", tab !== "faq");
         $("#homeTabFair").toggleClass("hidden", tab !== "fair");
         $("#homeTabTerms").toggleClass("hidden", tab !== "terms");
         if (tab === "values") {
             animateViewElement("#homeTabValues");
             if (!valuesLoadedOnce) loadPublicValues();
-        } else if (tab === "leaderboard") {
-            animateViewElement("#homeTabLeaderboard");
-            loadHomeLeaderboard();
         } else if (tab === "faq") {
             animateViewElement("#homeTabFaq");
         } else if (tab === "fair") {
@@ -1547,107 +1490,6 @@
         } else if (tab === "terms") {
             animateViewElement("#homeTabTerms");
         }
-    }
-
-    function loadHomeLeaderboard() {
-        fetch("/api/leaderboard", { method: "GET", credentials: "same-origin" })
-            .then(function(res) { return res.json(); })
-            .then(function(data) {
-                var list = data && Array.isArray(data.leaderboard) ? data.leaderboard : [];
-                var top3Grid = $("#lbTop3Grid").empty();
-                var tableList = $("#lbTableList").empty();
-
-                if (list.length === 0) {
-                    top3Grid.append('<div class="inv-empty-state" style="grid-column: 1 / -1;">No leaderboard data yet.</div>');
-                    tableList.append('<div class="inv-empty-state">No leaderboard data yet.</div>');
-                    return;
-                }
-
-                // Render Top 3 Podium Cards
-                var podiumCount = Math.min(3, list.length);
-                for (var i = 0; i < podiumCount; i++) {
-                    var entry = list[i];
-                    var rank = i + 1;
-                    var card = $('<div class="lb-podium-card rank-' + rank + '"></div>');
-                    card.attr("role", "button").attr("tabindex", "0");
-                    var badge = $('<div class="lb-podium-rank-badge"></div>');
-                    badge.text("#" + rank);
-                    card.append(badge);
-
-                    var avSrc = isSafeAvatarUrl(entry.avatarUrl) ? entry.avatarUrl : ("/api/avatar/" + Math.floor(Math.abs(Number(entry.userId) || 0)));
-                    var avEl = $('<img class="lb-podium-avatar" alt="" referrerpolicy="no-referrer">').attr("src", avSrc);
-                    avEl.on("error", function() {
-                        this.onerror = null;
-                        this.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23101726'/%3E%3Ccircle cx='32' cy='24' r='12' fill='%23475569'/%3E%3Cpath d='M12 56c2-12 10-18 20-18s18 6 20 18' fill='%23475569'/%3E%3C/svg%3E";
-                    });
-                    card.append(avEl);
-
-                    var nameEl = $('<div class="lb-podium-name"></div>').text(entry.username || "Player");
-                    if (isOwnerUserRecord(entry)) nameEl.addClass("is-owner");
-                    card.append(nameEl);
-
-                    var statsWrap = $('<div class="lb-podium-stats"></div>');
-                    statsWrap.append($('<div class="lb-podium-wagered"></div>').text(formatValue(entry.totalWagered) + " Val Wagered"));
-                    var profVal = formatValue(entry.profit);
-                    var profEl = $('<div class="lb-podium-profit"></div>')
-                        .text((profVal > 0 ? "+" : "") + profVal + " Profit")
-                        .toggleClass("is-neg", profVal < 0);
-                    statsWrap.append(profEl);
-                    card.append(statsWrap);
-
-                    card.on("click", (function(uId, uName, uAv, uRank) {
-                        return function() {
-                            openPlayerProfile(uId, uName, uAv, uRank);
-                        };
-                    })(entry.userId, entry.username, entry.avatarUrl, isOwnerUserRecord(entry) ? 2 : 0));
-
-                    top3Grid.append(card);
-                }
-
-                // Render Table Rows for All
-                list.forEach(function(entry, idx) {
-                    var rank = idx + 1;
-                    var isSelf = currentUser && Number(currentUser.userId) === Number(entry.userId);
-                    var row = $('<div class="lb-row"></div>').toggleClass("is-current-user", isSelf);
-                    row.append($('<div class="lb-rank-num"></div>').text("#" + rank));
-
-                    var userCell = $('<div class="lb-user-cell"></div>');
-                    var avSrc = isSafeAvatarUrl(entry.avatarUrl) ? entry.avatarUrl : ("/api/avatar/" + Math.floor(Math.abs(Number(entry.userId) || 0)));
-                    var avEl = $('<img class="lb-avatar" alt="" referrerpolicy="no-referrer">').attr("src", avSrc);
-                    avEl.on("error", function() {
-                        this.onerror = null;
-                        this.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23101726'/%3E%3Ccircle cx='32' cy='24' r='12' fill='%23475569'/%3E%3Cpath d='M12 56c2-12 10-18 20-18s18 6 20 18' fill='%23475569'/%3E%3C/svg%3E";
-                    });
-                    userCell.append(avEl);
-                    var nameSpan = $('<span class="lb-username"></span>').text(entry.username || "Player");
-                    if (isOwnerUserRecord(entry)) nameSpan.addClass("is-owner");
-                    userCell.append(nameSpan);
-                    row.append(userCell);
-
-                    row.append($('<div class="lb-val-cell"></div>').text(formatValue(entry.totalWagered) + " Val"));
-                    var profVal = formatValue(entry.profit);
-                    var profCell = $('<div class="lb-profit-cell"></div>')
-                        .text((profVal > 0 ? "+" : "") + profVal)
-                        .toggleClass("is-neg", profVal < 0);
-                    row.append(profCell);
-
-                    row.on("click", (function(uId, uName, uAv, uRank) {
-                        return function() {
-                            openPlayerProfile(uId, uName, uAv, uRank);
-                        };
-                    })(entry.userId, entry.username, entry.avatarUrl, isOwnerUserRecord(entry) ? 2 : 0));
-
-                    tableList.append(row);
-                });
-            })
-            .catch(function() {
-                $("#lbTop3Grid").empty().append('<div class="inv-empty-state" style="grid-column: 1 / -1;">Failed to load leaderboard.</div>');
-                $("#lbTableList").empty().append('<div class="inv-empty-state">Failed to load leaderboard.</div>');
-            });
-    }
-
-    function isOwnerUserRecord(entry) {
-        return entry && (entry.role === "owner" || Number(entry.userId) === 1 || String(entry.username || "").toLowerCase() === "pinkisnutsus_lol");
     }
 
     function showCoinflipView() {
@@ -1718,15 +1560,14 @@
         var wagered = formatValue(currentUser.totalWagered);
 
         $("#myStatProfit")
-            .text((profit > 0 ? "+" : "") + String(profit) + " Val")
+            .text((profit > 0 ? "+" : "") + String(profit))
             .removeClass("is-pos is-neg is-blue")
             .addClass(profit > 0 ? "is-pos" : profit < 0 ? "is-neg" : "is-blue");
+        $("#myStatWins").text(String(wins));
+        $("#myStatLosses").text(String(losses));
         $("#myStatWinRate").text(String(winRate) + "%");
-        $("#myStatWagered").text(String(wagered) + " Val");
+        $("#myStatWagered").text(String(wagered));
         $("#myStatMatches").text(String(matches));
-
-        var points = (currentUser.profitHistory && Array.isArray(currentUser.profitHistory)) ? currentUser.profitHistory : [{ label: "Start", profit: 0 }, { label: "Now", profit: profit }];
-        renderAviatorChart("myAviatorCanvas", "myAviatorReadout", "myAviatorTooltip", points);
 
         fetch("/api/stats", { method: "GET", credentials: "same-origin" })
             .then(function(res) { return res.json(); })
@@ -1738,162 +1579,6 @@
                 $("#siteStatOnline").text(String(formatValue(data.onlinePlayers)));
             })
             .catch(function() {});
-    }
-
-    /* ===== Aviator Line Graph Renderer ===== */
-    function renderAviatorChart(canvasId, readoutId, tooltipId, points) {
-        var canvas = document.getElementById(canvasId);
-        if (!canvas) return;
-        var ctx = canvas.getContext("2d");
-        if (!ctx) return;
-        var readout = document.getElementById(readoutId);
-        var tooltip = document.getElementById(tooltipId);
-
-        var dpr = window.devicePixelRatio || 1;
-        var rect = canvas.getBoundingClientRect();
-        var width = rect.width || canvas.clientWidth || 320;
-        var height = rect.height || canvas.clientHeight || 190;
-
-        canvas.width = Math.floor(width * dpr);
-        canvas.height = Math.floor(height * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-        var pts = Array.isArray(points) && points.length > 0 ? points : [{ label: "Start", profit: 0 }];
-        var latestProfit = pts[pts.length - 1].profit;
-
-        if (readout) {
-            readout.textContent = (latestProfit > 0 ? "+" : "") + formatValue(latestProfit) + " Val";
-            readout.className = "aviator-chart-readout " + (latestProfit > 0 ? "is-pos" : latestProfit < 0 ? "is-neg" : "");
-        }
-
-        var profits = pts.map(function(p) { return Number(p.profit) || 0; });
-        var minP = Math.min.apply(null, [0].concat(profits));
-        var maxP = Math.max.apply(null, [0].concat(profits));
-        var range = maxP - minP;
-        if (range < 5) range = 5;
-
-        var padL = 36;
-        var padR = 20;
-        var padT = 18;
-        var padB = 26;
-        var graphW = width - padL - padR;
-        var graphH = height - padT - padB;
-
-        function getX(i) {
-            if (pts.length === 1) return padL + graphW / 2;
-            return padL + (i / (pts.length - 1)) * graphW;
-        }
-
-        function getY(val) {
-            var frac = (val - minP) / range;
-            return padT + graphH - (frac * graphH);
-        }
-
-        ctx.clearRect(0, 0, width, height);
-
-        // Subtle grid lines
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.04)";
-        ctx.lineWidth = 1;
-        for (var g = 0; g <= 4; g++) {
-            var gy = padT + (g / 4) * graphH;
-            ctx.beginPath();
-            ctx.moveTo(padL, gy);
-            ctx.lineTo(width - padR, gy);
-            ctx.stroke();
-            var gval = maxP - (g / 4) * range;
-            ctx.fillStyle = "#64748b";
-            ctx.font = "10.5px var(--font-num)";
-            ctx.textAlign = "right";
-            ctx.fillText(formatValue(gval), padL - 6, gy + 4);
-        }
-
-        if (pts.length === 0) return;
-
-        // Gradient fill under curve
-        var grad = ctx.createLinearGradient(0, padT, 0, height - padB);
-        var isGreen = latestProfit >= 0;
-        grad.addColorStop(0, isGreen ? "rgba(34, 197, 94, 0.28)" : "rgba(239, 68, 68, 0.28)");
-        grad.addColorStop(1, isGreen ? "rgba(34, 197, 94, 0.0)" : "rgba(239, 68, 68, 0.0)");
-
-        ctx.beginPath();
-        ctx.moveTo(getX(0), height - padB);
-        for (var i = 0; i < pts.length; i++) {
-            ctx.lineTo(getX(i), getY(pts[i].profit));
-        }
-        ctx.lineTo(getX(pts.length - 1), height - padB);
-        ctx.closePath();
-        ctx.fillStyle = grad;
-        ctx.fill();
-
-        // Main glowing line
-        ctx.beginPath();
-        for (var i = 0; i < pts.length; i++) {
-            var x = getX(i);
-            var y = getY(pts[i].profit);
-            if (i === 0) ctx.moveTo(x, y);
-            else ctx.lineTo(x, y);
-        }
-        ctx.strokeStyle = isGreen ? "#4ade80" : "#f87171";
-        ctx.lineWidth = 2.5;
-        ctx.lineJoin = "round";
-        ctx.stroke();
-
-        // Active pulsing end point
-        var lastX = getX(pts.length - 1);
-        var lastY = getY(latestProfit);
-        ctx.beginPath();
-        ctx.arc(lastX, lastY, 5, 0, Math.PI * 2);
-        ctx.fillStyle = isGreen ? "#4ade80" : "#f87171";
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(lastX, lastY, 9, 0, Math.PI * 2);
-        ctx.strokeStyle = isGreen ? "rgba(74, 222, 128, 0.4)" : "rgba(248, 113, 113, 0.4)";
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        // Interactive hover tooltip
-        var activeIndex = -1;
-        function onPointerMove(ev) {
-            var cr = canvas.getBoundingClientRect();
-            var clientX = ev.clientX - cr.left;
-            var bestDist = 999;
-            var bestIdx = -1;
-            for (var i = 0; i < pts.length; i++) {
-                var px = getX(i);
-                var dist = Math.abs(px - clientX);
-                if (dist < bestDist) {
-                    bestDist = dist;
-                    bestIdx = i;
-                }
-            }
-            if (bestIdx >= 0 && bestDist < 45) {
-                activeIndex = bestIdx;
-                var pt = pts[activeIndex];
-                if (tooltip) {
-                    tooltip.innerHTML = '<div class="aviator-tooltip-label">' + (pt.label || ("Match " + (activeIndex + 1))) + '</div>' +
-                                        '<div class="aviator-tooltip-val ' + (pt.profit >= 0 ? "is-pos" : "is-neg") + '">' + (pt.profit >= 0 ? "+" : "") + formatValue(pt.profit) + ' Val</div>';
-                    tooltip.style.left = getX(activeIndex) + "px";
-                    tooltip.style.top = getY(pt.profit) + "px";
-                    tooltip.classList.remove("hidden");
-                }
-            } else {
-                activeIndex = -1;
-                if (tooltip) tooltip.classList.add("hidden");
-            }
-        }
-
-        function onPointerLeave() {
-            if (tooltip) tooltip.classList.add("hidden");
-        }
-
-        canvas.onmousemove = onPointerMove;
-        canvas.onmouseleave = onPointerLeave;
-        canvas.ontouchmove = function(ev) {
-            if (ev.touches && ev.touches[0]) {
-                onPointerMove(ev.touches[0]);
-            }
-        };
-        canvas.ontouchend = onPointerLeave;
     }
 
     function showOwnerView() {
@@ -3676,22 +3361,6 @@
             }
         });
     }
-
-    function hideAppLoader() {
-        var loader = document.getElementById("appLoader");
-        if (loader && !loader.classList.contains("is-hidden")) {
-            loader.classList.add("is-hidden");
-            setTimeout(function() {
-                loader.style.display = "none";
-            }, 350);
-        }
-    }
-
-    $(window).on("load", function() {
-        setTimeout(hideAppLoader, 350);
-    });
-
-    setTimeout(hideAppLoader, 1200);
 </script>
 </body>
 
