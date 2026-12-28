@@ -12,13 +12,13 @@
     --text-primary: #f8fafc;
     --text-secondary: #94a3b8;
     --text-muted: #64748b;
-    --font-pixel: 'Pixelify Sans', 'Silkscreen', 'Helvetica Neue', Arial, sans-serif;
+    --font-pixel: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
     --font-num: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
 }
 
 body {
     margin: 0;
-    font-family: 'Pixelify Sans', 'Silkscreen', 'Helvetica Neue', Arial, sans-serif;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     -webkit-font-smoothing: antialiased;
@@ -79,7 +79,7 @@ nav {
 .header-signin-btn {
     padding: 0 20px;
     min-height: 40px;
-    font-family: 'Pixelify Sans', 'Helvetica Neue', Arial, sans-serif;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
     font-size: 14.5px;
     font-weight: 700;
     border-radius: 10px;
@@ -290,7 +290,7 @@ button svg {
 }
 
 .chat-title {
-    font-family: 'Pixelify Sans', 'Helvetica Neue', Arial, sans-serif;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
     font-size: 16px;
     font-weight: 700;
     color: var(--text-primary);
@@ -909,7 +909,7 @@ h2 {
 }
 
 .inventory-heading {
-    font-family: 'Pixelify Sans', 'Helvetica Neue', Arial, sans-serif;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
     font-size: 22px;
     font-weight: 700;
     letter-spacing: 0.01em;
@@ -1961,7 +1961,7 @@ h2 {
     border: 1px solid transparent;
     background-color: transparent;
     color: #94a3b8;
-    font-family: 'Pixelify Sans', 'Helvetica Neue', Arial, sans-serif;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
     font-size: 14.5px;
     font-weight: 700;
     letter-spacing: 0.01em;
