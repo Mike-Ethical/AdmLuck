@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bh_rim" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#6da8ff"/>
+      <stop offset="22%" stop-color="#4e8cf0"/>
+      <stop offset="48%" stop-color="#76b5ff"/>
+      <stop offset="72%" stop-color="#2e67d3"/>
+      <stop offset="100%" stop-color="#3c79e4"/>
+    </linearGradient>
+    <linearGradient id="bh_disc" x1="25%" y1="15%" x2="75%" y2="90%">
+      <stop offset="0%" stop-color="#2d63d4"/>
+      <stop offset="55%" stop-color="#1f51bd"/>
+      <stop offset="100%" stop-color="#163f9e"/>
+    </linearGradient>
+  </defs>
+  <circle cx="64" cy="64" r="62" fill="#173e9e"/>
+  <circle cx="64" cy="64" r="60" fill="url(#bh_rim)"/>
+  <!-- Seamless metallic bevel lobes matching screenshot lighting -->
+  <path d="M64,4 A60,60 0 0,1 119.4,41 L101,48.6 A40,40 0 0,0 64,24 Z" fill="#63a2fa" opacity="0.55"/>
+  <path d="M119.4,41 A60,60 0 0,1 119.4,87 L101,79.4 A40,40 0 0,0 101,48.6 Z" fill="#77b7ff" opacity="0.6"/>
+  <path d="M87,119.4 A60,60 0 0,1 41,119.4 L48.6,101 A40,40 0 0,0 79.4,101 Z" fill="#66a7fc" opacity="0.48"/>
+  <path d="M41,119.4 A60,60 0 0,1 8.6,87 L27,79.4 A40,40 0 0,0 48.6,101 Z" fill="#214fb8" opacity="0.55"/>
+  <path d="M8.6,41 A60,60 0 0,1 64,4 L64,24 A40,40 0 0,0 27,48.6 Z" fill="#5e99f2" opacity="0.45"/>
+  <!-- Sunken inner circle well -->
+  <circle cx="64" cy="64" r="41" fill="url(#bh_disc)" stroke="#1740a3" stroke-width="2.2"/>
+  <!-- Hard bevel drop shadow + crisp bold italic H -->
+  <g transform="translate(64 66) skewX(-11)">
+    <path d="M-15.5,-21 H-5.5 V-4.5 H5.5 V-21 H15.5 V21 H5.5 V4.5 H-5.5 V21 H-15.5 Z" fill="#123285" transform="translate(0 2.5)"/>
+    <path d="M-15.5,-21 H-5.5 V-4.5 H5.5 V-21 H15.5 V21 H5.5 V4.5 H-5.5 V21 H-15.5 Z" fill="#ffffff"/>
+  </g>
+</svg>

@@ -1,0 +1,103 @@
+.coin-stage {
+    perspective: 900px;
+    -webkit-perspective: 900px;
+    width: 160px;
+    height: 160px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.coin {
+    width: 160px;
+    height: 160px;
+    border-radius: 50%;
+    position: relative;
+    transform-style: preserve-3d;
+    -webkit-transform-style: preserve-3d;
+    will-change: transform;
+}
+
+.coin > .blue,
+.coin > .red {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+}
+
+.coin > .blue {
+    background-image: url("/img/coin-heads.svg");
+    transform: rotateY(0deg);
+    -webkit-transform: rotateY(0deg);
+    z-index: 2;
+}
+
+.coin > .red {
+    background-image: url("/img/coin-tails.svg");
+    transform: rotateY(180deg);
+    -webkit-transform: rotateY(180deg);
+    z-index: 1;
+}
+
+.coin.red {
+    transform: rotateY(180deg);
+    -webkit-transform: rotateY(180deg);
+}
+
+.coin.flipblue {
+    -webkit-animation: flipBlue 4.8s cubic-bezier(0.15, 0.85, 0.25, 1) forwards;
+    animation: flipBlue 4.8s cubic-bezier(0.15, 0.85, 0.25, 1) forwards;
+}
+
+.coin.flipred {
+    -webkit-animation: flipRed 4.8s cubic-bezier(0.15, 0.85, 0.25, 1) forwards;
+    animation: flipRed 4.8s cubic-bezier(0.15, 0.85, 0.25, 1) forwards;
+}
+
+@-webkit-keyframes flipBlue {
+    from {
+        -webkit-transform: rotateY(0deg);
+        transform: rotateY(0deg);
+    }
+    to {
+        -webkit-transform: rotateY(2880deg);
+        transform: rotateY(2880deg);
+    }
+}
+
+@keyframes flipBlue {
+    from {
+        transform: rotateY(0deg);
+    }
+    to {
+        transform: rotateY(2880deg);
+    }
+}
+
+@-webkit-keyframes flipRed {
+    from {
+        -webkit-transform: rotateY(0deg);
+        transform: rotateY(0deg);
+    }
+    to {
+        -webkit-transform: rotateY(3060deg);
+        transform: rotateY(3060deg);
+    }
+}
+
+@keyframes flipRed {
+    from {
+        transform: rotateY(0deg);
+    }
+    to {
+        transform: rotateY(3060deg);
+    }
+}

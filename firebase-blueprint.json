@@ -1,0 +1,72 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile linking a verified Firebase Auth account to a Roblox identity.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "robloxUserId": {
+          "type": "integer",
+          "description": "Verified numeric Roblox user ID."
+        },
+        "username": {
+          "type": "string",
+          "description": "Verified Roblox username.",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_]{3,20}$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Roblox display name.",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Verified Roblox headshot thumbnail URL on rbxcdn.com.",
+          "maxLength": 512
+        },
+        "profit": {
+          "type": "integer",
+          "description": "Server-tracked net profit value (cannot be modified directly by client)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "robloxUserId",
+        "username",
+        "displayName",
+        "avatarUrl",
+        "profit",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-only private user profile document keyed by Firebase Auth UID."
+    }
+  }
+}

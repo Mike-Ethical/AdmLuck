@@ -1,0 +1,6 @@
+{
+  "name": "BloxLuck",
+  "description": "Deposit items and coinflip them on the worlds first Adopt Me coinflipping site, BloxLuck.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

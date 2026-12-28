@@ -1,0 +1,2068 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <!-- Meta Tags -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <meta name="description" content="Deposit items and coinflip them on the worlds first MM2 coinflipping site, BloxLuck.">
+    <meta name="keywords" content="mm2, bloxluck, blox, luck, murder, mystery, 2, murder mystery 2, gamble, coinflip, items, bet">
+    <meta name="theme-color" content="#1d2333">
+    <meta property="og:title" content="BloxLuck - The First MM2 Coinflipping Site" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://bloxluck.com" />
+    <meta property="og:image" content="https://bloxluck.com/img/favicon.png" />
+    <meta property="og:description" content="Deposit items and coinflip them on the worlds first MM2 coinflipping site, BloxLuck." />
+
+    <!-- Title -->
+    <title>BloxLuck - The First MM2 Coinflipping Site</title>
+
+    <!-- Scripts -->
+    <script src="js/jquery.min.js"></script>
+    <script src="js/sweetalert2.all.min.js"></script>
+    <script src="js/textFit.min.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+
+    <!-- Links -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,700;1,800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="icon" href="img/favicon.png">
+    <link rel="stylesheet" href="css/sweetalert2-dark.css">
+    <link rel="stylesheet" href="css/coin.css">
+
+    <!-- Google Analytics -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-YOURTAGHERE"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+
+        function gtag() {
+            dataLayer.push(arguments);
+        }
+        gtag('js', new Date());
+        gtag('config', 'G-YOURTAGHERE');
+    </script>
+</head>
+
+<body>
+    <header>
+        <div class="logo" onclick="showCoinflipView()" style="cursor:pointer;" title="Coinflip">
+            <img src="img/logo.png" alt="BloksLuck">
+        </div>
+        <nav>
+            <button onclick="toggleMenu()" class="btn-primary mobile mobile-only">
+                <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" aria-hidden="true" role="img" id="footer-sample-full" width="25" height="25" preserveAspectRatio="xMidYMid meet" viewBox="0 0 16 16" class="iconify iconify--bi">
+                    <path fill="currentColor" fill-rule="evenodd" d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5zm0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5zm0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5z"></path>
+                </svg>
+            </button>
+            <!-- Logged Out Only -->
+            <button id="loginBtn" onclick="login()" class="btn-primary ">
+                <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" aria-hidden="true" role="img" id="footer-sample-full" width="1em" height="1em" preserveAspectRatio="xMidYMid meet" viewBox="0 0 1024 1024" class="iconify iconify--simple-line-icons">
+                    <g transform="translate(1024 0) scale(-1 1)">
+                        <path fill="currentColor" d="M532.528 661.408c-12.512 12.496-12.513 32.752-.001 45.248c6.256 6.256 14.432 9.376 22.624 9.376s16.368-3.12 22.624-9.376l189.008-194L577.775 318.64c-12.496-12.496-32.752-12.496-45.248 0c-12.512 12.496-12.512 32.752 0 45.248l115.744 115.76H31.839c-17.68 0-32 14.336-32 32s14.32 32 32 32h618.448zM960.159 0h-576c-35.36 0-64.017 28.656-64.017 64v288h64.432V103.024c0-21.376 17.344-38.72 38.72-38.72h496.704c21.408 0 38.72 17.344 38.72 38.72l1.007 818.288c0 21.376-17.311 38.72-38.72 38.72H423.31c-21.376 0-38.72-17.344-38.72-38.72V670.944l-64.432.08V960c0 35.344 28.656 64 64.017 64h576c35.344 0 64-28.656 64-64V64c-.016-35.344-28.672-64-64.016-64z"></path>
+                    </g>
+                </svg>
+                Login            </button>
+            <!-- Logged In Only -->
+            <button id="ownerBtn" onclick="toggleOwnerPanel()" class="btn-secondary hidden">
+                Owner Panel
+            </button>
+            <button id="inventoryBtn" onclick="toggleInventory()" class="btn-primary hidden">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"></path>
+                    <path d="M3 5v14a2 2 0 0 0 2 2h16v-5"></path>
+                    <path d="M18 12a2 2 0 0 0 0 4h4v-4Z"></path>
+                </svg>
+                Inventory
+            </button>
+            <img id="userAvatarImg" onclick="logOut()" class="userthumb nav-avatar hidden" alt="Account" title="Logout">
+        </nav>
+    </header>
+    <div class="leftsidebar desktop-only">
+        <div class="sidebar-top">
+            <a href="javascript:void(0)" onclick="showCoinflipView()" class="sidebar-item" title="Coinflip">
+                <img src="img/sidebar/icon_coinflip.png" class="sidebar-icon" alt="Coinflip">
+                <span class="sidebar-label">COINFLIP</span>
+            </a>
+            <a href="javascript:void(0)" onclick="openLeaderboard()" class="sidebar-item" title="Leaderboard">
+                <img src="img/sidebar/icon_leaderboard.png" class="sidebar-icon" alt="Leaderboard">
+                <span class="sidebar-label">LEADER<br>BOARD</span>
+            </a>
+            <a href="javascript:void(0)" onclick="openFAQ()" class="sidebar-item" title="FAQ">
+                <img src="img/sidebar/icon_faq.png" class="sidebar-icon" alt="FAQ">
+                <span class="sidebar-label">FAQ</span>
+            </a>
+        </div>
+        <div class="sidebar-bottom">
+            <a href="javascript:void(0)" onclick="openTOS()" class="sidebar-link">TOS</a>
+            <a href="javascript:void(0)" onclick="openFair()" class="sidebar-link">FAIR</a>
+            <a href="javascript:void(0)" onclick="openStats()" class="sidebar-link">STATS</a>
+            <a href="https://discord.gg/T3YEf7SDA7" target="_blank" rel="noopener noreferrer" class="sidebar-discord" title="Discord">
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515a.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0a12.64 12.64 0 0 0-.617-1.25a.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057a19.9 19.9 0 0 0 5.993 3.03a.078.078 0 0 0 .084-.028a14.09 14.09 0 0 0 1.226-1.994a.076.076 0 0 0-.041-.106a13.107 13.107 0 0 1-1.872-.892a.077.077 0 0 1-.008-.128a10.2 10.2 0 0 0 .372-.292a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127a12.299 12.299 0 0 1-1.873.892a.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028a19.839 19.839 0 0 0 6.002-3.03a.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419c0-1.333.956-2.419 2.157-2.419c1.21 0 2.176 1.096 2.157 2.42c0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419c0-1.333.955-2.419 2.157-2.419c1.21 0 2.176 1.096 2.157 2.42c0 1.333-.946 2.418-2.157 2.418Z"></path>
+                </svg>
+            </a>
+        </div>
+    </div>
+    <div class="rightsidebar desktop-only">
+        <div class="chat-status-bar">
+            <svg id="chatindicator" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" role="img" width="14" height="14" preserveAspectRatio="xMidYMid meet" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10" fill="red"></circle>
+            </svg>
+            <p id="chatcount">Offline</p>
+        </div>
+        <div id="chatcontainer">
+
+        </div>
+        <form id='chatform' class="widthcontainer" style="height:45px;gap:10px;flex-direction:row;justify-content:space-between;margin-block-end:0em;flex:0 0 auto;">
+            <input type="text" class="chatbox" id="chatmsg">
+            <button type='submit' class="btn-primary mobile" id='chatbtn' style="padding:10px;">
+                <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" aria-hidden="true" role="img" id="footer-sample-full" width="25" height="25" preserveAspectRatio="xMidYMid meet" viewBox="0 0 16 16" class="iconify iconify--bi">
+                    <path fill="currentColor" d="M15.854.146a.5.5 0 0 1 .11.54l-5.819 14.547a.75.75 0 0 1-1.329.124l-3.178-4.995L.643 7.184a.75.75 0 0 1 .124-1.33L15.314.037a.5.5 0 0 1 .54.11ZM6.636 10.07l2.761 4.338L14.13 2.576L6.636 10.07Zm6.787-8.201L1.591 6.602l4.339 2.76l7.494-7.493Z"></path>
+                </svg>
+            </button>
+        </form>
+    </div>
+    <div class="main"><div class='hidden'>6b3126204115c</div><script>
+    var giveawayTimers = {};
+    function countDown(timestamp, selector) {
+        if (giveawayTimers[selector]) {
+            clearInterval(giveawayTimers[selector]);
+        }
+        function tick() {
+            var now = Date.now();
+            var distance = timestamp - now;
+            if (distance <= 0) {
+                clearInterval(giveawayTimers[selector]);
+                delete giveawayTimers[selector];
+                $(selector).text("Ending...");
+                return;
+            }
+            var minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+            var seconds = Math.floor((distance % (1000 * 60)) / 1000);
+            $(selector).text("Ends in " + minutes + "m " + seconds + "s");
+        }
+        tick();
+        giveawayTimers[selector] = setInterval(tick, 1000);
+    }
+</script>
+<div id="coinflipView" class="section" style="width:calc(100% - 20px);">
+    <div id="gamesheader" class="row" style="justify-content:space-between;">
+        <div style="display:flex;gap:20px;align-items:center;">
+            <button id="createMatchBtn" onclick="login()" class="btn-primary">Create Match</button>
+            <div id="profitDisplay" class="profit-display hidden">Your Profit: <span id="profitValue">0</span></div>
+        </div>
+        <div style="display:flex;gap:20px;align-items:center;">
+            <button id="matchbtn" onclick="toggleMatches()" class="btn-secondary hidden">My Matches</button>
+        </div>
+    </div>
+</div>
+<div id="inventoryView" class="inventory-wrapper hidden">
+    <div class="inventory-col">
+        <div class="inventory-header-row">
+            <h2 class="inventory-heading">Inventory</h2>
+            <a href="https://discord.gg/T3YEf7SDA7" target="_blank" rel="noopener noreferrer" id="invDepositBtn" class="btn-primary inv-deposit-btn">Deposit</a>
+        </div>
+        <div id="inventoryItems" class="inventory-items-list">
+            <div class="inv-empty-state">No items in your inventory yet.</div>
+        </div>
+    </div>
+    <div class="history-col">
+        <h2 class="inventory-heading">History</h2>
+        <div id="inventoryHistory" class="inventory-history-list">
+            <div class="inv-empty-state">No history yet.</div>
+        </div>
+    </div>
+</div>
+<div id="ownerView" class="owner-wrapper hidden">
+    <div class="owner-header-bar">
+        <h2 class="inventory-heading" style="margin:0;">Owner Panel</h2>
+        <div class="owner-toolbar">
+            <button type="button" onclick="loadOwnerOverview()" class="btn-primary" style="padding:7px 14px;font-size:13px;">Refresh</button>
+            <button type="button" onclick="showCoinflipView()" class="btn-secondary" style="padding:7px 14px;font-size:13px;">Back to Coinflip</button>
+        </div>
+    </div>
+    <div id="ownerStatsGrid" class="owner-stats-grid"></div>
+    <div class="owner-tabs">
+        <button type="button" class="btn-secondary owner-tab-btn is-active" data-owner-tab="logs" onclick="switchOwnerTab('logs')">Activity Log</button>
+        <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="users" onclick="switchOwnerTab('users')">Players &amp; Inventories</button>
+        <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="live" onclick="switchOwnerTab('live')">Open Matches &amp; Chat</button>
+    </div>
+
+    <div id="ownerTabLogs" class="owner-card">
+        <div class="owner-toolbar">
+            <select id="ownerLogCat" class="owner-select" onchange="renderOwnerLogs()">
+                <option value="all">All Categories</option>
+                <option value="match">Matches</option>
+                <option value="giveaway">Giveaways</option>
+                <option value="admin">Admin Actions</option>
+                <option value="auth">Auth</option>
+                <option value="security">Security Blocks</option>
+                <option value="chat">Chat Moderation</option>
+            </select>
+            <input id="ownerLogSearch" type="text" class="owner-input" placeholder="Filter by player or action..." oninput="renderOwnerLogs()" style="flex:1;min-width:180px;">
+        </div>
+        <div id="ownerLogsList" class="owner-list"></div>
+    </div>
+
+    <div id="ownerTabUsers" class="owner-split hidden">
+        <div class="owner-card">
+            <div class="owner-toolbar">
+                <input id="ownerLookupInput" type="text" class="owner-input" placeholder="Roblox username..." style="flex:1;min-width:130px;">
+                <button type="button" onclick="ownerLookupUser()" class="btn-primary" style="padding:7px 12px;font-size:13px;">Find / Add</button>
+            </div>
+            <div id="ownerUsersList" class="owner-list"></div>
+        </div>
+        <div id="ownerUserDetail" class="owner-card">
+            <div class="inv-empty-state">Select a player to manage inventory, ban, or mute.</div>
+        </div>
+    </div>
+
+    <div id="ownerTabLive" class="owner-card hidden">
+        <h3 style="margin:0;font-size:16px;color:#fff;">Open Matches</h3>
+        <div id="ownerOpenMatchesList" class="owner-list" style="max-height:240px;"></div>
+        <h3 style="margin:8px 0 0;font-size:16px;color:#fff;">Recent Chat Messages</h3>
+        <div id="ownerChatList" class="owner-list" style="max-height:260px;"></div>
+    </div>
+</div>
+<script>
+    value = 0;
+    minval = 0;
+    maxval = 0;
+    items = [];
+    publicmatches = true;
+    gamesavail = true;
+
+    function formatValue(val) {
+        var n = Number(val) || 0;
+        return n >= 0 ? Math.floor(n) : Math.ceil(n);
+    }
+
+    function formatShortPetName(raw) {
+        var name = String(raw || "").trim();
+        if (!name) return "Pet";
+        var match = name.match(/^(?:(Mega(?:\s+Neon)?|Neon)\s+)?(?:(Fly)\s+)?(?:(Ride)\s+)?(.+)$/i);
+        if (match && (match[1] || match[2] || match[3])) {
+            var rest = String(match[4] || "").trim();
+            if (rest && rest.toLowerCase() !== "potion") {
+                var prefix = "";
+                var tier = match[1] ? match[1].toLowerCase() : "";
+                if (tier.indexOf("mega") === 0) prefix += "M";
+                else if (tier.indexOf("neon") === 0) prefix += "N";
+                if (match[2]) prefix += "F";
+                if (match[3]) prefix += "R";
+                if (prefix) return prefix + " " + rest;
+            }
+        }
+        return name;
+    }
+
+    function isSafeItemImageUrl(url) {
+        return (
+            typeof url === "string" &&
+            (/^https:\/\/static\.amvgg\.com\/items\/[a-zA-Z0-9%_.~()-]+\.webp$/i.test(url) ||
+                /^\.?\/?img\/[a-zA-Z0-9_./-]+\.(png|jpg|jpeg|webp)$/i.test(url))
+        );
+    }
+
+    function toggleMatches() {
+        var nextLabel = $("#matchbtn").text() == "Active Matches" ? "My Matches" : "Active Matches";
+        $("#matchbtn").text(nextLabel);
+        publicmatches = nextLabel === "My Matches";
+        if (publicmatches) {
+            $(".publicmatch").removeClass("hidden");
+            $(".mymatch").removeClass("hidden");
+        } else {
+            $(".publicmatch").addClass("hidden");
+            $(".mymatch").removeClass("hidden");
+        }
+    }
+
+    function upsertMatchRow(match) {
+        if (!match || typeof match.id !== "number") return;
+        var rowId = "game" + match.id;
+        $("#" + rowId).remove();
+
+        var isCompleted = match.status === 'completed';
+        var myUserId = currentUser ? currentUser.userId : 0;
+        var isMine = Boolean(myUserId && (Number(match.starterId) === Number(myUserId) || Number(match.playerId) === Number(myUserId)));
+        var starterIsBlue = match.starterSide === 1;
+
+        if (isCompleted && !isMine) return; // Only show user's own completed matches under My Matches
+
+        var row = $("<div></div>")
+            .attr("id", rowId)
+            .addClass("match-row")
+            .addClass(isMine ? "mymatch" : "publicmatch");
+
+        if (!isMine && !publicmatches) {
+            row.addClass("hidden");
+        }
+
+        var leftWrap = $('<div class="match-left-wrap"></div>');
+        var leftCol = $('<div class="match-left-col"></div>');
+
+        var topSlot = $('<div class="match-slot"></div>');
+        topSlot.append(
+            $('<span class="coin-badge"></span>')
+                .addClass(starterIsBlue ? "coin-heads" : "coin-tails")
+                .attr("title", starterIsBlue ? "Heads" : "Tails")
+                .attr("aria-label", starterIsBlue ? "Heads" : "Tails")
+        );
+        if (isSafeAvatarUrl(match.starterAvatarUrl)) {
+            topSlot.append($('<img class="match-avatar" alt="Avatar">').attr("src", match.starterAvatarUrl));
+        }
+        topSlot.append($('<div class="match-username"></div>').text(match.starterUsername || "Player"));
+        leftCol.append(topSlot);
+
+        var bottomSlot = $('<div class="match-slot"></div>');
+        if (isCompleted) {
+            var playerIsBlue = match.winnerSide !== undefined ? (match.winnerSide === 1 ? (match.winnerId === match.starterId ? starterIsBlue : !starterIsBlue) : !starterIsBlue) : !starterIsBlue;
+            bottomSlot.append(
+                $('<span class="coin-badge"></span>')
+                    .addClass(playerIsBlue ? "coin-heads" : "coin-tails")
+                    .attr("title", playerIsBlue ? "Heads" : "Tails")
+                    .attr("aria-label", playerIsBlue ? "Heads" : "Tails")
+            );
+            if (isSafeAvatarUrl(match.playerAvatarUrl)) {
+                bottomSlot.append($('<img class="match-avatar" alt="Avatar">').attr("src", match.playerAvatarUrl));
+            }
+            var resultText = match.winnerId === myUserId ? "Won" : (match.winnerId === -1 && match.starterId === myUserId ? "Won" : "Lost");
+            var resultBadge = $('<span style="font-size:14px;font-weight:700;padding:2px 10px;border-radius:4px;"></span>')
+                .addClass(resultText === "Won" ? "owner-badge-owner" : "owner-badge-banned")
+                .text(resultText + " vs " + (match.playerUsername || "Bot"));
+            bottomSlot.append(resultBadge);
+        } else {
+            bottomSlot.append(
+                $('<span class="coin-badge"></span>')
+                    .addClass(starterIsBlue ? "coin-tails" : "coin-heads")
+                    .attr("title", starterIsBlue ? "Tails" : "Heads")
+                    .attr("aria-label", starterIsBlue ? "Tails" : "Heads")
+            );
+
+            var minStr = formatValue(match.minJoinValue);
+            var maxStr = formatValue(match.maxJoinValue);
+            if (isMine) {
+                var actions = $('<div class="match-actions-inline"></div>');
+                actions.append(
+                    $('<button type="button" class="btn-primary match-join-btn">Call Bot</button>').on("click", function() {
+                        callBot(match.id);
+                    })
+                );
+                actions.append(
+                    $('<button type="button" class="btn-secondary match-cancel-btn">Cancel</button>').on("click", function() {
+                        cancelMatch(match.id);
+                    })
+                );
+                bottomSlot.append(actions);
+            } else {
+                bottomSlot.append(
+                    $('<button type="button" class="btn-primary match-join-btn"></button>')
+                        .text("Join Match (" + minStr + " - " + maxStr + ")")
+                        .on("click", function() {
+                            joinMatch(match.id, match.minJoinValue, match.maxJoinValue);
+                        })
+                );
+            }
+        }
+        leftCol.append(bottomSlot);
+
+        var itemsWrap = $('<div class="match-items"></div>');
+        var allItems = isCompleted ? [...(match.starterItems || []), ...(match.playerItems || [])] : (match.starterItems || []);
+        allItems.forEach(function(item) {
+            if (isSafeItemImageUrl(item.imageUrl)) {
+                var shortMatchPet = formatShortPetName(item.name || "Pet");
+                itemsWrap.append(
+                    $('<img class="match-pet-img">')
+                        .attr("src", item.imageUrl)
+                        .attr("alt", shortMatchPet)
+                        .attr("title", shortMatchPet + " (" + formatValue(item.value) + ")")
+                );
+            }
+        });
+
+        leftWrap.append(leftCol).append(itemsWrap);
+
+        var valBox = $('<div class="match-val-box"></div>');
+        valBox.append($('<div class="match-val-label">Pot Value</div>'));
+        var totalPot = isCompleted ? formatValue((match.starterValue || 0) + (match.playerValue || 0)) : formatValue(match.starterValue);
+        valBox.append($('<div class="match-val-num"></div>').text(totalPot));
+        if (!isCompleted) {
+            var minStr = formatValue(match.minJoinValue);
+            var maxStr = formatValue(match.maxJoinValue);
+            valBox.append($('<div class="match-val-range"></div>').text("(" + minStr + " - " + maxStr + ")"));
+        }
+
+        row.append(leftWrap).append(valBox);
+        row.insertAfter("#gamesheader");
+    }
+
+    function upsertGiveawayRow(g) {
+        if (!g || typeof g.id !== "number" || g.status !== "open") return;
+        var rowId = "giveaway" + g.id;
+        $("#" + rowId).remove();
+
+        var row = $("<div></div>").attr("id", rowId).addClass("giveaway-row");
+        var left = $('<div class="giveaway-left"></div>');
+        if (g.item && isSafeItemImageUrl(g.item.imageUrl)) {
+            left.append($('<img class="giveaway-img">').attr("src", g.item.imageUrl).attr("alt", g.item.name || "Pet"));
+        }
+        var info = $('<div class="giveaway-info"></div>');
+        info.append(
+            $('<div class="giveaway-title"></div>').text(
+                formatShortPetName(g.item ? g.item.name : "Pet") + " Giveaway (" + formatValue(g.item ? g.item.value : 0) + " Value)"
+            )
+        );
+        var sub = $('<div class="giveaway-sub"></div>').text(
+            "Hosted by " + (g.starterUsername || "Player") + " • "
+        );
+        var joinedSpan = $('<span class="numplayers"></span>').text((Number(g.participantsCount) || 0) + " Joined");
+        sub.append(joinedSpan);
+        info.append(sub);
+        left.append(info);
+
+        var right = $('<div class="giveaway-right"></div>');
+        var timerId = "giveawayTimer" + g.id;
+        right.append($('<div class="giveaway-timer"></div>').attr("id", timerId));
+
+        var isMine = Boolean(currentUser && Number(g.starterId) === Number(currentUser.userId));
+        var alreadyJoined = Boolean(
+            currentUser && Array.isArray(g.participantIds) && g.participantIds.includes(Number(currentUser.userId))
+        );
+        var joinBtn = $('<button type="button" class="btn-primary giveaway-join-btn"></button>');
+        if (isMine) {
+            joinBtn.text("Host").prop("disabled", true);
+        } else if (alreadyJoined) {
+            joinBtn.text("Joined").prop("disabled", true);
+        } else {
+            joinBtn.text("Join Giveaway").on("click", function() {
+                joinGiveaway(g.id);
+            });
+        }
+        right.append(joinBtn);
+
+        row.append(left).append(right);
+        row.insertBefore("#gamesheader");
+        countDown(g.endsAt, "#" + timerId);
+    }
+
+    function loadGiveaways() {
+        fetch("/api/giveaways", {
+            method: "GET",
+            credentials: "same-origin"
+        })
+        .then(function(res) {
+            if (!res.ok) return null;
+            return res.json();
+        })
+        .then(function(data) {
+            $(".giveaway-row").remove();
+            if (!data || !Array.isArray(data.giveaways)) return;
+            for (var i = data.giveaways.length - 1; i >= 0; i--) {
+                upsertGiveawayRow(data.giveaways[i]);
+            }
+        })
+        .catch(function() {});
+    }
+
+    function loadMatches() {
+        loadGiveaways();
+        fetch("/api/matches", {
+            method: "GET",
+            credentials: "same-origin"
+        })
+        .then(function(res) {
+            if (!res.ok) return null;
+            return res.json();
+        })
+        .then(function(data) {
+            $(".match-row").remove();
+            if (!data || !Array.isArray(data.matches)) return;
+            for (var i = data.matches.length - 1; i >= 0; i--) {
+                upsertMatchRow(data.matches[i]);
+            }
+        })
+        .catch(function() {});
+    }
+
+    function joinGiveaway(giveawayId) {
+        if (!currentUser) {
+            login();
+            return;
+        }
+        fetch("/api/giveaways/join", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ giveawayId: giveawayId })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.error) {
+                Swal.fire({ title: "Error", text: data.error, icon: "error" });
+            } else {
+                $("#giveaway" + giveawayId + " .giveaway-join-btn").text("Joined").prop("disabled", true);
+                Swal.fire({ title: "Joined!", text: "You have joined this giveaway.", icon: "success" });
+            }
+        })
+        .catch(function() {
+            Swal.fire({ title: "Error", text: "Failed to join giveaway.", icon: "error" });
+        });
+    }
+
+    function startGiveaway(item) {
+        if (!currentUser) {
+            login();
+            return;
+        }
+        var itemName = item && item.name ? item.name : "this pet";
+        Swal.fire({
+            title: "Giveaway Item?",
+            text: "Are you sure you want to give away " + itemName + "?",
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonText: "Yes, continue",
+            cancelButtonText: "Cancel"
+        }).then(function(firstConfirm) {
+            if (!firstConfirm.value) return;
+            Swal.fire({
+                title: "Final Confirmation",
+                text: "Are you 100% sure you want to give away " + itemName + "? This will remove it from your inventory for the giveaway.",
+                icon: "warning",
+                showCancelButton: true,
+                confirmButtonText: "Yes, give away!",
+                cancelButtonText: "No, keep it"
+            }).then(function(secondConfirm) {
+                if (!secondConfirm.value) return;
+                Swal.fire({
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    allowEnterKey: false
+                });
+                Swal.showLoading();
+                fetch("/api/giveaways/create", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ itemId: item.id })
+                })
+                .then(function(res) { return res.json(); })
+                .then(function(data) {
+                    Swal.close();
+                    if (data.error) {
+                        Swal.fire({ title: "Error", text: data.error, icon: "error" });
+                    } else {
+                        if (data.user) {
+                            currentUser = data.user;
+                            renderInventory(data.user);
+                        }
+                        if (data.giveaway) {
+                            upsertGiveawayRow(data.giveaway);
+                        }
+                        Swal.fire({
+                            title: "Giveaway Started!",
+                            text: itemName + " has been posted to Giveaways.",
+                            icon: "success"
+                        });
+                    }
+                })
+                .catch(function() {
+                    Swal.close();
+                    Swal.fire({ title: "Error", text: "Failed to start giveaway.", icon: "error" });
+                });
+            });
+        });
+    }
+
+    function cancelMatchOK(game_id) {
+        Swal.fire({
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            allowEnterKey: false
+        });
+        Swal.showLoading();
+        fetch("/api/matches/cancel", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ gameId: game_id })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            Swal.close();
+            if (data.error) {
+                Swal.fire({
+                    title: "Error",
+                    text: data.error,
+                    icon: "error",
+                    confirmButtonText: "OK"
+                });
+            } else {
+                if (data.user) {
+                    currentUser = data.user;
+                    $("#profitValue").text(formatValue(data.user.profit));
+                    renderInventory(data.user);
+                }
+                $("#game" + game_id).remove();
+                Swal.fire({
+                    title: 'Cancel Successful',
+                    text: 'Game has been Successfully Cancelled',
+                    icon: 'success',
+                    confirmButtonText: 'OK'
+                });
+            }
+        })
+        .catch(function() {
+            Swal.close();
+            Swal.fire({ title: "Error", text: "Failed to cancel match.", icon: "error" });
+        });
+    }
+
+    function cancelMatch(game_id) {
+        Swal.fire({
+            title: 'Are you sure?',
+            text: "You are about to cancel this game!",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Yes, cancel it!'
+        }).then((result) => {
+            if (result.value) {
+                cancelMatchOK(game_id);
+            }
+        });
+    }
+
+    function createMatchOK(side, selectedItems) {
+        Swal.fire({
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            allowEnterKey: false
+        });
+        Swal.showLoading();
+        fetch("/api/matches/create", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                side: side,
+                itemIds: Array.isArray(selectedItems) ? selectedItems : []
+            })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            Swal.close();
+            if (data.error) {
+                Swal.fire({
+                    title: "Error",
+                    text: data.error,
+                    icon: "error",
+                    confirmButtonText: "OK"
+                });
+            } else {
+                if (data.user) {
+                    currentUser = data.user;
+                    $("#profitValue").text(formatValue(data.user.profit));
+                    renderInventory(data.user);
+                }
+                if (data.match) {
+                    upsertMatchRow(data.match);
+                }
+                Swal.fire({
+                    title: 'Match Created',
+                    text: 'Game has been Successfully Created',
+                    icon: 'success',
+                    confirmButtonText: 'OK'
+                });
+            }
+        })
+        .catch(function() {
+            Swal.close();
+            Swal.fire({ title: "Error", text: "Failed to create match.", icon: "error" });
+        });
+    }
+
+    function joinMatchOK(game_id, selectedItems) {
+        Swal.fire({
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            allowEnterKey: false
+        });
+        Swal.showLoading();
+        fetch("/api/matches/join", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                gameId: game_id,
+                itemIds: Array.isArray(selectedItems) ? selectedItems : []
+            })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.error) {
+                Swal.close();
+                Swal.fire({
+                    title: "Error",
+                    text: data.error,
+                    icon: "error",
+                    confirmButtonText: "OK"
+                });
+            } else if (data.user) {
+                currentUser = data.user;
+                $("#profitValue").text(formatValue(data.user.profit));
+                renderInventory(data.user);
+            }
+        })
+        .catch(function() {
+            Swal.close();
+            Swal.fire({ title: "Error", text: "Failed to join match.", icon: "error" });
+        });
+    }
+
+    function callBot(game_id) {
+        if (!currentUser) {
+            login();
+            return;
+        }
+        Swal.fire({
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            allowEnterKey: false
+        });
+        Swal.showLoading();
+        fetch("/api/matches/call-bot", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ gameId: game_id })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.error) {
+                Swal.close();
+                Swal.fire({
+                    title: "Error",
+                    text: data.error,
+                    icon: "error",
+                    confirmButtonText: "OK"
+                });
+            } else if (data.user) {
+                currentUser = data.user;
+                $("#profitValue").text(formatValue(data.user.profit));
+                renderInventory(data.user);
+            }
+        })
+        .catch(function() {
+            Swal.close();
+            Swal.fire({ title: "Error", text: "Failed to call bot.", icon: "error" });
+        });
+    }
+
+    function populateSelItemList() {
+        var listEl = $("#selitemList").empty();
+        var inv = currentUser && Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
+        if (inv.length === 0) {
+            listEl.append($('<div class="selitem-empty"></div>').text("No items in your inventory yet."));
+            return;
+        }
+        inv.forEach(function(item) {
+            var itemId = String(item.id || "");
+            var itemVal = Number(item.value) || 0;
+            var shortName = formatShortPetName(item.name || "Pet");
+            var card = $('<div class="selitem-card"></div>').attr("id", "item-" + itemId);
+            if (isSafeItemImageUrl(item.imageUrl) || isSafeAvatarUrl(item.imageUrl)) {
+                card.append($('<img class="selitem-img">').attr("src", item.imageUrl).attr("alt", shortName));
+            }
+            card.append($('<div class="selitem-name"></div>').text(shortName));
+            card.append($('<div class="selitem-val"></div>').text(formatValue(itemVal) + " Value"));
+            var btn = $('<button type="button" class="btn-secondary selectionbtn">Select</button>');
+            btn.on("click", function() {
+                addItem(itemId, itemVal);
+            });
+            card.append(btn);
+            listEl.append(card);
+        });
+    }
+
+    function updateSelItemFooter() {
+        $("#valdiv").text("Value: " + formatValue(value));
+        var valid = items.length > 0 && (value >= minval || minval == 0) && (value <= maxval || maxval == 0);
+        $("#okbtn").prop("disabled", !valid);
+    }
+
+    function clearSelectedItems() {
+        items = [];
+        value = 0;
+        $("#selitemList .selectionbtn").removeClass("btn-primary").addClass("btn-secondary").text("Select");
+        updateSelItemFooter();
+    }
+
+    function fastSelectItems() {
+        if (!currentUser || !Array.isArray(currentUser.inventory) || currentUser.inventory.length === 0) return;
+        clearSelectedItems();
+        var sorted = currentUser.inventory.slice().map(function(it) {
+            return { id: String(it.id || ""), val: formatValue(it.value) };
+        }).filter(function(it) { return it.id && it.val > 0; });
+
+        var picked = [];
+        if (maxval > 0) {
+            // Try finding subset <= 8 items inside [minval, maxval]
+            sorted.sort(function(a, b) { return b.val - a.val; });
+            var exact = sorted.find(function(it) { return it.val >= minval && it.val <= maxval; });
+            if (exact) {
+                picked = [exact];
+            } else {
+                var sum = 0;
+                for (var i = 0; i < sorted.length && picked.length < 8; i++) {
+                    if (sum + sorted[i].val <= maxval) {
+                        picked.push(sorted[i]);
+                        sum += sorted[i].val;
+                        if (sum >= minval) break;
+                    }
+                }
+                if (sum < minval) picked = [];
+            }
+        } else {
+            // Create Match: pick smallest valid pet >= minval, or fill up to 8 pets
+            sorted.sort(function(a, b) { return a.val - b.val; });
+            var single = sorted.find(function(it) { return it.val >= minval; });
+            if (single) {
+                picked = [single];
+            } else {
+                var s = 0;
+                for (var j = 0; j < sorted.length && picked.length < 8; j++) {
+                    picked.push(sorted[j]);
+                    s += sorted[j].val;
+                    if (s >= minval) break;
+                }
+            }
+        }
+
+        if (picked.length === 0) {
+            Swal.fire({ title: "No Matching Items", text: "Could not auto-select a valid combination for this range.", icon: "info" });
+            return;
+        }
+        picked.forEach(function(it) {
+            addItem(it.id, it.val);
+        });
+    }
+
+    function createMatch() {
+        if (!currentUser) {
+            login();
+            return;
+        }
+        value = 0;
+        minval = 1;
+        maxval = 0;
+        items = [];
+        populateSelItemList();
+        togglePopup('selitem');
+        $("#valheader").text("(Value must be greater than 0)");
+        $("#valdiv").text("Value: 0");
+        $("#fastSelectBtn").addClass("hidden");
+        $("#okbtn").off("click").removeAttr("onclick").on("click", createMatchside);
+        $("#okbtn").text("Choose Side");
+        $("#okbtn").prop("disabled", true);
+    }
+
+    function joinMatch(game_id, minV, maxV) {
+        if (!currentUser) {
+            login();
+            return;
+        }
+        value = 0;
+        minval = formatValue(minV);
+        if (minval < 1) {
+            minval = 1;
+        }
+        maxval = formatValue(maxV);
+        items = [];
+        populateSelItemList();
+        togglePopup('selitem');
+        $("#valheader").text("(Value must be between " + minval + " and " + maxval + ")");
+        $("#valdiv").text("Value: 0");
+        $("#fastSelectBtn").removeClass("hidden").prop("disabled", !currentUser.inventory || currentUser.inventory.length === 0);
+        $("#okbtn").off("click").removeAttr("onclick").on("click", function() {
+            joinMatchconf(game_id);
+        });
+        $("#okbtn").text("Join Match");
+        $("#okbtn").prop("disabled", true);
+    }
+
+    function joinMatchconf(game_id) {
+        closePopup();
+        Swal.fire({
+            title: 'Are you sure?',
+            text: "You are about to join this game!",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Yes, join it!'
+        }).then((result) => {
+            if (result.value) {
+                joinMatchOK(game_id, items);
+            }
+        });
+    }
+
+    function addItem(invid, val) {
+        var cardEl = document.getElementById("item-" + invid);
+        if (items.includes(invid)) {
+            items.splice(items.indexOf(invid), 1);
+            value = formatValue(value - val);
+            if (cardEl) {
+                $(cardEl).find(".selectionbtn").removeClass("btn-primary").addClass("btn-secondary").text("Select");
+            }
+        } else {
+            if (items.length >= 8) {
+                Swal.fire("Error", "You can bet maximum of 8 items!", "error");
+                return;
+            }
+            items.push(invid);
+            value = formatValue(value + val);
+            if (cardEl) {
+                $(cardEl).find(".selectionbtn").removeClass("btn-secondary").addClass("btn-primary").text("Unselect");
+            }
+        }
+        updateSelItemFooter();
+    }
+
+    function createMatchside() {
+        closePopup();
+        Swal.fire({
+            title: 'Choose a Side',
+            html: `<div style='display:flex;justify-content:space-around;flex-wrap:wrap;gap:14px;padding:6px 0;'>
+                    <button onclick='createMatchOK(1,items)' class="btn-primary" style="flex-direction:column;padding:12px 22px;"><span class="coin-badge coin-heads coin-picker-face" aria-hidden="true"></span><span>Heads</span></button>
+                    <button onclick='createMatchOK(0,items)' class="btn-primary" style="flex-direction:column;padding:12px 22px;"><span class="coin-badge coin-tails coin-picker-face" aria-hidden="true"></span><span>Tails</span></button>
+                </div>`,
+            showCancelButton: true,
+            showConfirmButton: false
+        });
+    }
+</script>
+
+</div>
+<div id='popupblur' class="blur hidden"></div>
+<div id='selitem' class="popup hidden">
+    <div class="selitem-head">
+        <h2>Select Items</h2>
+        <div id="valheader" class="selitem-sub">(Value must be greater than 0)</div>
+    </div>
+    <div id="selitemList" class="selitem-list"></div>
+    <div class="selitem-footer">
+        <h2 id="valdiv">Value: 0</h2>
+        <button id="fastSelectBtn" class="selitem-fast-btn" type="button" onclick="fastSelectItems()">Fast select</button>
+        <button id="okbtn" class="btn-primary selitem-ok-btn" type="button">Choose Side</button>
+    </div>
+</div>
+<script>
+    var authToken = null;
+    var currentUser = null;
+
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, '&#39;');
+    }
+
+    function isSafeAvatarUrl(url) {
+        return typeof url === "string" && /^https:\/\/(tr|[tc][0-7])\.rbxcdn\.com\//.test(url);
+    }
+
+    function closeMobileDrawers() {
+        $(".rightsidebar").addClass("desktop-only");
+        $(".leftsidebar").addClass("desktop-only");
+        $(".main").removeClass("desktop-only");
+    }
+
+    var ownerOverviewData = null;
+    var ownerSelectedUserId = null;
+    var ownerActiveTab = "logs";
+    var ownerPetsCache = [];
+
+    function showCoinflipView() {
+        closeMobileDrawers();
+        $("#inventoryView").addClass("hidden");
+        $("#ownerView").addClass("hidden");
+        $("#coinflipView").removeClass("hidden");
+        $(".leftsidebar").removeClass("inv-sidebar-hidden");
+        $(".main").removeClass("main-no-left");
+        if (currentUser) {
+            $("#userAvatarImg").addClass("hidden");
+        }
+    }
+
+    function showInventoryView() {
+        if (!currentUser) {
+            login();
+            return;
+        }
+        closeMobileDrawers();
+        $("#coinflipView").addClass("hidden");
+        $("#ownerView").addClass("hidden");
+        $("#inventoryView").removeClass("hidden");
+        $(".leftsidebar").addClass("inv-sidebar-hidden");
+        $(".main").addClass("main-no-left");
+        if (isSafeAvatarUrl(currentUser.avatarUrl)) {
+            $("#userAvatarImg").attr("src", currentUser.avatarUrl).removeClass("hidden");
+        } else {
+            $("#userAvatarImg").addClass("hidden");
+        }
+        renderInventory(currentUser);
+    }
+
+    function showOwnerView() {
+        if (!currentUser || !currentUser.isOwner) return;
+        closeMobileDrawers();
+        $("#coinflipView").addClass("hidden");
+        $("#inventoryView").addClass("hidden");
+        $("#ownerView").removeClass("hidden");
+        $(".leftsidebar").addClass("inv-sidebar-hidden");
+        $(".main").addClass("main-no-left");
+        if (isSafeAvatarUrl(currentUser.avatarUrl)) {
+            $("#userAvatarImg").attr("src", currentUser.avatarUrl).removeClass("hidden");
+        }
+        loadOwnerOverview();
+    }
+
+    function toggleOwnerPanel() {
+        if (!currentUser || !currentUser.isOwner) return;
+        if ($("#ownerView").hasClass("hidden") || $(".main").hasClass("desktop-only")) {
+            showOwnerView();
+        } else {
+            showCoinflipView();
+        }
+    }
+
+    function toggleInventory() {
+        if (!currentUser) {
+            login();
+            return;
+        }
+        if ($(".main").hasClass("desktop-only") || $("#inventoryView").hasClass("hidden")) {
+            showInventoryView();
+        } else {
+            showCoinflipView();
+        }
+    }
+
+    function switchOwnerTab(tab) {
+        ownerActiveTab = tab;
+        $(".owner-tab-btn").removeClass("is-active");
+        $('[data-owner-tab="' + tab + '"]').addClass("is-active");
+        $("#ownerTabLogs").toggleClass("hidden", tab !== "logs");
+        $("#ownerTabUsers").toggleClass("hidden", tab !== "users");
+        $("#ownerTabLive").toggleClass("hidden", tab !== "live");
+    }
+
+    function formatOwnerTime(ts) {
+        if (!ts) return "";
+        try {
+            return new Date(ts).toISOString().slice(0, 16).replace("T", " ");
+        } catch (e) {
+            return "";
+        }
+    }
+
+    function ownerFetch(url, options) {
+        return fetch(url, Object.assign({ credentials: "same-origin" }, options || {}))
+            .then(function(res) { return res.json().then(function(d) { return { ok: res.ok, data: d }; }); });
+    }
+
+    function loadOwnerOverview() {
+        if (!currentUser || !currentUser.isOwner) return;
+        ownerFetch("/api/admin/overview").then(function(res) {
+            if (!res.ok || !res.data || res.data.error) {
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not load Owner Panel.", icon: "error" });
+                return;
+            }
+            ownerOverviewData = res.data;
+            renderOwnerStats();
+            renderOwnerLogs();
+            renderOwnerUsers();
+            renderOwnerLive();
+            if (ownerSelectedUserId) {
+                renderOwnerUserDetail();
+            }
+        });
+        if (ownerPetsCache.length === 0) {
+            loadOwnerPets("");
+        }
+    }
+
+    function loadOwnerPets(query) {
+        ownerFetch("/api/admin/pets?q=" + encodeURIComponent(query || "")).then(function(res) {
+            if (res.ok && res.data && Array.isArray(res.data.pets)) {
+                ownerPetsCache = res.data.pets;
+                renderOwnerPetOptions();
+            }
+        });
+    }
+
+    function renderOwnerStats() {
+        var box = $("#ownerStatsGrid").empty();
+        if (!ownerOverviewData || !ownerOverviewData.stats) return;
+        var s = ownerOverviewData.stats;
+        [
+            ["Players", s.totalUsers],
+            ["Open Matches", s.openMatches],
+            ["Open Giveaways", s.openGiveaways],
+            ["Banned", s.bannedUsers],
+            ["Muted", s.mutedUsers],
+            ["Synced Pets", s.syncedPets]
+        ].forEach(function(pair) {
+            var card = $('<div class="owner-stat-card"></div>');
+            card.append($('<span class="owner-stat-label"></span>').text(pair[0]));
+            card.append($('<span class="owner-stat-val"></span>').text(String(pair[1] || 0)));
+            box.append(card);
+        });
+    }
+
+    function renderOwnerLogs() {
+        var list = $("#ownerLogsList").empty();
+        if (!ownerOverviewData || !Array.isArray(ownerOverviewData.auditLogs)) return;
+        var cat = $("#ownerLogCat").val() || "all";
+        var q = String($("#ownerLogSearch").val() || "").trim().toLowerCase();
+        var filtered = ownerOverviewData.auditLogs.filter(function(entry) {
+            if (cat !== "all" && entry.category !== cat) return false;
+            if (q) {
+                var hay = (entry.actorUsername + " " + entry.action + " " + entry.details).toLowerCase();
+                if (hay.indexOf(q) === -1) return false;
+            }
+            return true;
+        });
+        if (filtered.length === 0) {
+            list.append($('<div class="inv-empty-state"></div>').text("No activity entries found."));
+            return;
+        }
+        filtered.forEach(function(entry) {
+            var row = $('<div class="owner-log-row"></div>');
+            row.append($('<span style="color:#8c96ad;font-size:12px;"></span>').text(formatOwnerTime(entry.timestamp)));
+            var badgeClass = entry.category === "security" ? "owner-badge owner-badge-security" : "owner-badge owner-badge-cat";
+            row.append($('<span></span>').addClass(badgeClass).text(entry.category || "info"));
+            row.append($('<strong style="color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></strong>').text(entry.actorUsername || "System"));
+            var msgWrap = $('<div style="color:#cbd5e1;"></div>');
+            msgWrap.append($('<strong style="color:#1ae9b7;"></strong>').text(entry.action || ""));
+            if (entry.details) {
+                msgWrap.append(document.createTextNode(" — " + entry.details));
+            }
+            row.append(msgWrap);
+            list.append(row);
+        });
+    }
+
+    function renderOwnerUsers() {
+        var list = $("#ownerUsersList").empty();
+        if (!ownerOverviewData || !Array.isArray(ownerOverviewData.users)) return;
+        if (ownerOverviewData.users.length === 0) {
+            list.append($('<div class="inv-empty-state"></div>').text("No players yet."));
+            return;
+        }
+        ownerOverviewData.users.forEach(function(u) {
+            var row = $('<div class="owner-user-row"></div>')
+                .toggleClass("is-selected", Number(u.userId) === Number(ownerSelectedUserId))
+                .on("click", function() {
+                    ownerSelectedUserId = u.userId;
+                    renderOwnerUsers();
+                    renderOwnerUserDetail();
+                });
+            var left = $('<div style="display:flex;align-items:center;gap:8px;min-width:0;"></div>');
+            if (isSafeAvatarUrl(u.avatarUrl)) {
+                left.append($('<img class="match-avatar" alt="">').attr("src", u.avatarUrl));
+            }
+            var info = $('<div style="min-width:0;"></div>');
+            info.append($('<div style="font-weight:700;color:#fff;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>').text(u.username));
+            info.append($('<div style="font-size:12px;color:#8c96ad;"></div>').text(u.inventoryCount + " pets • " + formatValue(u.inventoryValue) + " Val"));
+            left.append(info);
+            row.append(left);
+
+            var badges = $('<div style="display:flex;gap:4px;flex-shrink:0;"></div>');
+            if (u.isOwner) badges.append($('<span class="owner-badge owner-badge-owner">OWNER</span>'));
+            if (u.banned) badges.append($('<span class="owner-badge owner-badge-banned">BANNED</span>'));
+            if (u.mutedUntil === -1 || u.mutedUntil > Date.now()) badges.append($('<span class="owner-badge owner-badge-muted">MUTED</span>'));
+            row.append(badges);
+            list.append(row);
+        });
+    }
+
+    function renderOwnerPetOptions() {
+        var select = $("#ownerPetSelect");
+        if (!select.length) return;
+        var prev = select.val();
+        select.empty();
+        ownerPetsCache.forEach(function(p) {
+            select.append($('<option></option>').attr("value", p.catalogId).text(formatShortPetName(p.name) + " (" + formatValue(p.value) + " Val)"));
+        });
+        if (prev) select.val(prev);
+    }
+
+    function renderOwnerUserDetail() {
+        var box = $("#ownerUserDetail").empty();
+        if (!ownerOverviewData || !Array.isArray(ownerOverviewData.users)) return;
+        var u = ownerOverviewData.users.find(function(x) { return Number(x.userId) === Number(ownerSelectedUserId); });
+        if (!u) {
+            box.append($('<div class="inv-empty-state"></div>').text("Select a player to manage inventory, ban, or mute."));
+            return;
+        }
+
+        var top = $('<div class="owner-header-bar"></div>');
+        var titleWrap = $('<div></div>');
+        titleWrap.append($('<h3 style="margin:0;color:#fff;font-size:18px;"></h3>').text(u.username + " (ID: " + u.userId + ")"));
+        var isMuted = u.mutedUntil === -1 || u.mutedUntil > Date.now();
+        var statusLine = "Profit: " + formatValue(u.profit) + " | Inventory: " + u.inventoryCount + " pets (" + formatValue(u.inventoryValue) + " Val)";
+        if (u.banned) statusLine += " | BANNED (" + (u.banReason || "No reason") + ")";
+        if (isMuted) statusLine += " | MUTED (" + (u.muteReason || "Muted") + ")";
+        titleWrap.append($('<div style="font-size:12px;color:#94a3b8;margin-top:2px;"></div>').text(statusLine));
+        top.append(titleWrap);
+
+        if (!u.isOwner) {
+            var modBtns = $('<div class="owner-toolbar"></div>');
+            if (u.banned) {
+                modBtns.append($('<button type="button" class="btn-primary" style="padding:6px 12px;font-size:12px;">Unban</button>').on("click", function() {
+                    ownerBanUser(u.userId, false, "");
+                }));
+            } else {
+                modBtns.append($('<button type="button" class="btn-secondary" style="padding:6px 12px;font-size:12px;background:#dc2626;">Ban</button>').on("click", function() {
+                    Swal.fire({ title: "Ban " + u.username + "?", input: "text", inputPlaceholder: "Reason (optional)", showCancelButton: true, confirmButtonText: "Ban" }).then(function(r) {
+                        if (r.isConfirmed) ownerBanUser(u.userId, true, r.value || "");
+                    });
+                }));
+            }
+            if (isMuted) {
+                modBtns.append($('<button type="button" class="btn-primary" style="padding:6px 12px;font-size:12px;">Unmute</button>').on("click", function() {
+                    ownerMuteUser(u.userId, 0, "");
+                }));
+            } else {
+                modBtns.append($('<button type="button" class="btn-secondary" style="padding:6px 12px;font-size:12px;">Mute 10m</button>').on("click", function() {
+                    ownerMuteUser(u.userId, 10, "Muted 10m by Owner");
+                }));
+                modBtns.append($('<button type="button" class="btn-secondary" style="padding:6px 12px;font-size:12px;">Mute 24h</button>').on("click", function() {
+                    ownerMuteUser(u.userId, 1440, "Muted 24h by Owner");
+                }));
+                modBtns.append($('<button type="button" class="btn-secondary" style="padding:6px 12px;font-size:12px;">Mute Perm</button>').on("click", function() {
+                    ownerMuteUser(u.userId, -1, "Permanently muted by Owner");
+                }));
+            }
+            top.append(modBtns);
+        }
+        box.append(top);
+
+        // Give pet controls
+        var giveRow = $('<div class="owner-toolbar" style="border-top:1px solid #2b3245;padding-top:12px;"></div>');
+        var searchIn = $('<input type="text" class="owner-input" placeholder="Search pet to give..." style="width:170px;">').on("input", function() {
+            loadOwnerPets($(this).val());
+        });
+        var petSelect = $('<select id="ownerPetSelect" class="owner-select" style="flex:1;min-width:190px;"></select>');
+        var countIn = $('<input id="ownerPetCount" type="number" min="1" max="25" value="1" class="owner-input" style="width:62px;">');
+        var giveBtn = $('<button type="button" class="btn-primary" style="padding:7px 14px;font-size:13px;">Give Pet</button>').on("click", function() {
+            ownerGivePet(u.userId, $("#ownerPetSelect").val(), Number($("#ownerPetCount").val()) || 1);
+        });
+        var clearBtn = $('<button type="button" class="btn-secondary" style="padding:7px 12px;font-size:13px;">Clear Inv</button>').on("click", function() {
+            Swal.fire({ title: "Clear " + u.username + "'s inventory?", icon: "warning", showCancelButton: true, confirmButtonText: "Clear" }).then(function(r) {
+                if (r.isConfirmed) ownerClearInventory(u.userId);
+            });
+        });
+        giveRow.append(searchIn, petSelect, countIn, giveBtn, clearBtn);
+        box.append(giveRow);
+        renderOwnerPetOptions();
+
+        // Inventory items
+        var invGrid = $('<div class="owner-inv-grid"></div>');
+        if (!Array.isArray(u.inventory) || u.inventory.length === 0) {
+            invGrid.append($('<div class="inv-empty-state"></div>').text("Inventory is empty."));
+        } else {
+            u.inventory.forEach(function(item) {
+                var card = $('<div class="owner-inv-item"></div>');
+                var left = $('<div style="display:flex;align-items:center;gap:8px;min-width:0;"></div>');
+                if (isSafeItemImageUrl(item.imageUrl)) {
+                    left.append($('<img style="width:32px;height:32px;object-fit:contain;" alt="">').attr("src", item.imageUrl));
+                }
+                var txt = $('<div style="min-width:0;"></div>');
+                txt.append($('<div style="font-size:12px;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>').text(formatShortPetName(item.name)));
+                txt.append($('<div style="font-size:11px;color:#1ae9b7;"></div>').text(formatValue(item.value) + " Val"));
+                left.append(txt);
+                card.append(left);
+                card.append(
+                    $('<button type="button" class="btn-secondary" style="padding:4px 8px;font-size:11px;border-radius:6px;">Remove</button>').on("click", function() {
+                        ownerRemovePet(u.userId, item.id);
+                    })
+                );
+                invGrid.append(card);
+            });
+        }
+        box.append(invGrid);
+    }
+
+    function renderOwnerLive() {
+        var mList = $("#ownerOpenMatchesList").empty();
+        var cList = $("#ownerChatList").empty();
+        if (!ownerOverviewData) return;
+
+        var openMatches = ownerOverviewData.openMatches || [];
+        if (openMatches.length === 0) {
+            mList.append($('<div class="inv-empty-state"></div>').text("No open matches right now."));
+        } else {
+            openMatches.forEach(function(m) {
+                var row = $('<div class="owner-user-row" style="cursor:default;"></div>');
+                row.append($('<div style="font-size:13px;color:#fff;"></div>').text("#" + m.id + " • " + m.starterUsername + " — " + formatValue(m.starterValue) + " Val (" + (m.starterSide === 1 ? "Heads" : "Tails") + ")"));
+                row.append($('<button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px;">Cancel & Refund</button>').on("click", function() {
+                    ownerForceCancelMatch(m.id);
+                }));
+                mList.append(row);
+            });
+        }
+
+        var chats = (ownerOverviewData.chatHistory || []).slice().reverse();
+        if (chats.length === 0) {
+            cList.append($('<div class="inv-empty-state"></div>').text("No chat messages."));
+        } else {
+            chats.forEach(function(m) {
+                var row = $('<div class="owner-user-row" style="cursor:default;"></div>');
+                row.append($('<div style="font-size:13px;color:#cbd5e1;min-width:0;overflow:hidden;text-overflow:ellipsis;"></div>').text((m.displayname || "User") + ": " + (m.message || "")));
+                row.append($('<button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px;flex-shrink:0;">Delete</button>').on("click", function() {
+                    ownerDeleteChat(m.id);
+                }));
+                cList.append(row);
+            });
+        }
+    }
+
+    function ownerLookupUser() {
+        var username = String($("#ownerLookupInput").val() || "").trim();
+        if (!username) return;
+        ownerFetch("/api/admin/users/lookup", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username: username })
+        }).then(function(res) {
+            if (!res.ok || res.data.error) {
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Lookup failed.", icon: "error" });
+                return;
+            }
+            $("#ownerLookupInput").val("");
+            ownerSelectedUserId = res.data.user.userId;
+            loadOwnerOverview();
+        });
+    }
+
+    function ownerGivePet(userId, catalogId, count) {
+        if (!catalogId) return;
+        ownerFetch("/api/admin/inventory/add", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId: userId, catalogId: catalogId, count: count })
+        }).then(function(res) {
+            if (!res.ok || res.data.error) {
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not give pet.", icon: "error" });
+                return;
+            }
+            if (currentUser && Number(userId) === Number(currentUser.userId)) {
+                restoreSession(true);
+            }
+            loadOwnerOverview();
+        });
+    }
+
+    function ownerRemovePet(userId, itemId) {
+        ownerFetch("/api/admin/inventory/remove", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId: userId, itemId: itemId })
+        }).then(function(res) {
+            if (!res.ok || res.data.error) {
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not remove pet.", icon: "error" });
+                return;
+            }
+            if (currentUser && Number(userId) === Number(currentUser.userId)) {
+                restoreSession(true);
+            }
+            loadOwnerOverview();
+        });
+    }
+
+    function ownerClearInventory(userId) {
+        ownerFetch("/api/admin/inventory/clear", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId: userId })
+        }).then(function(res) {
+            if (!res.ok || res.data.error) {
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not clear inventory.", icon: "error" });
+                return;
+            }
+            if (currentUser && Number(userId) === Number(currentUser.userId)) {
+                restoreSession(true);
+            }
+            loadOwnerOverview();
+        });
+    }
+
+    function ownerBanUser(userId, banned, reason) {
+        ownerFetch("/api/admin/users/ban", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId: userId, banned: banned, reason: reason })
+        }).then(function(res) {
+            if (!res.ok || res.data.error) {
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Action failed.", icon: "error" });
+                return;
+            }
+            loadOwnerOverview();
+        });
+    }
+
+    function ownerMuteUser(userId, durationMinutes, reason) {
+        ownerFetch("/api/admin/users/mute", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId: userId, durationMinutes: durationMinutes, reason: reason })
+        }).then(function(res) {
+            if (!res.ok || res.data.error) {
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Action failed.", icon: "error" });
+                return;
+            }
+            loadOwnerOverview();
+        });
+    }
+
+    function ownerForceCancelMatch(gameId) {
+        ownerFetch("/api/admin/matches/cancel", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ gameId: gameId })
+        }).then(function(res) {
+            if (!res.ok || res.data.error) {
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not cancel match.", icon: "error" });
+                return;
+            }
+            loadOwnerOverview();
+        });
+    }
+
+    function ownerDeleteChat(messageId) {
+        ownerFetch("/api/admin/chat/delete", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ messageId: messageId })
+        }).then(function(res) {
+            if (!res.ok || res.data.error) {
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not delete message.", icon: "error" });
+                return;
+            }
+            loadOwnerOverview();
+        });
+    }
+
+    function renderInventory(user) {
+        var itemsContainer = $("#inventoryItems").empty();
+        var inv = Array.isArray(user.inventory) ? user.inventory : [];
+        if (inv.length === 0) {
+            itemsContainer.append($("<div class=\"inv-empty-state\"></div>").text("No items in your inventory yet."));
+        } else {
+            inv.forEach(function(item) {
+                var shortName = formatShortPetName(item.name || "Item");
+                var card = $("<div class=\"inv-card\"></div>");
+                if (isSafeItemImageUrl(item.imageUrl) || isSafeAvatarUrl(item.imageUrl)) {
+                    card.append($("<img class=\"inv-card-img\">").attr("src", item.imageUrl).attr("alt", shortName));
+                }
+                var body = $("<div class=\"inv-card-body\"></div>");
+                var info = $("<div class=\"inv-card-info\"></div>");
+                info.append($("<div class=\"inv-card-name\"></div>").text(shortName));
+                info.append($("<div class=\"inv-card-value\"></div>").text(formatValue(item.value) + " Value"));
+                var actions = $("<div class=\"inv-card-actions\"></div>");
+                actions.append(
+                    $("<a href=\"https://discord.gg/T3YEf7SDA7\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"btn-primary inv-action-btn\">Withdraw</a>")
+                );
+                body.append(info).append(actions);
+                card.append(body);
+                itemsContainer.append(card);
+            });
+        }
+        var histContainer = $("#inventoryHistory").empty();
+        var hist = Array.isArray(user.history) ? user.history : [];
+        if (hist.length === 0) {
+            histContainer.append($("<div class=\"inv-empty-state\"></div>").text("No history yet."));
+        } else {
+            hist.forEach(function(entry) {
+                histContainer.append($("<div class=\"inv-history-line\"></div>").text((entry.timestamp ? entry.timestamp + " - " : "") + (entry.text || "")));
+            });
+        }
+    }
+
+    function applyLoggedInUI(user, keepView) {
+        currentUser = user;
+        $("#loginBtn").addClass("hidden");
+        $("#inventoryBtn").removeClass("hidden");
+        if (user && user.isOwner) {
+            $("#ownerBtn").removeClass("hidden");
+        } else {
+            $("#ownerBtn").addClass("hidden");
+        }
+        $("#createMatchBtn").attr("onclick", "createMatch()");
+        $("#profitValue").text(formatValue(user.profit));
+        $("#profitDisplay").removeClass("hidden");
+        $("#matchbtn").removeClass("hidden");
+        if (isSafeAvatarUrl(user.avatarUrl)) {
+            $("#userAvatarImg").attr("src", user.avatarUrl);
+        }
+        renderInventory(user);
+        loadMatches();
+        if (!keepView) {
+            showCoinflipView();
+        }
+    }
+
+    function applyLoggedOutUI() {
+        authToken = null;
+        currentUser = null;
+        $("#ownerBtn").addClass("hidden");
+        $("#ownerView").addClass("hidden");
+        $("#inventoryBtn").addClass("hidden");
+        $("#userAvatarImg").addClass("hidden").removeAttr("src");
+        $("#loginBtn").removeClass("hidden");
+        $("#createMatchBtn").attr("onclick", "login()");
+        $("#profitDisplay").addClass("hidden");
+        $("#matchbtn").addClass("hidden");
+        loadMatches();
+        showCoinflipView();
+    }
+
+    function login() {
+        var activePendingUser = null;
+        var verifiedInModal = false;
+
+        Swal.fire({
+            titleText: "Login",
+            text: "Enter your Roblox Username",
+            input: "text",
+            inputPlaceholder: "Username",
+            inputAttributes: {
+                autocapitalize: 'off'
+            },
+            showCancelButton: true,
+            confirmButtonText: "Login",
+            cancelButtonText: "Cancel",
+            showLoaderOnConfirm: true,
+            preConfirm: function(username) {
+                var trimmed = String(username || "").trim().toLowerCase();
+                var isFresh = !activePendingUser || activePendingUser !== trimmed;
+
+                return fetch("/api/auth/login", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username: username, fresh: isFresh })
+                })
+                .then(function(res) { return res.json(); })
+                .then(function(data) {
+                    if (data.status === "verified" && data.user) {
+                        verifiedInModal = true;
+                        activePendingUser = null;
+                        authToken = null;
+                        applyLoggedInUI(data.user);
+                        return true;
+                    }
+                    if (data.status === "verify" && data.mode === "avatar" && data.item && data.item.id && data.item.name) {
+                        activePendingUser = String(data.username || username || "").trim().toLowerCase();
+                        var safeItemName = escapeHtml(data.item.name);
+                        var rawUrl = String(data.item.url || "");
+                        var safeItemUrl = /^https:\/\/www\.roblox\.com\/catalog\/\d+$/.test(rawUrl)
+                            ? rawUrl
+                            : ("https://www.roblox.com/catalog/" + Math.floor(Math.abs(Number(data.item.id) || 0)));
+                        var avatarNotFoundNote = data.notFound
+                            ? "<div style=\"color:#f87171;margin-bottom:8px;font-size:13px;\">Item not detected on your avatar yet. Equip it on Roblox and click Login again.</div>"
+                            : "";
+                        Swal.showValidationMessage(
+                            "<div style=\"text-align:left;line-height:1.5;font-size:14px;\">" +
+                            avatarNotFoundNote +
+                            "<div>Please equip this free item on your ROBLOX avatar so we can confirm this is you:</div>" +
+                            "<div style=\"margin:12px 0;font-weight:700;\"><a href=\"" + safeItemUrl + "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#1ae9b7;text-decoration:underline;\">" + safeItemName + "</a></div>" +
+                            "<div style=\"font-size:13px;color:#cbd5e1;\">After equipping it, click Login again. By signing up to BloxLuck, you agree to our Terms of Service.</div>" +
+                            "</div>"
+                        );
+                        return false;
+                    }
+                    if (data.status === "verify" && data.phrase) {
+                        activePendingUser = String(data.username || username || "").trim().toLowerCase();
+                        var safePhrase = escapeHtml(data.phrase);
+                        var bioSupported = Boolean(data.bioSupported);
+                        var targetPlace = data.targetPlace && data.targetPlace.universeId ? data.targetPlace : null;
+                        var rawConfigUrl = targetPlace ? String(targetPlace.configureUrl || "") : "https://create.roblox.com/dashboard/creations";
+                        var safeConfigUrl = /^https:\/\/create\.roblox\.com\/dashboard\/creations(\/experiences\/\d+\/configure)?$/.test(rawConfigUrl)
+                            ? rawConfigUrl
+                            : "https://create.roblox.com/dashboard/creations";
+                        var targetLabel = targetPlace
+                            ? ("Open \"" + escapeHtml(targetPlace.name || "Starter Place") + "\" Settings")
+                            : "Open Roblox Creator Hub";
+
+                        var notFoundNote = data.unavailableReason
+                            ? "<div style=\"color:#fbbf24;margin-bottom:8px;font-size:13px;\">" + escapeHtml(data.unavailableReason) + "</div>"
+                            : (data.notFound
+                                ? "<div style=\"color:#f87171;margin-bottom:8px;font-size:13px;\">" +
+                                  (bioSupported
+                                      ? "Code not found in your ROBLOX Profile Bio or Experience Description yet. Save it and click Login again."
+                                      : (targetPlace
+                                          ? "Code not found in your ROBLOX Experience Description yet. Save it and click Login again."
+                                          : "No public ROBLOX Experience description with that code was found yet. Set your starter Experience to Public, save the code in its Description, and click Login again.")) +
+                                  "</div>"
+                                : "");
+
+                        var instructionText = bioSupported
+                            ? "Please put this code into your ROBLOX Profile Bio or Experience Description so we can confirm this is you:"
+                            : (targetPlace
+                                ? "Please put this code into your ROBLOX Experience Description so we can confirm this is you:"
+                                : "Set your starter ROBLOX Experience to Public and put this code into its Description so we can confirm this is you:");
+
+                        var helperLinkHtml = bioSupported
+                            ? ""
+                            : ("<div style=\"margin-bottom:10px;font-size:13px;\">" +
+                               "<a href=\"" + safeConfigUrl + "\" target=\"_blank\" rel=\"noopener noreferrer\" style=\"color:#1ae9b7;text-decoration:underline;font-weight:600;\">" + targetLabel + "</a>" +
+                               "<span style=\"color:#94a3b8;\"> — paste in Description, Save, then click Login.</span>" +
+                               "</div>");
+
+                        Swal.showValidationMessage(
+                            "<div style=\"text-align:left;line-height:1.5;font-size:14px;\">" +
+                            notFoundNote +
+                            "<div>" + instructionText + "</div>" +
+                            "<div style=\"margin:12px 0;font-weight:700;color:#fff;user-select:all;\">" + safePhrase + "</div>" +
+                            helperLinkHtml +
+                            "<div style=\"font-size:13px;color:#cbd5e1;\">By signing up to BloxLuck, you agree to our Terms of Service.</div>" +
+                            "</div>"
+                        );
+                        return false;
+                    }
+                    var errMsg = escapeHtml(data.error || "Login failed.");
+                    Swal.showValidationMessage("<div>" + errMsg + "</div>");
+                    return false;
+                })
+                .catch(function() {
+                    Swal.showValidationMessage("<div>Request failed. Please try again.</div>");
+                    return false;
+                });
+            },
+            didClose: function() {
+                if (!verifiedInModal && activePendingUser) {
+                    fetch("/api/auth/cancel", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ username: activePendingUser })
+                    }).catch(function() {});
+                }
+            }
+        });
+    }
+
+    function restoreSession(keepView) {
+        fetch("/api/auth/me", {
+            method: "GET",
+            credentials: "same-origin"
+        })
+        .then(function(res) {
+            if (!res.ok) return null;
+            return res.json();
+        })
+        .then(function(data) {
+            if (data && data.user) {
+                applyLoggedInUI(data.user, keepView);
+            } else {
+                loadMatches();
+            }
+        })
+        .catch(function() {
+            loadMatches();
+        });
+    }
+
+    $(function() {
+        restoreSession(false);
+    });
+
+    function logOut() {
+        Swal.fire({
+            titleText: "Logout",
+            text: "Are you sure you want to logout?",
+            showCancelButton: true,
+            confirmButtonText: "Logout",
+            cancelButtonText: "Cancel",
+            showLoaderOnConfirm: true,
+            preConfirm: function() {
+                var headers = {};
+                if (authToken) {
+                    headers["Authorization"] = "Bearer " + authToken;
+                }
+                return fetch("/api/auth/logout", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: headers
+                })
+                .then(function() {
+                    applyLoggedOutUI();
+                    return true;
+                })
+                .catch(function() {
+                    applyLoggedOutUI();
+                    return true;
+                });
+            }
+        });
+    }
+</script>
+<script>
+    var socket = io({
+        withCredentials: true,
+        transports: ["polling", "websocket"]
+    });
+    var renderedChatIds = new Set();
+
+    function appendChatMessage(msg) {
+        if (!msg) return;
+        if (msg.id) {
+            if (renderedChatIds.has(msg.id)) return;
+            renderedChatIds.add(msg.id);
+        }
+        var displayname = msg.displayname || "";
+        var rank = msg.rank;
+        var thumbnail = msg.thumbnail;
+        var textContent = msg.message || "";
+        var element = $('<div class="chatline"></div>');
+        if (msg.id) {
+            element.attr("data-chat-id", msg.id);
+        }
+        if (isSafeAvatarUrl(thumbnail)) {
+            element.append($("<img class=\"userthumb\" alt=\"\">").attr("src", thumbnail));
+        }
+        var text = $('<div></div>');
+        var nameEl = $("<div></div>")
+            .addClass("name")
+            .addClass(rank == 3 ? "server" : rank == 2 ? "owner" : rank == 1 ? "mod" : "")
+            .text(displayname);
+        if (rank == 2) {
+            nameEl.append($('<span class="owner-chat-tag">OWNER</span>'));
+        }
+        text.append(nameEl);
+        text.append($("<div class='msg'></div>").text(textContent));
+        element.append(text);
+        var container = $('#chatcontainer');
+        container.append(element);
+        container.scrollTop(container.prop("scrollHeight"));
+    }
+
+    function setOnlineStatus(count) {
+        var safeCount = Math.max(0, Number(count) || 0);
+        $('#chatindicator').addClass("is-online");
+        $('#chatindicator circle').attr("fill", "#00ff00");
+        $('#chatcount').text(safeCount + " Online");
+    }
+
+    socket.on("chat history", function(list) {
+        if (!Array.isArray(list)) return;
+        list.forEach(appendChatMessage);
+    });
+
+    socket.on("chat message", function(msg) {
+        appendChatMessage(msg);
+    });
+
+    socket.on("chat delete", function(data) {
+        if (data && typeof data.id === "string") {
+            $('#chatcontainer .chatline').filter(function() {
+                return $(this).attr("data-chat-id") === data.id;
+            }).remove();
+        }
+    });
+
+    socket.on("force logout", function(data) {
+        applyLoggedOutUI();
+        Swal.fire({
+            titleText: "Banned",
+            text: (data && data.reason) ? String(data.reason) : "Your account has been banned.",
+            icon: "error"
+        });
+    });
+
+    socket.on("chat error", function(errMsg) {
+        Swal.fire({
+            titleText: "Error",
+            text: String(errMsg || "Could not send message"),
+            icon: "error"
+        });
+    });
+
+    $("#chatform").submit(function() {
+        var msgInput = $("#chatmsg");
+        var text = String(msgInput.val() || "").trim();
+        if (!socket.connected) {
+            Swal.fire({
+                titleText: "Error",
+                text: "You are not connected to the chat",
+                icon: "error"
+            });
+            return false;
+        }
+        if (!currentUser) {
+            Swal.fire({
+                titleText: "Error",
+                text: "You need to log in to send messages",
+                icon: "error"
+            });
+            return false;
+        }
+        if (!text) {
+            return false;
+        }
+        socket.emit("chat message", text);
+        msgInput.val("");
+        return false;
+    });
+
+    socket.on("connect", function() {
+        setOnlineStatus(1);
+        socket.emit("count users");
+    });
+
+    socket.on("count users", function(data) {
+        setOnlineStatus(data);
+    });
+    
+    socket.on("delete game", function(data) {
+        $("#game" + data).remove();
+    });
+
+    socket.on("new game", function(data) {
+        if (typeof gamesavail !== 'undefined' && gamesavail && data && typeof data === 'object') {
+            upsertMatchRow(data);
+        }
+    });
+
+    socket.on("new giveaway", function(data) {
+        if (typeof gamesavail !== 'undefined' && gamesavail && data && typeof data === 'object') {
+            upsertGiveawayRow(data);
+        }
+    });
+
+    socket.on("update giveaway joined", function(data) {
+        if (data && typeof data.giveawayId === 'number') {
+            $("#giveaway" + data.giveawayId + " .numplayers").text((Number(data.participantsCount) || 0) + " Joined");
+        }
+    });
+
+    socket.on("giveaway ended", function(data) {
+        if (!data || typeof data.giveawayId !== 'number') return;
+        var sel = "#giveawayTimer" + data.giveawayId;
+        if (giveawayTimers[sel]) {
+            clearInterval(giveawayTimers[sel]);
+            delete giveawayTimers[sel];
+        }
+        $(sel).text(data.refunded ? "Ended (Refunded)" : ("Winner: " + (data.winnerUsername || "")));
+        $("#giveaway" + data.giveawayId + " .giveaway-join-btn").prop("disabled", true);
+        setTimeout(function() {
+            $("#giveaway" + data.giveawayId).remove();
+        }, 12000);
+    });
+
+    socket.on("giveaway win", function(data) {
+        if (currentUser && data && Number(data.userId) === Number(currentUser.userId)) {
+            Swal.fire({
+                title: "You Won a Giveaway!",
+                text: "You won " + (data.itemName || "a pet") + "!",
+                icon: "success"
+            }).then(function() {
+                restoreSession(true);
+            });
+        }
+    });
+
+    socket.on("item refund", function(data) {
+        if (currentUser && data && Number(data.userId) === Number(currentUser.userId)) {
+            Swal.fire({
+                title: "No one joined your Giveaway!",
+                text: "You have been refunded " + (data.itemName || "your pet") + ".",
+                icon: "info"
+            }).then(function() {
+                restoreSession(true);
+            });
+        }
+    });
+
+    socket.on("game played", function(data) {
+        var activeUserId = currentUser ? currentUser.userId : false;
+        if (activeUserId && (activeUserId == data["starter_id"] || activeUserId == data["player_id"])) {
+            var landedHeads = Number(data["winner_side"]) === 1;
+            Swal.close();
+            Swal.fire({
+                iconHtml: `<div class="coin-stage">
+                        <div class="coin ${landedHeads ? 'flipblue' : 'flipred'}">
+                            <div class="blue" aria-label="Heads"></div>
+                            <div class="red" aria-label="Tails"></div>
+                        </div>
+                    </div>`,
+                title: "Playing Match",
+                showConfirmButton: false,
+                background: "#ffffff00",
+                allowOutsideClick: false,
+                allowEscapeKey: false
+            });
+            setTimeout(() => {
+                Swal.close();
+                if (data[`${data['winner_side'] == data['starter_side'] ? 'starter' : 'player'}_id`] == activeUserId) {
+                    Swal.fire({
+                        title: 'Winner!',
+                        text: 'You Won This Game.',
+                        icon: 'success',
+                        confirmButtonText: 'Continue'
+                    }).then(function() {
+                        restoreSession(true);
+                    });
+                } else {
+                    Swal.fire({
+                        title: 'Loser :(',
+                        text: 'You lost This Game.',
+                        icon: 'warning',
+                        confirmButtonText: 'Continue'
+                    }).then(function() {
+                        restoreSession(true);
+                    });
+                }
+            }, 5500);
+        } else {
+            $("#game" + data["game_id"]).remove();
+        }
+    });
+
+    socket.on("reload",function() {
+        window.location.reload();
+    });
+
+    socket.on("disconnect", function() {
+        $('#chatindicator').removeClass("is-online");
+        $('#chatindicator circle').attr("fill", "red");
+        $('#chatcount').text("Offline");
+    });
+</script>
+<script>
+    function toggleMenu() {
+        $('.rightsidebar').toggleClass("desktop-only");
+        $('.leftsidebar').toggleClass("desktop-only");
+        $('.main').toggleClass("desktop-only");
+    }
+</script>
+<script>
+    function closePopup() {
+        $('.popup').addClass("hidden");
+        $("#popupblur").addClass("hidden");
+    }
+    $("#popupblur").click(function() {
+        closePopup();
+    })
+
+    function togglePopup(id) {
+        $('.popup').addClass("hidden");
+        $("#popupblur").removeClass("hidden");
+        $("#" + id).removeClass("hidden");
+    }
+
+    function openLeaderboard() {
+        Swal.fire({
+            title: 'Top Coinflippers',
+            html: `
+                <div style="max-height: 320px; overflow-y: auto; text-align: left; padding: 4px 8px; font-family: inherit;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid #2b3245; color: #8c96ad;">
+                                <th style="padding: 8px 4px; text-align: left;">#</th>
+                                <th style="padding: 8px; text-align: left;">Player</th>
+                                <th style="padding: 8px; text-align: right;">Total Wagered</th>
+                                <th style="padding: 8px; text-align: right;">Wins</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="4" style="padding: 28px 8px; text-align: center; color: #8c96ad;">
+                                    No leaderboard data yet.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            `,
+            confirmButtonText: 'Close'
+        });
+    }
+
+    function openFAQ() {
+        Swal.fire({
+            title: 'Frequently Asked Questions',
+            html: `
+                <div style="max-height: 320px; overflow-y: auto; text-align: left; padding: 6px 10px; font-size: 14px; line-height: 1.5;">
+                    <p><strong style="color: #1ae9b7;">Q: What is BloxLuck?</strong><br>A: BloxLuck is the first MM2 coinflipping platform where you can deposit items and flip against other players in real-time.</p>
+                    <p style="margin-top: 12px;"><strong style="color: #1ae9b7;">Q: How do I create or join a match?</strong><br>A: Click "Login", select items from your inventory, choose your side (Red or Blue), and enter the match.</p>
+                    <p style="margin-top: 12px;"><strong style="color: #1ae9b7;">Q: What are the bet value limits?</strong><br>A: The minimum match value is 1. You can bet up to 8 items per game.</p>
+                    <p style="margin-top: 12px;"><strong style="color: #1ae9b7;">Q: Is it provably fair?</strong><br>A: Yes! Every flip uses cryptographic hashing with server and client seeds.</p>
+                </div>
+            `,
+            confirmButtonText: 'Got It'
+        });
+    }
+
+    function openTOS() {
+        Swal.fire({
+            title: 'Terms of Service',
+            html: `
+                <div style="max-height: 320px; overflow-y: auto; text-align: left; padding: 6px 10px; font-size: 14px; line-height: 1.6;">
+                    <p>1. By accessing BloxLuck, you agree to comply with all community guidelines and fair-play regulations.</p>
+                    <p style="margin-top: 10px;">2. All trades and coinflip outcomes are final once verified on the game server.</p>
+                    <p style="margin-top: 10px;">3. Exploiting, spamming, or fraudulent botting is strictly prohibited and subject to account restriction.</p>
+                    <p style="margin-top: 10px;">4. BloxLuck is an independent enthusiast platform and is not affiliated with or endorsed by Roblox Corporation.</p>
+                </div>
+            `,
+            confirmButtonText: 'I Accept'
+        });
+    }
+
+    function openFair() {
+        Swal.fire({
+            title: 'Provably Fair System',
+            html: `
+                <div style="max-height: 320px; overflow-y: auto; text-align: left; padding: 6px 10px; font-size: 14px; line-height: 1.5;">
+                    <p>BloxLuck uses a verifiable random generation algorithm ensuring that neither the player nor the server can manipulate the coinflip result.</p>
+                    <div style="background: #13161e; padding: 12px; border-radius: 6px; margin: 12px 0; font-family: monospace; font-size: 13px; color: #1ae9b7; word-break: break-all;">
+                        result = SHA256(ServerSeed + ClientSeed + Nonce) % 2
+                    </div>
+                    <p>0 = Tails (T), 1 = Heads (H). Every game seed can be independently audited after the match finishes.</p>
+                </div>
+            `,
+            confirmButtonText: 'Verify'
+        });
+    }
+
+    function openStats() {
+        Swal.fire({
+            title: 'BloxLuck Statistics',
+            html: `
+                <div style="display: flex; flex-direction: column; gap: 10px; padding: 6px 4px; font-size: 14px;">
+                    <div style="background: #13161e; padding: 12px 14px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
+                        <span style="color: #8c96ad;">Total Matches:</span>
+                        <strong style="color: #fff; font-size: 16px;">0</strong>
+                    </div>
+                    <div style="background: #13161e; padding: 12px 14px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
+                        <span style="color: #8c96ad;">Total Value Flipped:</span>
+                        <strong style="color: #1ae9b7; font-size: 16px;">0 Val</strong>
+                    </div>
+                    <div style="background: #13161e; padding: 12px 14px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center;">
+                        <span style="color: #8c96ad;">Registered Players:</span>
+                        <strong style="color: #fff; font-size: 16px;">0</strong>
+                    </div>
+                </div>
+            `,
+            confirmButtonText: 'Done'
+        });
+    }
+</script>
+</body>
+
+</html>
