@@ -25,6 +25,14 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+          // Copy root img/ and js/ folders into dist so icon image URLs
+          // and legacy scripts (jquery, sweetalert, textFit) resolve in production.
+          if (fs.existsSync(path.resolve(__dirname, 'img'))) {
+            fs.cpSync(path.resolve(__dirname, 'img'), path.resolve(distDir, 'img'), {recursive: true, force: true});
+          }
+          if (fs.existsSync(path.resolve(__dirname, 'js'))) {
+            fs.cpSync(path.resolve(__dirname, 'js'), path.resolve(distDir, 'js'), {recursive: true, force: true});
+          }
         },
       },
     ],
@@ -43,8 +51,7 @@ export default defineConfig(() => {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
-      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      // Disable file watching when DISABLE_HMR === 'true' ? null : {},
     },
   };
 });
