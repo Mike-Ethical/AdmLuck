@@ -10,7 +10,7 @@
   grid-template-columns: 1fr 99fr 1fr;
   padding: 1em;
   overflow-y: hidden;
-  background: #19191a;
+  background: #101726;
   box-shadow: 0 0 1px hsla(0deg, 0%, 0%, 0.075), 0 1px 2px hsla(0deg, 0%, 0%, 0.075), 1px 2px 4px hsla(0deg, 0%, 0%, 0.075), 1px 3px 8px hsla(0deg, 0%, 0%, 0.075), 2px 4px 16px hsla(0deg, 0%, 0%, 0.075);
   pointer-events: all;
 }
@@ -268,10 +268,11 @@
   width: 32em;
   max-width: 100%;
   padding: 0 0 1.25em;
-  border: none;
-  border-radius: 5px;
-  background: #19191a;
-  color: #545454;
+  border: 1px solid rgba(8, 123, 255, 0.55);
+  border-radius: 14px;
+  background: #0e1628;
+  color: #ffffff;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
   font-family: inherit;
   font-size: 1rem;
 }
@@ -287,7 +288,7 @@
   max-width: 100%;
   margin: 0;
   padding: 0.8em 1em 0;
-  color: #e1e1e1;
+  color: #ffffff;
   font-size: 1.875em;
   font-weight: 600;
   text-align: center;
@@ -342,80 +343,78 @@
   cursor: pointer;
 }
 .swal2-styled.swal2-confirm {
-  border-radius: 7px;
+  border-radius: 10px;
   background: initial;
-  background-color: #1d2333;
-  color: #1ae9b7;
-  font-weight: 600;
+  background-color: #087bff;
+  color: #ffffff;
+  font-weight: 700;
   text-decoration: none;
-  border: 1px solid #1ae9b7;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 12px rgba(8, 123, 255, 0.24);
   cursor: pointer;
 }
 .swal2-styled.swal2-confirm:focus {
-  background-color: #273046;
-  color: #36f2c4;
-  border-color: #36f2c4;
+  background-color: #1f8aff;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.24);
 }
 .swal2-styled.swal2-confirm:hover {
-  background-color: #273046;
-  color: #36f2c4;
-  border-color: #36f2c4;
+  background-color: #1f8aff;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.24);
 }
 .swal2-styled.swal2-confirm:active {
-  background-color: #1a2130;
-  color: #14cc9f;
-  border-color: #14cc9f;
+  background-color: #0666d6;
+  color: #ffffff;
 }
 .swal2-styled.swal2-deny {
-  border-radius: 7px;
+  border-radius: 10px;
   background: initial;
-  background-color: #1d2333;
-  color: #1ae9b7;
-  border: 1px solid #1ae9b7;
+  background-color: #162033;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   text-decoration: none;
   font-size: 1em;
 }
 .swal2-styled.swal2-deny:focus {
-  background-color: #273046;
-  color: #36f2c4;
-  border-color: #36f2c4;
+  background-color: #1d2940;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.24);
 }
 .swal2-styled.swal2-deny:hover {
-  background-color: #273046;
-  color: #36f2c4;
-  border-color: #36f2c4;
+  background-color: #1d2940;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.24);
 }
 .swal2-styled.swal2-deny:active {
-  background-color: #1a2130;
-  color: #14cc9f;
-  border-color: #14cc9f;
+  background-color: #131c2e;
+  color: #ffffff;
 }
 .swal2-styled.swal2-cancel {
-  border-radius: 7px;
+  border-radius: 10px;
   background: initial;
-  background-color: #1d2333;
-  color: #1ae9b7;
-  border: 1px solid #1ae9b7;
+  background-color: #162033;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   text-decoration: none;
   font-size: 1em;
 }
 .swal2-styled.swal2-cancel:focus {
-  background-color: #273046;
-  color: #36f2c4;
-  border-color: #36f2c4;
+  background-color: #1d2940;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.24);
 }
 .swal2-styled.swal2-cancel:hover {
-  background-color: #273046;
-  color: #36f2c4;
-  border-color: #36f2c4;
+  background-color: #1d2940;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.24);
 }
 .swal2-styled.swal2-cancel:active {
-  background-color: #1a2130;
-  color: #14cc9f;
-  border-color: #14cc9f;
+  background-color: #131c2e;
+  color: #ffffff;
 }
 .swal2-styled.swal2-default-outline:focus {
-  box-shadow: 0 0 0 1px #19191a, 0 0 0 3px rgba(138, 176, 213, 0.5);
+  box-shadow: 0 0 0 1px #101726, 0 0 0 3px rgba(138, 176, 213, 0.5);
 }
 .swal2-styled:focus {
   outline: none;
@@ -496,7 +495,7 @@
   margin: 1em 1.6em 0.3em;
   padding: 0;
   overflow: auto;
-  color: #e1e1e1;
+  color: #f8fafc;
   font-size: 1.125em;
   font-weight: normal;
   line-height: normal;
@@ -519,13 +518,13 @@
 .swal2-textarea {
   box-sizing: border-box;
   width: auto;
-  transition: border-color 0.1s, box-shadow 0.1s;
-  border: 1px solid #d9d9d9;
-  border-radius: 0.1875em;
-  background: #323234;
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.06), 0 0 0 3px transparent;
-  color: #e1e1e1;
-  font-size: 1.125em;
+  transition: border-color 0.14s, box-shadow 0.14s;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  background: #080c16;
+  box-shadow: none;
+  color: #ffffff;
+  font-size: 1.05em;
 }
 .swal2-input.swal2-inputerror,
 .swal2-file.swal2-inputerror,
@@ -536,9 +535,9 @@
 .swal2-input:focus,
 .swal2-file:focus,
 .swal2-textarea:focus {
-  border: 1px solid #b4dbed;
+  border: 1px solid #087bff;
   outline: none;
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.06), 0 0 0 3px rgba(100, 150, 200, 0.5);
+  box-shadow: 0 0 0 3px rgba(8, 123, 255, 0.25);
 }
 .swal2-input::-moz-placeholder, .swal2-file::-moz-placeholder, .swal2-textarea::-moz-placeholder {
   color: #ccc;
@@ -554,7 +553,7 @@
 
 .swal2-range {
   margin: 1em 2em 3px;
-  background: #19191a;
+  background: #101726;
 }
 .swal2-range input {
   width: 80%;
@@ -604,7 +603,7 @@
 .swal2-checkbox {
   align-items: center;
   justify-content: center;
-  background: #19191a;
+  background: #101726;
   color: #e1e1e1;
 }
 .swal2-radio label,

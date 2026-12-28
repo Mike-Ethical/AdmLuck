@@ -214,7 +214,7 @@ interface SiteStats {
   totalValueFlipped: number;
 }
 
-type AuditCategory = 'match' | 'giveaway' | 'admin' | 'auth' | 'security' | 'chat';
+type AuditCategory = 'match' | 'giveaway' | 'tip' | 'admin' | 'auth' | 'security' | 'chat';
 
 interface AuditLogEntry {
   id: string;
@@ -246,6 +246,8 @@ const giveawaysStore = new Map<number, StoredGiveaway>();
 let nextGiveawayId = 1;
 const siteStats: SiteStats = { totalMatches: 0, totalValueFlipped: 0 };
 const rateLimits = new Map<string, { count: number; resetAt: number }>();
+const lastTipAtByUser = new Map<number, number>();
+const TIP_COOLDOWN_MS = 3000;
 const lockQueues = new Map<string, Promise<void>>();
 
 function isOwnerUser(userId: number): boolean {
@@ -1566,6 +1568,9 @@ function sanitizeUser(user: StoredUser) {
     mutedUntil: !owner && typeof user.mutedUntil === 'number' ? user.mutedUntil : 0,
     muteReason: !owner ? user.muteReason || '' : '',
     profit: user.profit,
+    wins: Math.max(0, Math.floor(Number(user.wins) || 0)),
+    matchesPlayed: Math.max(0, Math.floor(Number(user.matchesPlayed) || 0)),
+    totalWagered: roundValue(Number(user.totalWagered) || 0),
     inventory: user.inventory,
     history: user.history,
   };
@@ -2279,7 +2284,7 @@ async function startServer() {
 
     const rawInitial = (userRecord?.username || 'B').trim().charAt(0).toUpperCase() || 'B';
     const safeInitial = /^[A-Z0-9]$/.test(rawInitial) ? rawInitial : 'B';
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><rect width="120" height="120" rx="60" fill="#273046"/><text x="60" y="74" font-family="Arial,sans-serif" font-size="52" font-weight="700" fill="#1ae9b7" text-anchor="middle">${safeInitial}</text></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><rect width="120" height="120" rx="60" fill="#1f2e4f"/><text x="60" y="74" font-family="Arial,sans-serif" font-size="52" font-weight="700" fill="#2684ff" text-anchor="middle">${safeInitial}</text></svg>`;
     res.status(200).set({
       'Content-Type': 'image/svg+xml',
       'Cache-Control': 'public, max-age=300',
@@ -2398,6 +2403,33 @@ async function startServer() {
     });
   });
 
+  app.get('/api/values', (req: Request, res: Response) => {
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(`values-ip:${clientIp}`, 60)) {
+      res.status(429).json({ error: 'Too many requests. Please slow down.' });
+      return;
+    }
+    const rawQ = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase().slice(0, 80) : '';
+    const filtered = rawQ
+      ? petBaseGroupsList.filter((g) => g.name.toLowerCase().includes(rawQ))
+      : petBaseGroupsList;
+    const pets = filtered
+      .slice()
+      .sort((a, b) => b.maxValue - a.maxValue)
+      .map((g) => ({
+        baseId: g.baseId,
+        name: g.name,
+        imageUrl: g.imageUrl,
+        maxValue: g.maxValue,
+        variants: g.variants,
+      }));
+    res.status(200).json({
+      pets,
+      totalPets: petBaseGroupsList.length,
+      syncedAt: lastValuesSyncedAt,
+    });
+  });
+
   function getAuthenticatedUserFromRequest(req: Request): StoredUser | null {
     const token = extractSessionToken(req);
     if (!token) return null;
@@ -2429,6 +2461,7 @@ async function startServer() {
   }
 
   let emitMatchSocket: (event: string, payload: unknown) => void = () => {};
+  let emitUserSocket: (targetUserId: number, event: string, payload: unknown) => void = () => {};
 
   function resolveCatalogItem(item: InventoryItem): InventoryItem {
     const match =
@@ -3137,6 +3170,281 @@ async function startServer() {
     });
   });
 
+  app.get('/api/users/:id/public', async (req: Request, res: Response) => {
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(`profile-ip:${clientIp}`, 60)) {
+      res.status(429).json({ error: 'Too many requests. Please slow down.' });
+      return;
+    }
+
+    const rawId = String(req.params.id || '').trim();
+    if (!/^[1-9]\d{0,15}$/.test(rawId)) {
+      res.status(400).json({ error: 'Invalid player ID.' });
+      return;
+    }
+    const targetId = Number(rawId);
+    if (!Number.isSafeInteger(targetId) || targetId <= 0) {
+      res.status(400).json({ error: 'Invalid player ID.' });
+      return;
+    }
+
+    const target = usersStore.get(targetId);
+    if (!target) {
+      res.status(404).json({ error: 'Player not found.' });
+      return;
+    }
+
+    let avatarUrl = target.avatarUrl;
+    if (!ALLOWED_AVATAR_HOST_REGEX.test(avatarUrl)) {
+      avatarUrl = await ensureUserAvatar(target);
+    }
+    const owner = isOwnerUser(target.userId);
+    const wins = Math.max(0, Math.floor(Number(target.wins) || 0));
+    const matchesPlayed = Math.max(wins, Math.floor(Number(target.matchesPlayed) || 0));
+    const losses = Math.max(0, matchesPlayed - wins);
+    const profit = roundValue(Number(target.profit) || 0);
+
+    res.status(200).json({
+      user: {
+        userId: target.userId,
+        username: target.username,
+        displayName: target.displayName || target.username,
+        avatarUrl: ALLOWED_AVATAR_HOST_REGEX.test(avatarUrl) ? avatarUrl : '',
+        isOwner: owner,
+        wins,
+        losses,
+        matchesPlayed,
+        profit,
+        joinedAt: target.createdAt || 0,
+      },
+    });
+  });
+
+  app.post('/api/tip', async (req: Request, res: Response) => {
+    const sender = getAuthenticatedUserFromRequest(req);
+    if (!sender) {
+      res.status(401).json({ error: 'You must be signed in to send a tip.' });
+      return;
+    }
+    if (sender.banned && !isOwnerUser(sender.userId)) {
+      res.status(403).json({ error: 'Your account is banned and cannot send tips.' });
+      return;
+    }
+
+    const clientIp = getClientIp(req);
+    if (!checkRateLimit(`tip:${sender.userId}`, 10) || !checkRateLimit(`tip-ip:${clientIp}`, 25)) {
+      res.status(429).json({ error: 'Too many tips sent recently. Please slow down.' });
+      return;
+    }
+
+    const nowPre = Date.now();
+    const prevTipAt = lastTipAtByUser.get(sender.userId) || 0;
+    if (nowPre - prevTipAt < TIP_COOLDOWN_MS) {
+      res.status(429).json({ error: 'Please wait a few seconds before sending another tip.' });
+      return;
+    }
+
+    const rawRecipientId = req.body?.recipientId;
+    if (
+      (typeof rawRecipientId !== 'number' && typeof rawRecipientId !== 'string') ||
+      !/^[1-9]\d{0,15}$/.test(String(rawRecipientId).trim())
+    ) {
+      res.status(400).json({ error: 'Invalid recipient.' });
+      return;
+    }
+    const recipientId = Number(String(rawRecipientId).trim());
+    if (!Number.isSafeInteger(recipientId) || recipientId <= 0) {
+      res.status(400).json({ error: 'Invalid recipient.' });
+      return;
+    }
+    if (recipientId === sender.userId) {
+      res.status(400).json({ error: 'You cannot tip yourself.' });
+      return;
+    }
+    if (!usersStore.has(recipientId)) {
+      res.status(404).json({ error: 'Recipient not found.' });
+      return;
+    }
+
+    const rawItemIds = req.body?.itemIds;
+    if (!Array.isArray(rawItemIds) || rawItemIds.length === 0 || rawItemIds.length > 8) {
+      res.status(400).json({ error: 'Select between 1 and 8 items to tip.' });
+      return;
+    }
+
+    const requestedIds = new Set<string>();
+    for (const id of rawItemIds) {
+      if (typeof id !== 'string' || !id.trim() || id.trim().length > 128) {
+        res.status(400).json({ error: 'Invalid item selection.' });
+        return;
+      }
+      requestedIds.add(id.trim());
+    }
+    if (requestedIds.size !== rawItemIds.length) {
+      recordAudit(
+        'security',
+        sender.userId,
+        sender.username,
+        'Blocked duplicate item IDs in tip',
+        `Recipient ${recipientId}, raw ${rawItemIds.length}, unique ${requestedIds.size}`
+      );
+      res.status(400).json({ error: 'Duplicate item detected in selection.' });
+      return;
+    }
+
+    // Reserve cooldown before acquiring lock to block concurrent spam requests
+    lastTipAtByUser.set(sender.userId, nowPre);
+
+    // Acquire sorted per-user locks to prevent deadlocks and race-condition duping
+    const lockKeys = [`user:${sender.userId}`, `user:${recipientId}`].sort();
+    const outcome = await withLocks(lockKeys, () => {
+      const freshSender = usersStore.get(sender.userId);
+      const freshRecipient = usersStore.get(recipientId);
+
+      if (!freshSender || (freshSender.banned && !isOwnerUser(freshSender.userId))) {
+        return { error: 'Account unavailable.', status: 403 as const };
+      }
+      if (!freshRecipient) {
+        return { error: 'Recipient not found.', status: 404 as const };
+      }
+      if (freshRecipient.banned && !isOwnerUser(freshRecipient.userId)) {
+        return { error: 'You cannot tip a banned player.', status: 400 as const };
+      }
+      if (freshSender.userId === freshRecipient.userId) {
+        return { error: 'You cannot tip yourself.', status: 400 as const };
+      }
+
+      const senderItems = dedupeInventoryItems(freshSender.inventory);
+      const selectedItems: InventoryItem[] = [];
+      const remainingItems: InventoryItem[] = [];
+      for (const invItem of senderItems) {
+        if (requestedIds.has(invItem.id)) {
+          const resolved = resolveCatalogItem(invItem);
+          const safeVal = roundValue(resolved.value);
+          if (!Number.isFinite(safeVal) || safeVal < 0) {
+            return { error: 'One or more selected items cannot be tipped.', status: 400 as const };
+          }
+          selectedItems.push({ ...resolved, value: safeVal });
+        } else {
+          remainingItems.push(invItem);
+        }
+      }
+
+      if (selectedItems.length !== requestedIds.size) {
+        recordAudit(
+          'security',
+          freshSender.userId,
+          freshSender.username,
+          'Blocked duplicate/missing item tip',
+          `To ${freshRecipient.username}: requested ${requestedIds.size}, matched ${selectedItems.length}`
+        );
+        return { error: 'One or more selected items are no longer in your inventory.', status: 400 as const };
+      }
+
+      const totalValue = Math.max(
+        0,
+        roundValue(selectedItems.reduce((sum, item) => sum + Math.max(0, roundValue(item.value)), 0))
+      );
+      if (!Number.isFinite(totalValue)) {
+        return { error: 'Invalid tip total.', status: 400 as const };
+      }
+
+      // Mint brand-new unique item IDs on recipient copy to prevent cross-user ID collisions/replays
+      const recipientCopies: InventoryItem[] = selectedItems.map((item) => ({
+        id: crypto.randomUUID(),
+        catalogId: item.catalogId,
+        name: item.name,
+        value: item.value,
+        imageUrl: item.imageUrl,
+      }));
+
+      const now = Date.now();
+      const timeLabel = new Date(now).toISOString().slice(0, 16).replace('T', ' ');
+      const itemSummary = `${selectedItems.length} item${selectedItems.length === 1 ? '' : 's'}`;
+
+      freshSender.inventory = remainingItems;
+      freshSender.history.unshift({
+        timestamp: timeLabel,
+        text: `Tipped ${itemSummary} (${totalValue} Value) to ${freshRecipient.username}`,
+      });
+      freshSender.history = freshSender.history.slice(0, 50);
+      freshSender.updatedAt = now;
+
+      const recipientExisting = dedupeInventoryItems(freshRecipient.inventory);
+      freshRecipient.inventory = dedupeInventoryItems([...recipientExisting, ...recipientCopies]);
+      freshRecipient.history.unshift({
+        timestamp: timeLabel,
+        text: `Received tip of ${itemSummary} (${totalValue} Value) from ${freshSender.username}`,
+      });
+      freshRecipient.history = freshRecipient.history.slice(0, 50);
+      freshRecipient.updatedAt = now;
+
+      usersStore.set(freshSender.userId, freshSender);
+      usersStore.set(freshRecipient.userId, freshRecipient);
+      persistUsers();
+
+      recordAudit(
+        'tip',
+        freshSender.userId,
+        freshSender.username,
+        `Tipped ${freshRecipient.username}`,
+        `${selectedItems.map((i) => i.name).join(', ')} (${totalValue} Value)`
+      );
+
+      return {
+        sender: freshSender,
+        recipient: freshRecipient,
+        count: selectedItems.length,
+        totalValue,
+        now,
+      };
+    });
+
+    if ('error' in outcome) {
+      res.status(outcome.status ?? 400).json({ error: outcome.error });
+      return;
+    }
+
+    // Push private inventory update only to recipient's connected sockets
+    emitUserSocket(outcome.recipient.userId, 'inventory updated', {
+      user: sanitizeUser(outcome.recipient),
+      tip: {
+        fromUsername: outcome.sender.username,
+        count: outcome.count,
+        totalValue: outcome.totalValue,
+      },
+    });
+
+    // Broadcast a clean system notice in chat
+    const noticeMsg: ChatMessage = {
+      id: crypto.randomUUID(),
+      userid: 0,
+      displayname: 'AdmLuck',
+      rank: 3,
+      thumbnail: '',
+      message: `${outcome.sender.username} tipped ${outcome.recipient.username} ${outcome.count} item${outcome.count === 1 ? '' : 's'} (${outcome.totalValue} Value)`,
+      timestamp: outcome.now,
+    };
+    chatHistory.push(noticeMsg);
+    if (chatHistory.length > CHAT_HISTORY_LIMIT) {
+      chatHistory.splice(0, chatHistory.length - CHAT_HISTORY_LIMIT);
+    }
+    persistChatHistory();
+    emitMatchSocket('chat message', noticeMsg);
+
+    res.status(200).json({
+      status: 'ok',
+      user: sanitizeUser(outcome.sender),
+      recipient: {
+        userId: outcome.recipient.userId,
+        username: outcome.recipient.username,
+        displayName: outcome.recipient.displayName || outcome.recipient.username,
+      },
+      count: outcome.count,
+      totalValue: outcome.totalValue,
+    });
+  });
+
   app.post('/api/giveaways/join', async (req: Request, res: Response) => {
     const user = getAuthenticatedUserFromRequest(req);
     if (!user) {
@@ -3716,6 +4024,14 @@ async function startServer() {
 
   emitMatchSocket = (event: string, payload: unknown) => {
     io.emit(event, payload);
+  };
+
+  emitUserSocket = (targetUserId: number, event: string, payload: unknown) => {
+    for (const sock of io.sockets.sockets.values()) {
+      if (sock.data && sock.data.userId === targetUserId) {
+        sock.emit(event, payload);
+      }
+    }
   };
 
   const lastMessageAt = new Map<string, number>();

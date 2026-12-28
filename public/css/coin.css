@@ -34,14 +34,14 @@
 }
 
 .coin > .blue {
-    background-image: url("/img/coin-heads.svg");
+    background-image: url("/img/coin-heads.png");
     transform: rotateY(0deg);
     -webkit-transform: rotateY(0deg);
     z-index: 2;
 }
 
 .coin > .red {
-    background-image: url("/img/coin-tails.svg");
+    background-image: url("/img/coin-tails.png");
     transform: rotateY(180deg);
     -webkit-transform: rotateY(180deg);
     z-index: 1;
