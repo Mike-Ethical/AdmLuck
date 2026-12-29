@@ -47,6 +47,21 @@
 </head>
 
 <body>
+    <!-- Blocky Loading Screen -->
+    <div id="appLoadingScreen" class="app-loading-screen" role="status" aria-live="polite" aria-label="Loading AdmLuck">
+        <div class="app-loading-card">
+            <img src="img/logo.png" alt="AdmLuck" class="app-loading-logo">
+            <div class="app-loading-coin-wrap">
+                <span class="coin-badge coin-heads app-loading-coin" aria-hidden="true"></span>
+            </div>
+            <div class="app-loading-bar" aria-hidden="true">
+                <div class="app-loading-bar-fill">
+                    <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+                </div>
+            </div>
+            <div class="app-loading-label">LOADING ADMLUCK...</div>
+        </div>
+    </div>
     <canvas id="bgParticles" aria-hidden="true"></canvas>
     <header>
         <div class="logo" onclick="showCoinflipView()" style="cursor:pointer;" title="Coinflip">
@@ -97,13 +112,21 @@
                         <img src="img/icon-profit.png" alt="" class="px-icon px-icon-sm">
                         <span>Stats</span>
                     </button>
-                    <button type="button" class="account-dropdown-item" role="menuitem" onclick="closeAccountMenu(); showHistoryView();">
+                    <button type="button" class="account-dropdown-item" role="menuitem" onclick="closeAccountMenu(); showLeaderboardView();">
+                        <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                            <path fill="#0038ff" d="M4 2h8v2h2v3h-2v2h-2v2H9v2h3v2H4v-2h3v-2H6V9H4V7H2V4h2V2z" transform="translate(1 1)"/>
+                            <path fill="#ffffff" d="M4 2h8v2h2v3h-2v2h-2v2H9v2h3v2H4v-2h3v-2H6V9H4V7H2V4h2V2z"/>
+                            <rect x="6" y="4" width="4" height="3" fill="#087bff"/>
+                        </svg>
+                        <span>Leaderboard</span>
+                    </button>
+                    <button type="button" class="account-dropdown-item" role="menuitem" onclick="closeAccountMenu(); showCfHistoryView();">
                         <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
                             <path fill="#0038ff" d="M4 2h8v1h1v1h1v8h-1v1h-1v1H4v-1H3v-1H2V4h1V3h1V2z" transform="translate(1 1)"/>
                             <path fill="#ffffff" d="M4 2h8v1h1v1h1v8h-1v1h-1v1H4v-1H3v-1H2V4h1V3h1V2z"/>
                             <path fill="#0e1628" d="M7 4h2v5H7zM7 7h5v2H7z"/>
                         </svg>
-                        <span>History</span>
+                        <span>CF History</span>
                     </button>
                     <div class="account-dropdown-sep"></div>
                     <button type="button" class="account-dropdown-item is-danger" role="menuitem" onclick="closeAccountMenu(); logOut();">
@@ -118,7 +141,7 @@
     </header>
     <div class="rightsidebar desktop-only">
         <div class="chat-header">
-            <span class="chat-title">Live Chat</span>
+            <span class="chat-title">Chat</span>
             <div class="chat-online-badge">
                 <svg id="chatindicator" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" role="img" width="8" height="8" viewBox="0 0 24 24">
                     <circle cx="12" cy="12" r="10" fill="#ef4444"></circle>
@@ -126,10 +149,20 @@
                 <p id="chatcount">Offline</p>
             </div>
         </div>
+        <div id="chatGiveawayDock" class="chat-gw-dock hidden" aria-label="Active giveaways"></div>
         <div id="chatcontainer">
 
         </div>
         <form id='chatform' class="chat-form">
+            <button type="button" id="chatGiveawayBtn" class="btn-secondary chat-gw-btn" onclick="openGiveawayPicker()" aria-label="Giveaway a pet" title="Giveaway a pet">
+                <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#0038ff" d="M2 5h12v3h-1v6H3V8H2V5z" transform="translate(1 1)"/>
+                    <path fill="#087bff" d="M3 8h10v6H3V8z"/>
+                    <path fill="#38bdf8" d="M2 5h12v3H2V5z"/>
+                    <rect x="7" y="5" width="2" height="9" fill="#ffffff"/>
+                    <path fill="#ffffff" d="M5 2h2v1h2V2h2v2H9v1H7V4H5V2z"/>
+                </svg>
+            </button>
             <input type="text" class="chatbox" id="chatmsg" placeholder="Write a message..." autocomplete="off">
             <button type='submit' class="btn-primary chat-send-btn" id='chatbtn' aria-label="Send message">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -139,14 +172,45 @@
             </button>
         </form>
     </div>
+    <div id="gamesModeMenu" class="games-mode-menu hidden" role="menu" aria-label="Choose a game mode">
+        <button type="button" class="games-mode-option" onclick="showCoinflipView()" role="menuitem">
+            <span class="games-mode-fab">
+                <img src="img/icon-coinflip.png" alt="" class="px-icon">
+            </span>
+            <span class="games-mode-name">Coinflip</span>
+        </button>
+        <button type="button" class="games-mode-option" onclick="showJackpotView()" role="menuitem">
+            <span class="games-mode-fab">
+                <svg width="26" height="26" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#0038ff" d="M5 1h6v1h2v2h1v2h1v4h-1v2h-1v2h-2v1H5v-1H3v-2H2v-2H1V6h1V4h1V2h2V1z" transform="translate(1 1)"/>
+                    <path fill="#087bff" d="M5 1h6v1h2v2h1v2h1v4h-1v2h-1v2h-2v1H5v-1H3v-2H2v-2H1V6h1V4h1V2h2V1z"/>
+                    <rect x="3" y="5" width="5" height="3" fill="#38bdf8"/>
+                    <rect x="8" y="5" width="5" height="3" fill="#ffffff"/>
+                    <rect x="3" y="8" width="5" height="3" fill="#1d4ed8"/>
+                    <rect x="8" y="8" width="5" height="3" fill="#60a5fa"/>
+                    <rect x="6" y="6" width="4" height="4" fill="#0b101c"/>
+                    <rect x="7" y="7" width="2" height="2" fill="#ffffff"/>
+                </svg>
+            </span>
+            <span class="games-mode-name">Jackpot</span>
+        </button>
+    </div>
     <nav class="bottom-nav" aria-label="Primary navigation">
         <button type="button" class="bottom-nav-btn" data-nav="home" onclick="showHomeView()" aria-label="Home">
             <img src="img/icon-home.png" alt="" class="px-icon">
             <span>Home</span>
         </button>
-        <button type="button" class="bottom-nav-btn is-active" data-nav="coinflip" onclick="showCoinflipView()" aria-label="Coinflip" aria-current="page">
-            <img src="img/icon-coinflip.png" alt="" class="px-icon">
-            <span>Coinflip</span>
+        <button type="button" id="gamesNavBtn" class="bottom-nav-btn is-active" data-nav="games" onclick="toggleGamesMenu(event)" aria-label="Games" aria-haspopup="menu" aria-expanded="false" aria-current="page">
+            <svg class="px-icon" width="22" height="22" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                <path fill="#0038ff" d="M3 4h10v1h2v2h1v4h-1v2h-2v-1h-2v-1H5v1H3v1H1v-2H0V7h1V5h2V4z" transform="translate(1 1)"/>
+                <path fill="#ffffff" d="M3 4h10v1h2v2h1v4h-1v2h-2v-1h-2v-1H5v1H3v1H1v-2H0V7h1V5h2V4z"/>
+                <rect x="4" y="6" width="1" height="3" fill="#0b101c"/>
+                <rect x="3" y="7" width="3" height="1" fill="#0b101c"/>
+                <rect x="10" y="6" width="1" height="1" fill="#087bff"/>
+                <rect x="12" y="7" width="1" height="1" fill="#f59e0b"/>
+                <rect x="10" y="8" width="1" height="1" fill="#22c55e"/>
+            </svg>
+            <span>Games</span>
         </button>
         <button type="button" class="bottom-nav-btn" data-nav="chat" onclick="openBottomNavChat()" aria-label="Chat">
             <img src="img/icon-chat.png" alt="" class="px-icon">
@@ -155,6 +219,59 @@
     </nav>
     <div class="main"><div class='hidden'>6b3126204115c</div><script>
     var giveawayTimers = {};
+    var MAX_OPEN_MATCHES_PER_USER = 5;
+    var myOpenMatchCount = 0;
+    var cfHistoryCache = [];
+    var cfHistoryFilter = "all";
+    var leaderboardSort = "wagered";
+    var leaderboardRewardEndsAt = 0;
+    var leaderboardCountdownTimer = null;
+    var LEADERBOARD_REWARDS = { 1: 40, 2: 25, 3: 15 };
+    var jackpotCurrent = null;
+    var jackpotHistory = [];
+    var jackpotCountdownInterval = null;
+    var jackpotWheelRotation = 0;
+    var jackpotIsSpinning = false;
+    var jackpotLoadedOnce = false;
+    var activeGiveaways = [];
+    var activeGiveawayIdx = 0;
+    var PIXEL_GEM_ICON_HTML = '<svg class="val-gem-icon" width="14" height="14" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0038ff" d="M2 5h2v3H2V5zm3-3h2v3H5V2zm4 0h2v3H9V2zm3 3h2v3h-2V5zM4 8h8v2h1v3h-2v1H5v-1H3v-3h1V8z" transform="translate(1 1)"/><path fill="#38bdf8" d="M2 5h2v3H2V5zm3-3h2v3H5V2zm4 0h2v3H9V2zm3 3h2v3h-2V5z"/><path fill="#ffffff" d="M4 8h8v2h1v3h-2v1H5v-1H3v-3h1V8z"/><rect x="6" y="10" width="4" height="2" fill="#087bff"/></svg>';
+    var initialLoadDone = { session: false, matches: false };
+
+    function dismissAppLoadingScreen() {
+        var el = document.getElementById("appLoadingScreen");
+        if (!el || el.classList.contains("is-hidden")) return;
+        el.classList.add("is-hidden");
+        setTimeout(function() {
+            if (el && el.parentNode) {
+                el.style.display = "none";
+            }
+        }, 320);
+    }
+
+    function markInitialLoadPart(part) {
+        if (part) initialLoadDone[part] = true;
+        if (initialLoadDone.session && initialLoadDone.matches) {
+            dismissAppLoadingScreen();
+        }
+    }
+
+    setTimeout(dismissAppLoadingScreen, 4500);
+
+    function formatCountdownDuration(distance) {
+        var totalSeconds = Math.max(0, Math.floor(distance / 1000));
+        var hours = Math.floor(totalSeconds / 3600);
+        var minutes = Math.floor((totalSeconds % 3600) / 60);
+        var seconds = totalSeconds % 60;
+        if (hours > 0) {
+            return "Ends in " + hours + "h " + minutes + "m " + seconds + "s";
+        }
+        if (minutes > 0) {
+            return "Ends in " + minutes + "m " + seconds + "s";
+        }
+        return "Ends in " + seconds + "s";
+    }
+
     function countDown(timestamp, selector) {
         if (giveawayTimers[selector]) {
             clearInterval(giveawayTimers[selector]);
@@ -168,18 +285,30 @@
                 $(selector).text("Ending...");
                 return;
             }
-            var minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
-            var seconds = Math.floor((distance % (1000 * 60)) / 1000);
-            $(selector).text("Ends in " + minutes + "m " + seconds + "s");
+            $(selector).text(formatCountdownDuration(distance));
         }
         tick();
         giveawayTimers[selector] = setInterval(tick, 1000);
+    }
+
+    function updateCfLimitBadge() {
+        var openMine = 0;
+        $(".match-row.mymatch").not(".mymatch-completed").each(function() {
+            openMine += 1;
+        });
+        myOpenMatchCount = openMine;
     }
 </script>
 <div id="coinflipView" class="section coinflip-section">
     <div id="gamesheader" class="games-toolbar">
         <div class="games-toolbar-left">
-            <button id="createMatchBtn" onclick="login()" class="btn-primary">Create Coinflip</button>
+            <button id="createMatchBtn" onclick="login()" class="btn-primary blocky-action-btn">
+                <svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#0038ff" d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z" transform="translate(1 1)"/>
+                    <path fill="#ffffff" d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z"/>
+                </svg>
+                <span>Create Coinflip</span>
+            </button>
             <div id="profitDisplay" class="profit-display hidden">
                 <img src="img/icon-profit.png" alt="" class="profit-gem-icon px-icon-profit">
                 <span class="profit-label">Profit</span>
@@ -191,15 +320,60 @@
         </div>
     </div>
 </div>
-<div id="homeView" class="home-wrapper hidden">
-    <div class="home-top-banner">
-        <div class="home-top-left">
-            <img src="img/icon-home.png" alt="" class="px-icon px-icon-lg">
-            <div>
-                <h2 class="home-title">AdmLuck Home</h2>
-                <p class="home-subtitle">Pet values, FAQ, provably fair, and terms</p>
+<div id="jackpotView" class="jp-wrapper hidden">
+    <div class="jp-header-card">
+        <div class="jp-header-left">
+            <div class="blocky-banner-icon" style="width:40px;height:40px;min-width:40px;">
+                <svg width="24" height="24" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#0038ff" d="M5 1h6v1h2v2h1v2h1v4h-1v2h-1v2h-2v1H5v-1H3v-2H2v-2H1V6h1V4h1V2h2V1z" transform="translate(1 1)"/>
+                    <path fill="#087bff" d="M5 1h6v1h2v2h1v2h1v4h-1v2h-1v2h-2v1H5v-1H3v-2H2v-2H1V6h1V4h1V2h2V1z"/>
+                    <rect x="3" y="5" width="5" height="3" fill="#38bdf8"/>
+                    <rect x="8" y="5" width="5" height="3" fill="#ffffff"/>
+                    <rect x="3" y="8" width="5" height="3" fill="#1d4ed8"/>
+                    <rect x="8" y="8" width="5" height="3" fill="#60a5fa"/>
+                    <rect x="6" y="6" width="4" height="4" fill="#0b101c"/>
+                    <rect x="7" y="7" width="2" height="2" fill="#ffffff"/>
+                </svg>
+            </div>
+            <h2 class="jp-title">Jackpot</h2>
+        </div>
+        <div class="jp-header-actions">
+            <button type="button" id="jpJoinBtn" onclick="openJackpotPetPicker()" class="btn-primary blocky-action-btn">
+                <svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#0038ff" d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z" transform="translate(1 1)"/>
+                    <path fill="#ffffff" d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z"/>
+                </svg>
+                <span>Join with Pet</span>
+            </button>
+        </div>
+    </div>
+
+    <div id="jpWinnerBanner" class="jp-winner-banner hidden"></div>
+
+    <div class="jp-main-grid">
+        <div class="jp-wheel-card">
+            <div class="jp-wheel-stage">
+                <div class="jp-wheel-pointer" aria-hidden="true"></div>
+                <canvas id="jackpotWheelCanvas" width="320" height="320"></canvas>
+                <div class="jp-wheel-hub">
+                    <span id="jpHubLabel" class="jp-hub-label">POT</span>
+                    <span id="jpHubValue" class="jp-hub-value num-clean">0</span>
+                </div>
             </div>
         </div>
+
+        <div class="jp-entries-card">
+            <div class="jp-section-head">
+                <span class="jp-section-title">Entries</span>
+            </div>
+            <div id="jackpotEntriesList" class="jp-entries-list">
+                <div class="inv-empty-state">No pets in this pot yet.</div>
+            </div>
+        </div>
+    </div>
+</div>
+<div id="homeView" class="home-wrapper hidden">
+    <div class="home-top-banner home-top-banner-simple">
         <a href="https://discord.gg/T3YEf7SDA7" target="_blank" rel="noopener noreferrer" class="home-discord-cta">
             <svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true">
                 <path fill="#0038ff" d="M6 6h4v1h4V6h4v1h1v1h1v9h-1v1h-2v1h-2v-1h-1v-1h-4v1H9v1H7v-1H5v-1H4V8h1V7h1V6Z" transform="translate(1 1)"/>
@@ -210,7 +384,7 @@
             <span>Join Discord</span>
         </a>
     </div>
-    <div class="home-subtabs" role="tablist" aria-label="Home sections">
+    <div id="homeMainSubtabs" class="home-subtabs" role="tablist" aria-label="Home sections">
         <button type="button" class="home-subtab-btn is-active" data-home-tab="values" onclick="switchHomeTab('values')">
             <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
                 <path fill="#0038ff" d="M5 2h6v1h2v2h1v2h-1v2h-1v2h-1v1h-2v1H7v-1H5v-1H4V9H3V7H2V5h1V3h2V2z" transform="translate(1 1)"/>
@@ -218,6 +392,22 @@
                 <rect x="5" y="4" width="6" height="2" fill="#38bdf8"/>
             </svg>
             <span>Values</span>
+        </button>
+        <button type="button" class="home-subtab-btn" data-home-tab="leaderboard" onclick="switchHomeTab('leaderboard')">
+            <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                <path fill="#0038ff" d="M4 2h8v2h2v3h-2v2h-2v2H9v2h3v2H4v-2h3v-2H6V9H4V7H2V4h2V2z" transform="translate(1 1)"/>
+                <path fill="#f59e0b" d="M4 2h8v2h2v3h-2v2h-2v2H9v2h3v2H4v-2h3v-2H6V9H4V7H2V4h2V2z"/>
+                <rect x="6" y="4" width="4" height="3" fill="#fde68a"/>
+            </svg>
+            <span>Leaderboard</span>
+        </button>
+        <button type="button" class="home-subtab-btn" data-home-tab="history" onclick="switchHomeTab('history')">
+            <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                <path fill="#0038ff" d="M4 2h8v1h1v1h1v8h-1v1h-1v1H4v-1H3v-1H2V4h1V3h1V2z" transform="translate(1 1)"/>
+                <path fill="#ffffff" d="M4 2h8v1h1v1h1v8h-1v1h-1v1H4v-1H3v-1H2V4h1V3h1V2z"/>
+                <path fill="#0e1628" d="M7 4h2v5H7zM7 7h5v2H7z"/>
+            </svg>
+            <span>CF History</span>
         </button>
         <button type="button" class="home-subtab-btn" data-home-tab="faq" onclick="switchHomeTab('faq')">
             <img src="img/icon-faq.png" alt="" class="px-icon px-icon-sm">
@@ -336,6 +526,116 @@
             </ul>
         </div>
     </div>
+    <div id="homeTabHistory" class="home-panel cf-history-wrapper hidden">
+        <div class="home-panel-title-row" style="justify-content:space-between;flex-wrap:wrap;gap:10px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+                <div class="blocky-banner-icon" style="width:36px;height:36px;min-width:36px;">
+                    <svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                        <path fill="#0038ff" d="M4 2h8v1h1v1h1v8h-1v1h-1v1H4v-1H3v-1H2V4h1V3h1V2z" transform="translate(1 1)"/>
+                        <path fill="#ffffff" d="M4 2h8v1h1v1h1v8h-1v1h-1v1H4v-1H3v-1H2V4h1V3h1V2z"/>
+                        <path fill="#0e1628" d="M7 4h2v5H7zM7 7h5v2H7z"/>
+                    </svg>
+                </div>
+                <h3 class="home-panel-title">Coinflip History</h3>
+            </div>
+            <div class="cf-history-banner-actions">
+                <span id="cfHistoryTotalBadge" class="cf-limit-badge"><span class="cf-limit-label">Ended</span><span id="cfHistoryTotalVal" class="cf-limit-val">0</span></span>
+                <button type="button" onclick="loadCfHistory()" class="btn-primary blocky-action-btn">
+                    <svg width="15" height="15" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                        <path fill="#0038ff" d="M4 3h6v2H4v6h6v2H4V3zm6 2h2v2h2v2h-2v2h-2V5z" transform="translate(1 1)"/>
+                        <path fill="#ffffff" d="M4 3h8v2H5v6h7v2H4V3zm6-1h2v3h-2V2zm0 9h2v3h-2v-3z"/>
+                    </svg>
+                    <span>Refresh</span>
+                </button>
+            </div>
+        </div>
+        <div class="cf-history-toolbar">
+            <div class="cf-history-tabs" role="tablist" aria-label="Coinflip history filters">
+                <button type="button" class="home-subtab-btn is-active" data-hist-filter="all" onclick="setCfHistoryFilter('all')">All Ended</button>
+                <button type="button" class="home-subtab-btn" data-hist-filter="mine" onclick="setCfHistoryFilter('mine')">My Matches</button>
+                <button type="button" class="home-subtab-btn" data-hist-filter="heads" onclick="setCfHistoryFilter('heads')">
+                    <span class="coin-badge coin-heads coin-filter-mini" aria-hidden="true"></span>
+                    <span>Heads Won</span>
+                </button>
+                <button type="button" class="home-subtab-btn" data-hist-filter="tails" onclick="setCfHistoryFilter('tails')">
+                    <span class="coin-badge coin-tails coin-filter-mini" aria-hidden="true"></span>
+                    <span>Tails Won</span>
+                </button>
+            </div>
+            <input id="cfHistorySearch" type="search" class="values-search-input cf-history-search" placeholder="Search player username..." oninput="renderCfHistoryList()" autocomplete="off">
+        </div>
+        <div id="cfHistoryList" class="cf-history-list">
+            <div class="inv-empty-state">Loading coinflip history...</div>
+        </div>
+    </div>
+
+    <div id="homeTabLeaderboard" class="home-panel lb-wrapper hidden">
+        <div class="home-panel-title-row" style="justify-content:space-between;flex-wrap:wrap;gap:10px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+                <div class="blocky-banner-icon" style="width:36px;height:36px;min-width:36px;">
+                    <svg width="20" height="20" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                        <path fill="#0038ff" d="M4 2h8v2h2v3h-2v2h-2v2H9v2h3v2H4v-2h3v-2H6V9H4V7H2V4h2V2z" transform="translate(1 1)"/>
+                        <path fill="#f59e0b" d="M4 2h8v2h2v3h-2v2h-2v2H9v2h3v2H4v-2h3v-2H6V9H4V7H2V4h2V2z"/>
+                        <rect x="6" y="4" width="4" height="3" fill="#fde68a"/>
+                    </svg>
+                </div>
+                <h3 class="home-panel-title">Leaderboard</h3>
+            </div>
+            <button type="button" onclick="loadLeaderboardView()" class="btn-primary blocky-action-btn">
+                <svg width="15" height="15" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#0038ff" d="M4 3h8v2H5v6h7v2H4V3z" transform="translate(1 1)"/>
+                    <path fill="#ffffff" d="M4 3h8v2H5v6h7v2H4V3zm6-1h2v3h-2V2zm0 9h2v3h-2v-3z"/>
+                </svg>
+                <span>Refresh</span>
+            </button>
+        </div>
+        <div class="lb-reward-banner">
+            <div class="lb-reward-banner-left">
+                <span class="lb-reward-banner-label">Rewards Reset In</span>
+                <span id="lbRewardCountdown" class="lb-reward-countdown num-clean">14 days 0 hours</span>
+            </div>
+            <div class="lb-reward-prizes">
+                <span class="lb-prize-chip rank-1">#1: 40 Val</span>
+                <span class="lb-prize-chip rank-2">#2: 25 Val</span>
+                <span class="lb-prize-chip rank-3">#3: 15 Val</span>
+            </div>
+        </div>
+        <div class="home-subtabs" role="tablist" aria-label="Leaderboard ranking">
+            <button type="button" class="home-subtab-btn is-active" data-lb-sort="wagered" onclick="switchLeaderboardSort('wagered')">
+                <svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#0038ff" d="M5 2h6v1h2v2h1v6h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2V2z" transform="translate(1 1)"/>
+                    <path fill="#ffffff" d="M5 2h6v1h2v2h1v6h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2V2z"/>
+                    <rect x="7" y="5" width="2" height="6" fill="#087bff"/>
+                </svg>
+                <span>Most Wagered</span>
+            </button>
+            <button type="button" class="home-subtab-btn" data-lb-sort="profit" onclick="switchLeaderboardSort('profit')">
+                <img src="img/icon-profit.png" alt="" class="px-icon px-icon-sm">
+                <span>Top Profit</span>
+            </button>
+            <button type="button" class="home-subtab-btn" data-lb-sort="wins" onclick="switchLeaderboardSort('wins')">
+                <svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#0038ff" d="M4 2h8v2h2v3h-2v2h-2v2H9v2h3v2H4v-2h3v-2H6V9H4V7H2V4h2V2z" transform="translate(1 1)"/>
+                    <path fill="#ffffff" d="M4 2h8v2h2v3h-2v2h-2v2H9v2h3v2H4v-2h3v-2H6V9H4V7H2V4h2V2z"/>
+                    <rect x="6" y="4" width="4" height="3" fill="#4ade80"/>
+                </svg>
+                <span>Most Wins</span>
+            </button>
+        </div>
+        <div id="lbPodiumGrid" class="lb-top3-grid"></div>
+        <div class="lb-table-card">
+            <div class="lb-table-head">
+                <div>#</div>
+                <div>Player</div>
+                <div style="text-align:right;">Wagered</div>
+                <div class="col-profit" style="text-align:right;">Profit</div>
+                <div style="text-align:right;">Wins</div>
+            </div>
+            <div id="lbTableBody" class="lb-list">
+                <div class="inv-empty-state">Loading leaderboard...</div>
+            </div>
+        </div>
+    </div>
 </div>
 <div id="statsView" class="stats-wrapper hidden">
     <div class="inventory-header-row" style="justify-content:space-between;">
@@ -348,52 +648,97 @@
     <div class="stats-kpi-grid">
         <div class="stats-kpi-card">
             <div class="stats-kpi-top">
-                <img src="img/icon-profit.png" alt="" class="px-icon px-icon-sm">
+                <span class="stats-icon-badge"><img src="img/icon-profit.png" alt="" class="px-icon px-icon-sm"></span>
                 <span>Profit</span>
             </div>
-            <div id="myStatProfit" class="stats-kpi-val is-blue">0</div>
+            <div id="myStatProfit" class="stats-kpi-val">0</div>
         </div>
         <div class="stats-kpi-card">
-            <div class="stats-kpi-top"><span>Wins</span></div>
-            <div id="myStatWins" class="stats-kpi-val is-pos">0</div>
+            <div class="stats-kpi-top">
+                <span class="stats-icon-badge">
+                    <svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0038ff" d="M4 2h8v2h2v3h-2v2h-2v2H9v2h3v2H4v-2h3v-2H6V9H4V7H2V4h2V2z" transform="translate(1 1)"/><path fill="#087bff" d="M4 2h8v2h2v3h-2v2h-2v2H9v2h3v2H4v-2h3v-2H6V9H4V7H2V4h2V2z"/><rect x="6" y="4" width="4" height="3" fill="#ffffff"/></svg>
+                </span>
+                <span>Wins</span>
+            </div>
+            <div id="myStatWins" class="stats-kpi-val">0</div>
         </div>
         <div class="stats-kpi-card">
-            <div class="stats-kpi-top"><span>Losses</span></div>
-            <div id="myStatLosses" class="stats-kpi-val is-neg">0</div>
+            <div class="stats-kpi-top">
+                <span class="stats-icon-badge">
+                    <svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0038ff" d="M3 3h2v2h2v2h2V5h2V3h2v2h-2v2H9v2h2v2h2v2h-2v-2H9V9H7v2H5v2H3v-2h2V9h2V7H5V5H3V3z" transform="translate(1 1)"/><path fill="#38bdf8" d="M3 3h2v2h2v2h2V5h2V3h2v2h-2v2H9v2h2v2h2v2h-2v-2H9V9H7v2H5v2H3v-2h2V9h2V7H5V5H3V3z"/></svg>
+                </span>
+                <span>Losses</span>
+            </div>
+            <div id="myStatLosses" class="stats-kpi-val">0</div>
         </div>
         <div class="stats-kpi-card">
-            <div class="stats-kpi-top"><span>Win Rate</span></div>
+            <div class="stats-kpi-top">
+                <span class="stats-icon-badge">
+                    <svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0038ff" d="M2 12h3V8H2v4zm4 0h3V5H6v7zm4 0h3V2h-3v10z" transform="translate(1 1)"/><path fill="#087bff" d="M2 12h3V8H2v4zm4 0h3V5H6v7zm4 0h3V2h-3v10z"/><rect x="10" y="2" width="3" height="2" fill="#ffffff"/></svg>
+                </span>
+                <span>Win Rate</span>
+            </div>
             <div id="myStatWinRate" class="stats-kpi-val">0%</div>
+            <div class="stats-winbar"><div id="myStatWinBarFill" class="stats-winbar-fill" style="width:0%"></div></div>
         </div>
         <div class="stats-kpi-card">
-            <div class="stats-kpi-top"><span>Total Wagered</span></div>
+            <div class="stats-kpi-top">
+                <span class="stats-icon-badge">
+                    <svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0038ff" d="M4 2h8l3 4-7 8-7-8 3-4z" transform="translate(1 1)"/><path fill="#087bff" d="M4 2h8l3 4-7 8-7-8 3-4z"/><path fill="#38bdf8" d="M5 3h6l2 3H3l2-3z"/><rect x="6" y="4" width="2" height="2" fill="#ffffff"/></svg>
+                </span>
+                <span>Total Wagered</span>
+            </div>
             <div id="myStatWagered" class="stats-kpi-val">0</div>
         </div>
         <div class="stats-kpi-card">
-            <div class="stats-kpi-top"><span>Matches Played</span></div>
+            <div class="stats-kpi-top">
+                <span class="stats-icon-badge">
+                    <svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0038ff" d="M3 4h10v1h2v2h1v4h-1v2h-2v-1h-2v-1H5v1H3v1H1v-2H0V7h1V5h2V4z" transform="translate(1 1)"/><path fill="#ffffff" d="M3 4h10v1h2v2h1v4h-1v2h-2v-1h-2v-1H5v1H3v1H1v-2H0V7h1V5h2V4z"/><rect x="4" y="6" width="1" height="3" fill="#0b101c"/><rect x="3" y="7" width="3" height="1" fill="#0b101c"/><rect x="10" y="6" width="2" height="2" fill="#087bff"/></svg>
+                </span>
+                <span>Matches Played</span>
+            </div>
             <div id="myStatMatches" class="stats-kpi-val">0</div>
         </div>
     </div>
     <div class="home-panel">
         <div class="home-panel-title-row">
+            <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0038ff" d="M5 1h6v1h2v2h1v2h1v4h-1v2h-1v2h-2v1H5v-1H3v-2H2v-2H1V6h1V4h1V2h2V1z" transform="translate(1 1)"/><path fill="#087bff" d="M5 1h6v1h2v2h1v2h1v4h-1v2h-1v2h-2v1H5v-1H3v-2H2v-2H1V6h1V4h1V2h2V1z"/><rect x="4" y="5" width="8" height="2" fill="#ffffff"/><rect x="4" y="9" width="8" height="2" fill="#38bdf8"/></svg>
             <h3 class="home-panel-title">Site Totals</h3>
         </div>
         <div class="stats-kpi-grid">
             <div class="stats-kpi-card" style="background-color:#0b101c;">
-                <div class="stats-kpi-top"><span>Total Matches</span></div>
+                <div class="stats-kpi-top">
+                    <span class="stats-icon-badge"><img src="img/icon-coinflip.png" alt="" class="px-icon px-icon-sm"></span>
+                    <span>Total Matches</span>
+                </div>
                 <div id="siteStatMatches" class="stats-kpi-val">0</div>
             </div>
             <div class="stats-kpi-card" style="background-color:#0b101c;">
-                <div class="stats-kpi-top"><span>Value Flipped</span></div>
-                <div id="siteStatValue" class="stats-kpi-val is-blue">0</div>
+                <div class="stats-kpi-top">
+                    <span class="stats-icon-badge">
+                        <svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0038ff" d="M4 2h8l3 4-7 8-7-8 3-4z" transform="translate(1 1)"/><path fill="#087bff" d="M4 2h8l3 4-7 8-7-8 3-4z"/><path fill="#38bdf8" d="M5 3h6l2 3H3l2-3z"/><rect x="6" y="4" width="2" height="2" fill="#ffffff"/></svg>
+                    </span>
+                    <span>Value Flipped</span>
+                </div>
+                <div id="siteStatValue" class="stats-kpi-val">0</div>
             </div>
             <div class="stats-kpi-card" style="background-color:#0b101c;">
-                <div class="stats-kpi-top"><span>Players</span></div>
+                <div class="stats-kpi-top">
+                    <span class="stats-icon-badge">
+                        <svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0038ff" d="M5 2h6v6H5V2zm-3 8h12v4H2v-4z" transform="translate(1 1)"/><path fill="#ffffff" d="M5 2h6v6H5V2zm-3 8h12v4H2v-4z"/><rect x="7" y="4" width="2" height="2" fill="#087bff"/></svg>
+                    </span>
+                    <span>Players</span>
+                </div>
                 <div id="siteStatPlayers" class="stats-kpi-val">0</div>
             </div>
             <div class="stats-kpi-card" style="background-color:#0b101c;">
-                <div class="stats-kpi-top"><span>Online Now</span></div>
-                <div id="siteStatOnline" class="stats-kpi-val is-pos">0</div>
+                <div class="stats-kpi-top">
+                    <span class="stats-icon-badge">
+                        <svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="4" width="8" height="8" fill="#087bff"/><rect x="6" y="6" width="4" height="4" fill="#ffffff"/></svg>
+                    </span>
+                    <span>Online Now</span>
+                </div>
+                <div id="siteStatOnline" class="stats-kpi-val">0</div>
             </div>
         </div>
     </div>
@@ -679,11 +1024,22 @@
 
             var winnerHeads = Number(match.winnerSide) === 1;
             var winnerCoinWrap = $('<div class="match-winner-coin-wrap"></div>');
+            var winnerAv = isSafeAvatarUrl(match.winnerAvatarUrl) ? match.winnerAvatarUrl : (
+                (match.winnerId === match.starterId ? match.starterAvatarUrl : match.playerAvatarUrl) || ""
+            );
+            if (isSafeAvatarUrl(winnerAv)) {
+                winnerCoinWrap.append(createAvatarImg("match-winner-avatar", winnerAv, match.winnerUsername || "Winner"));
+            }
             winnerCoinWrap.append(
                 $('<span class="coin-badge match-winner-coin"></span>')
                     .addClass(winnerHeads ? "coin-heads" : "coin-tails")
                     .attr("title", winnerHeads ? "Heads Won" : "Tails Won")
                     .attr("aria-label", winnerHeads ? "Heads Won" : "Tails Won")
+            );
+            winnerCoinWrap.append(
+                $('<span class="match-winner-side-tag"></span>')
+                    .addClass(winnerHeads ? "is-heads" : "is-tails")
+                    .text(winnerHeads ? "HEADS" : "TAILS")
             );
 
             row.append(rowsWrap).append(winnerCoinWrap);
@@ -693,8 +1049,8 @@
             } else {
                 row.insertAfter("#gamesheader");
             }
-            $(".mymatch-completed").slice(5).remove();
             applyMatchVisibility();
+            updateCfLimitBadge();
             return;
         }
 
@@ -764,55 +1120,130 @@
         row.append(leftWrap).append(valBox);
         row.insertAfter("#gamesheader");
         applyMatchVisibility();
+        updateCfLimitBadge();
     }
 
-    function upsertGiveawayRow(g) {
-        if (!g || typeof g.id !== "number" || g.status !== "open") return;
-        var rowId = "giveaway" + g.id;
-        $("#" + rowId).remove();
-
-        var row = $("<div></div>").attr("id", rowId).addClass("giveaway-row");
-        var left = $('<div class="giveaway-left"></div>');
-        if (g.item && isSafeItemImageUrl(g.item.imageUrl)) {
-            left.append(createPetImg("giveaway-img", g.item.imageUrl, g.item.name || "Pet", undefined, g.item.name || "Pet"));
+    function renderChatGiveawayDock() {
+        var dock = $("#chatGiveawayDock");
+        if (!dock.length) return;
+        dock.empty();
+        // Clean up ended timers from removed giveaways
+        if (!Array.isArray(activeGiveaways) || activeGiveaways.length === 0) {
+            dock.addClass("hidden");
+            return;
         }
-        var info = $('<div class="giveaway-info"></div>');
-        info.append(
-            $('<div class="giveaway-title"></div>').text(
-                formatShortPetName(g.item ? g.item.name : "Pet") + " Giveaway (" + formatValue(g.item ? g.item.value : 0) + " Value)"
-            )
-        );
-        var sub = $('<div class="giveaway-sub"></div>').text(
-            "Hosted by " + (g.starterUsername || "Player") + " • "
-        );
-        var joinedSpan = $('<span class="numplayers"></span>').text((Number(g.participantsCount) || 0) + " Joined");
-        sub.append(joinedSpan);
-        info.append(sub);
-        left.append(info);
+        if (activeGiveawayIdx >= activeGiveaways.length) activeGiveawayIdx = 0;
+        if (activeGiveawayIdx < 0) activeGiveawayIdx = activeGiveaways.length - 1;
+        var g = activeGiveaways[activeGiveawayIdx];
+        if (!g) {
+            dock.addClass("hidden");
+            return;
+        }
+        dock.removeClass("hidden");
 
-        var right = $('<div class="giveaway-right"></div>');
-        var timerId = "giveawayTimer" + g.id;
-        right.append($('<div class="giveaway-timer"></div>').attr("id", timerId));
+        var card = $('<div class="chat-gw-dock-card"></div>').attr("data-gw-id", g.id);
+
+        if (activeGiveaways.length > 1) {
+            var prevBtn = $('<button type="button" class="chat-gw-swipe-btn" aria-label="Previous giveaway">&#8249;</button>').on("click", function() {
+                activeGiveawayIdx = (activeGiveawayIdx - 1 + activeGiveaways.length) % activeGiveaways.length;
+                renderChatGiveawayDock();
+            });
+            card.append(prevBtn);
+        }
+
+        if (g.item && isSafeItemImageUrl(g.item.imageUrl)) {
+            card.append(createPetImg("chat-gw-dock-pet", g.item.imageUrl, g.item.name || "Pet", undefined, g.item.name || "Pet"));
+        }
+
+        var info = $('<div class="chat-gw-dock-info"></div>');
+        var topLine = $('<div class="chat-gw-dock-top"></div>');
+        topLine.append($('<span class="chat-gw-dock-name"></span>').text(formatShortPetName(g.item ? g.item.name : "Pet")));
+        topLine.append($('<span class="chat-gw-dock-val"></span>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(g.item ? g.item.value : 0))) + '</span>'));
+        if (activeGiveaways.length > 1) {
+            topLine.append($('<span class="chat-gw-dock-count"></span>').text((activeGiveawayIdx + 1) + "/" + activeGiveaways.length));
+        }
+        info.append(topLine);
+
+        var subLine = $('<div class="chat-gw-dock-sub"></div>');
+        var hostAvatar = isSafeAvatarUrl(g.starterAvatarUrl)
+            ? g.starterAvatarUrl
+            : ("/api/avatar/" + Math.floor(Math.abs(Number(g.starterId) || 0)));
+        subLine.append(createAvatarImg("chat-gw-dock-avatar", hostAvatar, g.starterUsername || "Player"));
+        subLine.append($('<span class="chat-gw-dock-host"></span>').text(g.starterUsername || "Player"));
+        var timerId = "chatGwDockTimer" + g.id;
+        var timerEl = $('<span class="chat-gw-dock-timer"></span>').attr("id", timerId);
+        if (g.status !== "open") {
+            timerEl.text(g.endedText || "Ended");
+        }
+        subLine.append(timerEl);
+        subLine.append($('<span class="chat-gw-dock-joined"></span>').text((Number(g.participantsCount) || 0) + " in"));
+        info.append(subLine);
+        card.append(info);
 
         var isMine = Boolean(currentUser && Number(g.starterId) === Number(currentUser.userId));
         var alreadyJoined = Boolean(
             currentUser && Array.isArray(g.participantIds) && g.participantIds.includes(Number(currentUser.userId))
         );
-        var joinBtn = $('<button type="button" class="btn-primary giveaway-join-btn"></button>');
-        if (isMine) {
+        var joinBtn = $('<button type="button" class="btn-primary chat-gw-dock-join"></button>');
+        if (g.status !== "open") {
+            joinBtn.text("Ended").prop("disabled", true);
+        } else if (isMine) {
             joinBtn.text("Host").prop("disabled", true);
         } else if (alreadyJoined) {
             joinBtn.text("Joined").prop("disabled", true);
         } else {
-            joinBtn.text("Join Giveaway").on("click", function() {
+            joinBtn.text("Join").on("click", function() {
                 joinGiveaway(g.id);
             });
         }
-        right.append(joinBtn);
+        card.append(joinBtn);
 
-        row.append(left).append(right);
-        row.insertBefore("#gamesheader");
-        countDown(g.endsAt, "#" + timerId);
+        if (activeGiveaways.length > 1) {
+            var nextBtn = $('<button type="button" class="chat-gw-swipe-btn" aria-label="Next giveaway">&#8250;</button>').on("click", function() {
+                activeGiveawayIdx = (activeGiveawayIdx + 1) % activeGiveaways.length;
+                renderChatGiveawayDock();
+            });
+            card.append(nextBtn);
+        }
+
+        // Touch swipe support for multiple giveaways
+        var touchStartX = 0;
+        card[0].addEventListener("touchstart", function(ev) {
+            if (ev.touches && ev.touches[0]) touchStartX = ev.touches[0].clientX;
+        }, { passive: true });
+        card[0].addEventListener("touchend", function(ev) {
+            if (activeGiveaways.length <= 1 || !ev.changedTouches || !ev.changedTouches[0]) return;
+            var dx = ev.changedTouches[0].clientX - touchStartX;
+            if (Math.abs(dx) > 40) {
+                activeGiveawayIdx = dx < 0
+                    ? (activeGiveawayIdx + 1) % activeGiveaways.length
+                    : (activeGiveawayIdx - 1 + activeGiveaways.length) % activeGiveaways.length;
+                renderChatGiveawayDock();
+            }
+        }, { passive: true });
+
+        dock.append(card);
+        if (g.status === "open") {
+            countDown(g.endsAt, "#" + timerId);
+        }
+    }
+
+    function upsertGiveawayRow(g) {
+        if (!g || typeof g.id !== "number") return;
+        $(".giveaway-row").remove();
+        if (g.status !== "open") {
+            activeGiveaways = activeGiveaways.filter(function(x) { return x.id !== g.id; });
+            renderChatGiveawayDock();
+            return;
+        }
+        var idx = activeGiveaways.findIndex(function(x) { return x.id === g.id; });
+        if (idx >= 0) {
+            activeGiveaways[idx] = g;
+        } else {
+            activeGiveaways.unshift(g);
+            activeGiveawayIdx = 0;
+        }
+        renderChatGiveawayDock();
     }
 
     function loadGiveaways() {
@@ -826,10 +1257,12 @@
         })
         .then(function(data) {
             $(".giveaway-row").remove();
-            if (!data || !Array.isArray(data.giveaways)) return;
-            for (var i = data.giveaways.length - 1; i >= 0; i--) {
-                upsertGiveawayRow(data.giveaways[i]);
+            activeGiveaways = [];
+            if (data && Array.isArray(data.giveaways)) {
+                activeGiveaways = data.giveaways.filter(function(g) { return g && g.status === "open"; });
             }
+            activeGiveawayIdx = 0;
+            renderChatGiveawayDock();
         })
         .catch(function() {});
     }
@@ -846,14 +1279,20 @@
         })
         .then(function(data) {
             $(".match-row").remove();
-            if (!data || !Array.isArray(data.matches)) return;
+            if (data && typeof data.maxOpenMatches === "number") {
+                MAX_OPEN_MATCHES_PER_USER = data.maxOpenMatches;
+            }
+            if (!data || !Array.isArray(data.matches)) {
+                updateCfLimitBadge();
+                markInitialLoadPart("matches");
+                return;
+            }
             var openList = data.matches.filter(function(m) { return m && m.status !== "completed"; });
             var completedList = data.matches
                 .filter(function(m) { return m && m.status === "completed"; })
                 .sort(function(a, b) {
                     return (Number(b.completedAt || b.createdAt) - Number(a.completedAt || a.createdAt)) || (b.id - a.id);
-                })
-                .slice(0, 5);
+                });
 
             openList.sort(function(a, b) { return (Number(a.createdAt) - Number(b.createdAt)) || (a.id - b.id); });
             for (var i = 0; i < openList.length; i++) {
@@ -863,8 +1302,13 @@
                 upsertMatchRow(completedList[j]);
             }
             applyMatchVisibility();
+            updateCfLimitBadge();
+            markInitialLoadPart("matches");
         })
-        .catch(function() {});
+        .catch(function() {
+            updateCfLimitBadge();
+            markInitialLoadPart("matches");
+        });
     }
 
     function joinGiveaway(giveawayId) {
@@ -883,7 +1327,17 @@
             if (data.error) {
                 Swal.fire({ title: "Error", text: data.error, icon: "error" });
             } else {
-                $("#giveaway" + giveawayId + " .giveaway-join-btn").text("Joined").prop("disabled", true);
+                var joinedGw = activeGiveaways.find(function(x) { return x.id === giveawayId; });
+                if (joinedGw) {
+                    if (!Array.isArray(joinedGw.participantIds)) joinedGw.participantIds = [];
+                    if (currentUser && !joinedGw.participantIds.includes(Number(currentUser.userId))) {
+                        joinedGw.participantIds.push(Number(currentUser.userId));
+                    }
+                    if (data.giveaway && typeof data.giveaway.participantsCount === "number") {
+                        joinedGw.participantsCount = data.giveaway.participantsCount;
+                    }
+                }
+                renderChatGiveawayDock();
                 Swal.fire({ title: "Joined!", text: "You have joined this giveaway.", icon: "success" });
             }
         })
@@ -892,28 +1346,124 @@
         });
     }
 
+    function openGiveawayPicker() {
+        if (!currentUser) {
+            login();
+            return;
+        }
+        var inv = Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
+        if (inv.length === 0) {
+            Swal.fire({
+                title: "No Pets in Inventory",
+                text: "You need at least one pet in your inventory to start a giveaway.",
+                icon: "info"
+            });
+            return;
+        }
+        var wrap = $('<div class="gw-picker-grid"></div>');
+        inv.forEach(function(item) {
+            var card = $('<button type="button" class="gw-picker-card"></button>');
+            if (isSafeItemImageUrl(item.imageUrl)) {
+                card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
+            }
+            card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
+            card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
+            card.on("click", function() {
+                Swal.close();
+                startGiveaway(item);
+            });
+            wrap.append(card);
+        });
+        Swal.fire({
+            title: "Pick a Pet to Giveaway",
+            html: wrap[0],
+            showConfirmButton: false,
+            showCancelButton: true,
+            cancelButtonText: "Close"
+        });
+    }
+
+    function formatGiveawayDurationLabel(totalMins) {
+        var mins = Math.max(1, Math.min(1440, Math.floor(Number(totalMins) || 2)));
+        var h = Math.floor(mins / 60);
+        var m = mins % 60;
+        if (h > 0 && m > 0) return h + "h " + m + "m";
+        if (h > 0) return h + (h === 1 ? " hour" : " hours");
+        return m + (m === 1 ? " minute" : " minutes");
+    }
+
     function startGiveaway(item) {
         if (!currentUser) {
             login();
             return;
         }
         var itemName = item && item.name ? item.name : "this pet";
+        var itemVal = formatValue(item && item.value ? item.value : 0);
+        var safeName = escapeHtml(itemName);
         Swal.fire({
-            title: "Giveaway Item?",
-            text: "Are you sure you want to give away " + itemName + "?",
-            icon: "warning",
+            title: "Giveaway " + itemName,
+            html:
+                '<div class="gw-modal-body">' +
+                    '<p class="gw-modal-note">Value: <strong>' + itemVal + ' Val</strong> • Choose duration in minutes (1 to 1440 mins / 24h).</p>' +
+                    '<div class="gw-preset-row">' +
+                        '<button type="button" class="gw-preset-btn" data-mins="1">1m</button>' +
+                        '<button type="button" class="gw-preset-btn is-active" data-mins="5">5m</button>' +
+                        '<button type="button" class="gw-preset-btn" data-mins="15">15m</button>' +
+                        '<button type="button" class="gw-preset-btn" data-mins="30">30m</button>' +
+                        '<button type="button" class="gw-preset-btn" data-mins="60">60m</button>' +
+                        '<button type="button" class="gw-preset-btn" data-mins="1440">24h</button>' +
+                    '</div>' +
+                    '<div class="gw-custom-row gw-custom-row-single">' +
+                        '<label class="gw-input-group"><span>Minutes (1 - 1440)</span><input id="gwTotalMinsInput" type="number" min="1" max="1440" value="5" class="gw-num-input"></label>' +
+                    '</div>' +
+                    '<div id="gwDurationPreview" class="gw-duration-preview">Duration: 5 minutes</div>' +
+                    '<div class="gw-modal-warn">This removes <strong>' + safeName + '</strong> from your inventory and posts it in Chat until a winner is picked.</div>' +
+                '</div>',
             showCancelButton: true,
-            confirmButtonText: "Yes, continue",
-            cancelButtonText: "Cancel"
-        }).then(function(firstConfirm) {
-            if (!firstConfirm.value) return;
+            confirmButtonText: "Start Giveaway",
+            cancelButtonText: "Cancel",
+            didOpen: function() {
+                function syncPreview() {
+                    var total = Math.floor(Number($("#gwTotalMinsInput").val()) || 0);
+                    if (total < 1) {
+                        $("#gwDurationPreview").text("Minimum duration is 1 minute").addClass("is-err");
+                    } else if (total > 1440) {
+                        $("#gwDurationPreview").text("Maximum duration is 1440 minutes (24 hours)").addClass("is-err");
+                    } else {
+                        $("#gwDurationPreview").text("Duration: " + formatGiveawayDurationLabel(total)).removeClass("is-err");
+                    }
+                }
+                $(".gw-preset-btn").on("click", function() {
+                    var mins = Number($(this).data("mins")) || 5;
+                    $(".gw-preset-btn").removeClass("is-active");
+                    $(this).addClass("is-active");
+                    $("#gwTotalMinsInput").val(mins);
+                    syncPreview();
+                });
+                $("#gwTotalMinsInput").on("input change", function() {
+                    $(".gw-preset-btn").removeClass("is-active");
+                    syncPreview();
+                });
+            },
+            preConfirm: function() {
+                var totalMins = Math.floor(Number($("#gwTotalMinsInput").val()) || 0);
+                if (totalMins < 1 || totalMins > 1440) {
+                    Swal.showValidationMessage("Duration must be between 1 minute and 1440 minutes (24 hours).");
+                    return false;
+                }
+                return totalMins;
+            }
+        }).then(function(result) {
+            if (!result.value) return;
+            var durationMins = Number(result.value);
+            var durationMs = durationMins * 60 * 1000;
             Swal.fire({
-                title: "Final Confirmation",
-                text: "Are you 100% sure you want to give away " + itemName + "? This will remove it from your inventory for the giveaway.",
+                title: "Confirm Giveaway",
+                text: "Start a " + formatGiveawayDurationLabel(durationMins) + " giveaway for " + itemName + "?",
                 icon: "warning",
                 showCancelButton: true,
-                confirmButtonText: "Yes, give away!",
-                cancelButtonText: "No, keep it"
+                confirmButtonText: "Yes, post giveaway!",
+                cancelButtonText: "Keep pet"
             }).then(function(secondConfirm) {
                 if (!secondConfirm.value) return;
                 Swal.fire({
@@ -926,7 +1476,7 @@
                     method: "POST",
                     credentials: "same-origin",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ itemId: item.id })
+                    body: JSON.stringify({ itemId: item.id, durationMs: durationMs })
                 })
                 .then(function(res) { return res.json(); })
                 .then(function(data) {
@@ -943,7 +1493,7 @@
                         }
                         Swal.fire({
                             title: "Giveaway Started!",
-                            text: itemName + " has been posted to Giveaways.",
+                            text: itemName + " is live for " + formatGiveawayDurationLabel(durationMins) + ".",
                             icon: "success"
                         });
                     }
@@ -986,6 +1536,7 @@
                     renderInventory(data.user);
                 }
                 $("#game" + game_id).remove();
+                updateCfLimitBadge();
                 Swal.fire({
                     title: 'Cancel Successful',
                     text: 'Game has been Successfully Cancelled',
@@ -1049,6 +1600,7 @@
                 if (data.match) {
                     upsertMatchRow(data.match);
                 }
+                updateCfLimitBadge();
                 Swal.fire({
                     title: 'Match Created',
                     text: 'Game has been Successfully Created',
@@ -1195,13 +1747,23 @@
             login();
             return;
         }
+        updateCfLimitBadge();
+        if (myOpenMatchCount >= MAX_OPEN_MATCHES_PER_USER) {
+            Swal.fire({
+                title: "Open Coinflip Limit Reached",
+                text: "You can only have " + MAX_OPEN_MATCHES_PER_USER + " open coinflips at a time. Cancel one or wait for a player to join.",
+                icon: "warning",
+                confirmButtonText: "OK"
+            });
+            return;
+        }
         value = 0;
         minval = 1;
         maxval = 0;
         items = [];
         populateSelItemList();
         togglePopup('selitem');
-        $("#valheader").text("(Value must be greater than 0)");
+        $("#valheader").text("(Value must be greater than 0 • Open: " + myOpenMatchCount + "/" + MAX_OPEN_MATCHES_PER_USER + ")");
         $("#valdiv").text("Value: 0");
         $("#fastSelectBtn").addClass("hidden");
         $("#okbtn").off("click").removeAttr("onclick").on("click", createMatchside);
@@ -1457,7 +2019,275 @@
     }
 
     function hideAllMainViews() {
-        $("#homeView, #coinflipView, #inventoryView, #statsView, #ownerView").addClass("hidden");
+        $("#homeView, #coinflipView, #jackpotView, #inventoryView, #statsView, #ownerView").addClass("hidden");
+    }
+
+    function toggleGamesMenu(ev) {
+        if (ev) ev.stopPropagation();
+        closeAccountMenu();
+        var menu = $("#gamesModeMenu");
+        var btn = $("#gamesNavBtn");
+        var willOpen = menu.hasClass("hidden");
+        if (willOpen) {
+            menu.removeClass("hidden");
+            btn.attr("aria-expanded", "true");
+        } else {
+            menu.addClass("hidden");
+            btn.attr("aria-expanded", "false");
+        }
+    }
+
+    function closeGamesMenu() {
+        $("#gamesModeMenu").addClass("hidden");
+        $("#gamesNavBtn").attr("aria-expanded", "false");
+    }
+
+    $(document).on("click", function(ev) {
+        if (!$(ev.target).closest("#gamesModeMenu, #gamesNavBtn").length) {
+            closeGamesMenu();
+        }
+    });
+
+    function showCfHistoryView() {
+        showHomeView();
+        switchHomeTab("history");
+    }
+
+    function setCfHistoryFilter(filter) {
+        cfHistoryFilter = filter || "all";
+        $("[data-hist-filter]").removeClass("is-active");
+        $('[data-hist-filter="' + cfHistoryFilter + '"]').addClass("is-active");
+        renderCfHistoryList();
+    }
+
+    function formatEndedAgo(ts) {
+        var num = Number(ts) || 0;
+        if (!num) return "";
+        var diff = Math.max(0, Math.floor((Date.now() - num) / 1000));
+        if (diff < 60) return diff + "s ago";
+        if (diff < 3600) return Math.floor(diff / 60) + "m ago";
+        if (diff < 86400) return Math.floor(diff / 3600) + "h ago";
+        return Math.floor(diff / 86400) + "d ago";
+    }
+
+    function loadCfHistory() {
+        fetch("/api/matches/history", { method: "GET", credentials: "same-origin" })
+            .then(function(res) { return res.json(); })
+            .then(function(data) {
+                cfHistoryCache = data && Array.isArray(data.history) ? data.history : [];
+                $("#cfHistoryTotalVal").text(String(cfHistoryCache.length));
+                renderCfHistoryList();
+            })
+            .catch(function() {
+                $("#cfHistoryList").empty().append($('<div class="inv-empty-state"></div>').text("Could not load coinflip history."));
+            });
+    }
+
+    function renderCfHistoryList() {
+        var container = $("#cfHistoryList").empty();
+        var q = String($("#cfHistorySearch").val() || "").trim().toLowerCase();
+        var myId = currentUser ? Number(currentUser.userId) : 0;
+
+        var filtered = cfHistoryCache.filter(function(m) {
+            if (!m) return false;
+            if (cfHistoryFilter === "mine") {
+                if (!myId || (Number(m.starterId) !== myId && Number(m.playerId) !== myId)) return false;
+            } else if (cfHistoryFilter === "heads") {
+                if (Number(m.winnerSide) !== 1) return false;
+            } else if (cfHistoryFilter === "tails") {
+                if (Number(m.winnerSide) !== 0) return false;
+            }
+            if (q) {
+                var hay = ((m.starterUsername || "") + " " + (m.playerUsername || "") + " " + (m.winnerUsername || "")).toLowerCase();
+                if (hay.indexOf(q) === -1) return false;
+            }
+            return true;
+        });
+
+        $("#cfHistoryTotalVal").text(String(cfHistoryCache.length));
+
+        if (filtered.length === 0) {
+            var emptyMsg = cfHistoryFilter === "mine" && !myId
+                ? "Sign in to view your ended matches."
+                : "No ended coinflips found.";
+            container.append($('<div class="inv-empty-state"></div>').text(emptyMsg));
+            return;
+        }
+
+        filtered.forEach(function(m) {
+            var winnerHeads = Number(m.winnerSide) === 1;
+            var starterWon = Number(m.winnerId) === Number(m.starterId) || Number(m.winnerSide) === Number(m.starterSide);
+            var winnerName = m.winnerUsername || (starterWon ? m.starterUsername : m.playerUsername) || "Player";
+            var winnerId = starterWon ? m.starterId : m.playerId;
+            var winnerAvRaw = m.winnerAvatarUrl || (starterWon ? m.starterAvatarUrl : m.playerAvatarUrl) || "";
+            var winnerAv = isSafeAvatarUrl(winnerAvRaw) ? winnerAvRaw : (winnerId > 0 ? ("/api/avatar/" + Math.floor(winnerId)) : "");
+            var potVal = formatValue(m.potValue || ((Number(m.starterValue) || 0) + (Number(m.playerValue) || 0)));
+
+            var card = $('<div class="cf-hist-card"></div>').addClass(winnerHeads ? "won-heads" : "won-tails");
+
+            // Winner spotlight column with Roblox PFP + crown + winning side badge
+            var winCol = $('<div class="cf-hist-winner-col"></div>');
+            var avBox = $('<div class="cf-hist-winner-av-wrap"></div>');
+            if (winnerAv) {
+                var imgEl = createAvatarImg("cf-hist-winner-avatar", winnerAv, winnerName);
+                avBox.append(imgEl);
+            } else {
+                avBox.append($('<span class="cf-hist-avatar-fallback"></span>').text(String(winnerName).charAt(0).toUpperCase() || "P"));
+            }
+            avBox.append(
+                '<span class="cf-hist-crown" aria-hidden="true">' +
+                    '<svg width="16" height="12" viewBox="0 0 16 12" shape-rendering="crispEdges">' +
+                        '<path fill="#0038ff" d="M1 3h2v2h2V2h2v3h2V2h2v3h2V3h2v8H1V3z" transform="translate(0 1)"/>' +
+                        '<path fill="#f59e0b" d="M1 3h2v2h2V1h2v4h2V1h2v4h2V3h2v7H1V3z"/>' +
+                    '</svg>' +
+                '</span>'
+            );
+            winCol.append(avBox);
+
+            var winMeta = $('<div class="cf-hist-winner-meta"></div>');
+            var winTag = $('<div class="cf-hist-winner-tag">WINNER</div>');
+            var winNameBtn = $('<button type="button" class="cf-hist-name-btn"></button>').text(winnerName);
+            if (winnerId > 0) {
+                winNameBtn.on("click", function() {
+                    openPlayerProfile(winnerId, winnerName, winnerAvRaw, 0);
+                });
+            }
+            var sideBadge = $('<div class="cf-hist-side-badge"></div>')
+                .addClass(winnerHeads ? "is-heads" : "is-tails");
+            sideBadge.append($('<span class="coin-badge coin-filter-mini"></span>').addClass(winnerHeads ? "coin-heads" : "coin-tails"));
+            sideBadge.append($('<span></span>').text(winnerHeads ? "HEADS WON" : "TAILS WON"));
+            winMeta.append(winTag).append(winNameBtn).append(sideBadge);
+            winCol.append(winMeta);
+
+            // Players vs column
+            var midCol = $('<div class="cf-hist-matchup"></div>');
+            var starterIsHeads = Number(m.starterSide) === 1;
+            midCol.append(buildHistoryParticipantRow(starterIsHeads ? "coin-heads" : "coin-tails", m.starterAvatarUrl, m.starterUsername || "Player", m.starterItems, m.starterValue, false));
+            midCol.append(buildHistoryParticipantRow(starterIsHeads ? "coin-tails" : "coin-heads", m.playerAvatarUrl, m.playerUsername || "Bot", m.playerItems, m.playerValue, Number(m.playerId) === -1 || !isSafeAvatarUrl(m.playerAvatarUrl)));
+
+            // Pot + timestamp column
+            var rightCol = $('<div class="cf-hist-pot-col"></div>');
+            rightCol.append($('<div class="cf-hist-pot-label">TOTAL POT</div>'));
+            rightCol.append($('<div class="cf-hist-pot-val"></div>').text(potVal + " Val"));
+            rightCol.append($('<div class="cf-hist-meta-line"></div>').text("#" + m.id + (m.completedAt ? " • " + formatEndedAgo(m.completedAt) : "")));
+
+            card.append(winCol).append(midCol).append(rightCol);
+            container.append(card);
+        });
+    }
+
+    function showLeaderboardView() {
+        showHomeView();
+        switchHomeTab("leaderboard");
+    }
+
+    function switchLeaderboardSort(sort) {
+        leaderboardSort = sort === "profit" || sort === "wins" ? sort : "wagered";
+        $("[data-lb-sort]").removeClass("is-active");
+        $('[data-lb-sort="' + leaderboardSort + '"]').addClass("is-active");
+        loadLeaderboardView();
+    }
+
+    function formatDaysHours(ms) {
+        var remaining = Math.max(0, Math.floor(Number(ms) || 0));
+        var totalHours = Math.floor(remaining / (60 * 60 * 1000));
+        var days = Math.floor(totalHours / 24);
+        var hours = totalHours % 24;
+        return days + (days === 1 ? " day " : " days ") + hours + (hours === 1 ? " hour" : " hours");
+    }
+
+    function startLeaderboardCountdown(endsAt) {
+        if (endsAt && Number.isFinite(Number(endsAt))) {
+            leaderboardRewardEndsAt = Number(endsAt);
+        }
+        if (leaderboardCountdownTimer) {
+            clearInterval(leaderboardCountdownTimer);
+            leaderboardCountdownTimer = null;
+        }
+        function tick() {
+            var el = $("#lbRewardCountdown");
+            if (!el.length || !leaderboardRewardEndsAt) return;
+            var left = leaderboardRewardEndsAt - Date.now();
+            if (left <= 0) {
+                el.text("0 days 0 hours");
+                return;
+            }
+            el.text(formatDaysHours(left));
+        }
+        tick();
+        leaderboardCountdownTimer = setInterval(tick, 30000);
+    }
+
+    function loadLeaderboardView() {
+        var podium = $("#lbPodiumGrid").empty();
+        var body = $("#lbTableBody").empty().append($('<div class="inv-empty-state"></div>').text("Loading leaderboard..."));
+        fetch("/api/leaderboard?sort=" + encodeURIComponent(leaderboardSort), {
+            method: "GET",
+            credentials: "same-origin"
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            body.empty();
+            if (data && data.rewards && typeof data.rewards === "object") {
+                LEADERBOARD_REWARDS = data.rewards;
+            }
+            if (data && data.rewardsEndsAt) {
+                startLeaderboardCountdown(data.rewardsEndsAt);
+            }
+            var rows = data && Array.isArray(data.leaderboard) ? data.leaderboard : [];
+            if (rows.length === 0) {
+                body.append($('<div class="inv-empty-state"></div>').text("No leaderboard data yet. Play a coinflip to claim #1!"));
+                return;
+            }
+            var top3 = rows.slice(0, 3);
+            top3.forEach(function(entry, i) {
+                var rank = i + 1;
+                var rewardVal = Number(entry.rewardValue) || LEADERBOARD_REWARDS[rank] || 0;
+                var avSrc = isSafeAvatarUrl(entry.avatarUrl) ? entry.avatarUrl : ("/api/avatar/" + Math.floor(Math.abs(Number(entry.userId) || 0)));
+                var card = $('<div class="lb-podium-card"></div>').addClass("rank-" + rank);
+                card.append($('<div class="lb-podium-rank-badge"></div>').text("#" + rank));
+                card.append(createAvatarImg("lb-podium-avatar", avSrc, entry.username || "Player"));
+                card.append($('<div class="lb-podium-name"></div>').toggleClass("is-owner", Boolean(entry.isOwner)).text(entry.username || "Player"));
+                if (rewardVal > 0) {
+                    card.append($('<div class="lb-podium-reward"></div>').addClass("rank-" + rank).text("Reward: " + rewardVal + " Val"));
+                }
+                var stats = $('<div class="lb-podium-stats"></div>');
+                var profitVal = formatValue(entry.profit);
+                stats.append($('<div class="lb-podium-wagered"></div>').text(formatValue(entry.totalWagered) + " Wagered"));
+                stats.append($('<div class="lb-podium-profit"></div>').toggleClass("is-neg", profitVal < 0).text((profitVal > 0 ? "+" : "") + profitVal + " Profit • " + (entry.wins || 0) + "W"));
+                card.append(stats);
+                card.on("click", function() {
+                    openPlayerProfile(entry.userId, entry.username, entry.avatarUrl, entry.isOwner ? 2 : 0);
+                });
+                podium.append(card);
+            });
+            rows.forEach(function(entry, idx) {
+                var rank = idx + 1;
+                var rewardVal = Number(entry.rewardValue) || LEADERBOARD_REWARDS[rank] || 0;
+                var avSrc = isSafeAvatarUrl(entry.avatarUrl) ? entry.avatarUrl : ("/api/avatar/" + Math.floor(Math.abs(Number(entry.userId) || 0)));
+                var isMe = Boolean(currentUser && Number(currentUser.userId) === Number(entry.userId));
+                var profitVal = formatValue(entry.profit);
+                var tr = $('<div class="lb-row"></div>').toggleClass("is-current-user", isMe);
+                tr.append($('<div class="lb-rank-num"></div>').text("#" + rank));
+                var userCell = $('<div class="lb-user-cell"></div>');
+                userCell.append(createAvatarImg("lb-avatar", avSrc, entry.username || "Player"));
+                userCell.append($('<span class="lb-username"></span>').toggleClass("is-owner", Boolean(entry.isOwner)).text(entry.username || "Player"));
+                if (rewardVal > 0) {
+                    userCell.append($('<span class="lb-row-reward"></span>').addClass("rank-" + rank).text("+" + rewardVal + " Val"));
+                }
+                tr.append(userCell);
+                tr.append($('<div class="lb-val-cell" style="text-align:right;"></div>').text(formatValue(entry.totalWagered)));
+                tr.append($('<div class="lb-profit-cell" style="text-align:right;"></div>').toggleClass("is-neg", profitVal < 0).text((profitVal > 0 ? "+" : "") + profitVal));
+                tr.append($('<div class="lb-wins-cell" style="text-align:right;"></div>').text((entry.wins || 0) + " (" + (entry.winRate || 0) + "%)"));
+                tr.on("click", function() {
+                    openPlayerProfile(entry.userId, entry.username, entry.avatarUrl, entry.isOwner ? 2 : 0);
+                });
+                body.append(tr);
+            });
+        })
+        .catch(function() {
+            body.empty().append($('<div class="inv-empty-state"></div>').text("Could not load leaderboard right now."));
+        });
     }
 
     function showHomeView() {
@@ -1474,15 +2304,23 @@
     }
 
     function switchHomeTab(tab) {
-        $(".home-subtab-btn").removeClass("is-active");
-        $('.home-subtab-btn[data-home-tab="' + tab + '"]').addClass("is-active");
+        $("#homeMainSubtabs .home-subtab-btn").removeClass("is-active");
+        $('#homeMainSubtabs .home-subtab-btn[data-home-tab="' + tab + '"]').addClass("is-active");
         $("#homeTabValues").toggleClass("hidden", tab !== "values");
+        $("#homeTabLeaderboard").toggleClass("hidden", tab !== "leaderboard");
+        $("#homeTabHistory").toggleClass("hidden", tab !== "history");
         $("#homeTabFaq").toggleClass("hidden", tab !== "faq");
         $("#homeTabFair").toggleClass("hidden", tab !== "fair");
         $("#homeTabTerms").toggleClass("hidden", tab !== "terms");
         if (tab === "values") {
             animateViewElement("#homeTabValues");
             if (!valuesLoadedOnce) loadPublicValues();
+        } else if (tab === "leaderboard") {
+            animateViewElement("#homeTabLeaderboard");
+            loadLeaderboardView();
+        } else if (tab === "history") {
+            animateViewElement("#homeTabHistory");
+            loadCfHistory();
         } else if (tab === "faq") {
             animateViewElement("#homeTabFaq");
         } else if (tab === "fair") {
@@ -1494,14 +2332,391 @@
 
     function showCoinflipView() {
         closeAccountMenu();
+        closeGamesMenu();
         closeMobileDrawers();
         hideAllMainViews();
         $("#coinflipView").removeClass("hidden");
         animateViewElement("#coinflipView");
         $(".leftsidebar").removeClass("inv-sidebar-hidden");
         $(".main").removeClass("main-no-left");
-        setBottomNavActive("coinflip");
+        setBottomNavActive("games");
         if (currentUser) syncUserAvatarElements();
+    }
+
+    function showJackpotView() {
+        closeAccountMenu();
+        closeGamesMenu();
+        closeMobileDrawers();
+        hideAllMainViews();
+        $("#jackpotView").removeClass("hidden");
+        animateViewElement("#jackpotView");
+        $(".leftsidebar").removeClass("inv-sidebar-hidden");
+        $(".main").removeClass("main-no-left");
+        setBottomNavActive("games");
+        if (currentUser) syncUserAvatarElements();
+        loadJackpotView();
+    }
+
+    function formatMmSs(ms) {
+        var secs = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+        var m = Math.floor(secs / 60);
+        var s = secs % 60;
+        return m + ":" + (s < 10 ? "0" : "") + s;
+    }
+
+    function stopJackpotTimer() {
+        if (jackpotCountdownInterval) {
+            clearInterval(jackpotCountdownInterval);
+            jackpotCountdownInterval = null;
+        }
+    }
+
+    function updateJackpotTimerDisplay() {
+        var hub = $("#jpHubLabel");
+        if (!hub.length || !jackpotCurrent) return;
+        if (jackpotCurrent.status === "spinning") {
+            hub.text("SPIN");
+            return;
+        }
+        if (jackpotCurrent.status === "countdown" && jackpotCurrent.countdownEndsAt) {
+            var left = jackpotCurrent.countdownEndsAt - Date.now();
+            hub.text(left > 0 ? formatMmSs(left) : "SPIN");
+            return;
+        }
+        hub.text("POT");
+    }
+
+    function drawJackpotWheel(round, rotDeg) {
+        var canvas = document.getElementById("jackpotWheelCanvas");
+        if (!canvas || !canvas.getContext) return;
+        var ctx = canvas.getContext("2d");
+        var w = canvas.width;
+        var h = canvas.height;
+        var cx = w / 2;
+        var cy = h / 2;
+        var radius = Math.min(cx, cy) - 8;
+        ctx.clearRect(0, 0, w, h);
+
+        // Outer crisp ring
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius + 4, 0, Math.PI * 2);
+        ctx.fillStyle = "#26385c";
+        ctx.fill();
+
+        var entries = round && Array.isArray(round.entries) ? round.entries : [];
+        var total = round ? (Number(round.totalValue) || 0) : 0;
+        if (!entries.length || total <= 0) {
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.fillStyle = "#101726";
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = "#26385c";
+            ctx.stroke();
+            return;
+        }
+
+        var rotRad = ((Number(rotDeg) || 0) * Math.PI) / 180;
+        var startAngle = -Math.PI / 2 + rotRad;
+
+        entries.forEach(function(e) {
+            var val = Math.max(0, Number(e.value) || 0);
+            var slice = (val / total) * Math.PI * 2;
+            var endAngle = startAngle + slice;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, radius, startAngle, endAngle);
+            ctx.closePath();
+            ctx.fillStyle = e.color || "#3b82f6";
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = "#080c16";
+            ctx.stroke();
+
+            if (slice > 0.24) {
+                var mid = startAngle + slice / 2;
+                var tx = cx + Math.cos(mid) * (radius * 0.67);
+                var ty = cy + Math.sin(mid) * (radius * 0.67);
+                ctx.save();
+                ctx.translate(tx, ty);
+                ctx.rotate(mid + Math.PI / 2);
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "800 12px Inter, system-ui, sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                var pctLabel = (Number(e.chancePct) || 0).toFixed(1) + "%";
+                ctx.fillText(pctLabel, 0, 0);
+                ctx.restore();
+            }
+            startAngle = endAngle;
+        });
+    }
+
+    function animateJackpotWheelTo(round, durationMs) {
+        if (!round || typeof round.winningTicketPct !== "number") return;
+        jackpotIsSpinning = true;
+        var dur = Math.max(1500, Number(durationMs) || 6000);
+        var frac = Math.max(0, Math.min(0.999999, round.winningTicketPct / 100));
+        var targetMod = (360 - ((frac * 360) % 360)) % 360;
+        var startRot = jackpotWheelRotation;
+        var currentMod = ((startRot % 360) + 360) % 360;
+        var deltaMod = (targetMod - currentMod + 360) % 360;
+        var totalDelta = 6 * 360 + deltaMod;
+        var startTime = performance.now();
+
+        function frame(now) {
+            var elapsed = now - startTime;
+            var t = Math.min(1, elapsed / dur);
+            // Smooth cubic ease-out
+            var eased = 1 - Math.pow(1 - t, 3);
+            jackpotWheelRotation = startRot + totalDelta * eased;
+            drawJackpotWheel(round, jackpotWheelRotation);
+            if (t < 1) {
+                requestAnimationFrame(frame);
+            } else {
+                jackpotIsSpinning = false;
+                jackpotWheelRotation = startRot + totalDelta;
+                drawJackpotWheel(round, jackpotWheelRotation);
+            }
+        }
+        requestAnimationFrame(frame);
+    }
+
+    function renderJackpotState(round) {
+        if (!round) return;
+        jackpotCurrent = round;
+        var entries = Array.isArray(round.entries) ? round.entries : [];
+        var total = Number(round.totalValue) || 0;
+        $("#jpRoundTag").text("Round #" + (round.id || 1));
+        $("#jpTotalPot").text(formatValue(total) + " Val");
+        $("#jpHubValue").text(formatValue(total));
+        $("#jpPlayerCount").text(Number(round.uniquePlayers) || 0);
+        $("#jpEntryCount").text(entries.length + (entries.length === 1 ? " pet" : " pets"));
+
+        var myValue = 0;
+        if (currentUser) {
+            entries.forEach(function(e) {
+                if (Number(e.userId) === Number(currentUser.userId)) {
+                    myValue += Number(e.value) || 0;
+                }
+            });
+        }
+        var myChance = total > 0 ? (myValue / total) * 100 : 0;
+        $("#jpYourChance").text(myChance.toFixed(2) + "%");
+
+        $("#jpSeedHash").text(round.serverSeedHash || "-");
+        $("#jpClientSeed").text((round.clientSeed || "-") + " / nonce " + (round.nonce || 0));
+        $("#jpServerSeed").text(round.serverSeed ? round.serverSeed : "Hidden until spin");
+
+        var joinDisabled = round.status === "spinning" || round.status === "completed";
+        $("#jpJoinBtn").prop("disabled", joinDisabled);
+
+        stopJackpotTimer();
+        updateJackpotTimerDisplay();
+        if (round.status === "countdown" && round.countdownEndsAt) {
+            jackpotCountdownInterval = setInterval(updateJackpotTimerDisplay, 250);
+        }
+
+        if (!jackpotIsSpinning) {
+            drawJackpotWheel(round, jackpotWheelRotation);
+        }
+
+        var list = $("#jackpotEntriesList").empty();
+        if (entries.length === 0) {
+            list.append($('<div class="inv-empty-state"></div>').text("No pets in this pot yet. Be the first to join!"));
+            return;
+        }
+        entries.slice().reverse().forEach(function(e) {
+            var row = $('<div class="jp-entry-row"></div>');
+            row.append($('<span class="jp-entry-color"></span>').css("background-color", e.color || "#3b82f6"));
+            var avSrc = isSafeAvatarUrl(e.avatarUrl) ? e.avatarUrl : ("/api/avatar/" + Math.floor(Math.abs(Number(e.userId) || 0)));
+            row.append(createAvatarImg("jp-entry-avatar", avSrc, e.username || "Player"));
+            var meta = $('<div class="jp-entry-meta"></div>');
+            meta.append($('<div class="jp-entry-user"></div>').text(e.username || "Player"));
+            meta.append($('<div class="jp-entry-pet"></div>').text(formatShortPetName(e.item ? e.item.name : "Pet") + " • " + formatValue(e.value) + " Val"));
+            row.append(meta);
+            if (e.item && isSafeItemImageUrl(e.item.imageUrl)) {
+                row.append(createPetImg("jp-entry-pet-img", e.item.imageUrl, e.item.name || "Pet", undefined, e.item.name || "Pet"));
+            }
+            row.append($('<span class="jp-entry-chance num-clean"></span>').text((Number(e.chancePct) || 0).toFixed(2) + "%"));
+            list.append(row);
+        });
+    }
+
+    function renderJackpotHistory(list) {
+        jackpotHistory = Array.isArray(list) ? list : [];
+        var el = $("#jackpotHistoryList").empty();
+        if (jackpotHistory.length === 0) {
+            el.append($('<div class="inv-empty-state"></div>').text("No completed jackpots yet."));
+            return;
+        }
+        jackpotHistory.forEach(function(r) {
+            var row = $('<div class="jp-history-row"></div>');
+            var avSrc = isSafeAvatarUrl(r.winnerAvatarUrl) ? r.winnerAvatarUrl : ("/api/avatar/" + Math.floor(Math.abs(Number(r.winnerId) || 0)));
+            row.append(createAvatarImg("jp-entry-avatar", avSrc, r.winnerUsername || "Player"));
+            var info = $('<div class="jp-history-info"></div>');
+            info.append($('<div class="jp-history-title"></div>').text("Round #" + r.id + " • " + (r.winnerUsername || "Player") + " won " + formatValue(r.totalValue) + " Val"));
+            info.append($('<div class="jp-history-sub"></div>').text(
+                "Chance: " + (Number(r.winnerChancePct) || 0).toFixed(2) + "% • Winning Ticket: " + (Number(r.winningTicketPct) || 0).toFixed(4) + "%"
+            ));
+            row.append(info);
+            var verifyBtn = $('<button type="button" class="btn-secondary jp-verify-sm">Verify</button>').on("click", function() {
+                verifyJackpotRound(r);
+            });
+            row.append(verifyBtn);
+            el.append(row);
+        });
+    }
+
+    function loadJackpotView() {
+        fetch("/api/jackpot", {
+            method: "GET",
+            credentials: "same-origin"
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            jackpotLoadedOnce = true;
+            if (data && data.current) {
+                renderJackpotState(data.current);
+            }
+            if (data && Array.isArray(data.history)) {
+                renderJackpotHistory(data.history);
+            }
+        })
+        .catch(function() {});
+    }
+
+    function openJackpotPetPicker() {
+        if (!currentUser) {
+            login();
+            return;
+        }
+        var inv = Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
+        var eligible = inv.filter(function(item) { return (Number(item && item.value) || 0) > 0; });
+        if (eligible.length === 0) {
+            Swal.fire({
+                title: "No Eligible Pets",
+                text: "You need at least one pet with value greater than 0 to join Jackpot.",
+                icon: "info"
+            });
+            return;
+        }
+        var wrap = $('<div class="gw-picker-grid"></div>');
+        eligible.forEach(function(item) {
+            var card = $('<button type="button" class="gw-picker-card"></button>');
+            if (isSafeItemImageUrl(item.imageUrl)) {
+                card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
+            }
+            card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
+            card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
+            card.on("click", function() {
+                Swal.close();
+                joinJackpotWithPet(item);
+            });
+            wrap.append(card);
+        });
+        Swal.fire({
+            title: "Enter Jackpot with a Pet",
+            html: wrap[0],
+            showConfirmButton: false,
+            showCancelButton: true,
+            cancelButtonText: "Close"
+        });
+    }
+
+    function joinJackpotWithPet(item) {
+        if (!currentUser || !item) return;
+        fetch("/api/jackpot/join", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ itemId: item.id })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.error) {
+                Swal.fire({ title: "Error", text: data.error, icon: "error" });
+                return;
+            }
+            if (data.user) {
+                currentUser = data.user;
+                renderInventory(data.user);
+            }
+            if (data.current) {
+                renderJackpotState(data.current);
+            }
+            Swal.fire({
+                title: "Entered Jackpot!",
+                text: "Added " + (item.name || "pet") + " to the wheel.",
+                icon: "success",
+                timer: 1800,
+                showConfirmButton: false
+            });
+        })
+        .catch(function() {
+            Swal.fire({ title: "Error", text: "Failed to join Jackpot.", icon: "error" });
+        });
+    }
+
+    function bytesToHex(buf) {
+        return Array.from(new Uint8Array(buf)).map(function(b) {
+            return b.toString(16).padStart(2, "0");
+        }).join("");
+    }
+
+    function verifyCurrentJackpot() {
+        if (!jackpotCurrent) return;
+        verifyJackpotRound(jackpotCurrent);
+    }
+
+    function verifyJackpotRound(round) {
+        if (!round || !round.serverSeed) {
+            Swal.fire({
+                title: "Seed Committed",
+                text: "The Server Seed Hash (" + (round && round.serverSeedHash ? round.serverSeedHash.slice(0, 16) + "..." : "-") + ") is locked before the spin. The Server Seed will be revealed automatically when the wheel spins so you can verify it matches!",
+                icon: "info"
+            });
+            return;
+        }
+        if (!window.crypto || !window.crypto.subtle) {
+            Swal.fire({ title: "Verify Unavailable", text: "Your browser does not support Web Crypto verification.", icon: "warning" });
+            return;
+        }
+        var enc = new TextEncoder();
+        crypto.subtle.digest("SHA-256", enc.encode(round.serverSeed)).then(function(hashBuf) {
+            var computedHash = bytesToHex(hashBuf);
+            var hashOk = computedHash === round.serverSeedHash;
+            return crypto.subtle.importKey(
+                "raw",
+                enc.encode(round.serverSeed),
+                { name: "HMAC", hash: "SHA-256" },
+                false,
+                ["sign"]
+            ).then(function(key) {
+                return crypto.subtle.sign("HMAC", key, enc.encode(round.clientSeed + ":" + round.nonce));
+            }).then(function(sigBuf) {
+                var hmacHex = bytesToHex(sigBuf);
+                var rawInt = parseInt(hmacHex.slice(0, 13), 16);
+                var rollPct = (rawInt / Math.pow(2, 52)) * 100;
+                var diff = Math.abs(rollPct - (Number(round.winningTicketPct) || 0));
+                var fairOk = hashOk && diff < 0.001;
+                Swal.fire({
+                    title: fairOk ? "Verified Fair!" : "Verification Mismatch",
+                    html:
+                        '<div style="text-align:left;font-size:12px;line-height:1.5;word-break:break-all;">' +
+                        '<div><strong>Hash Match:</strong> ' + (hashOk ? "YES" : "NO") + '</div>' +
+                        '<div><strong>Server Seed:</strong> ' + escapeHtml(round.serverSeed) + '</div>' +
+                        '<div><strong>Client Seed:</strong> ' + escapeHtml(round.clientSeed) + ' (nonce ' + (Number(round.nonce) || 0) + ')</div>' +
+                        '<div><strong>Computed Ticket:</strong> ' + rollPct.toFixed(6) + '%</div>' +
+                        '<div><strong>Recorded Ticket:</strong> ' + (Number(round.winningTicketPct) || 0).toFixed(6) + '%</div>' +
+                        '<div><strong>Winner:</strong> ' + escapeHtml(round.winnerUsername || "-") + '</div>' +
+                        '</div>',
+                    icon: fairOk ? "success" : "error"
+                });
+            });
+        }).catch(function() {
+            Swal.fire({ title: "Error", text: "Could not verify round right now.", icon: "error" });
+        });
     }
 
     function showInventoryView() {
@@ -1560,12 +2775,11 @@
         var wagered = formatValue(currentUser.totalWagered);
 
         $("#myStatProfit")
-            .text((profit > 0 ? "+" : "") + String(profit))
-            .removeClass("is-pos is-neg is-blue")
-            .addClass(profit > 0 ? "is-pos" : profit < 0 ? "is-neg" : "is-blue");
+            .text((profit > 0 ? "+" : "") + String(profit));
         $("#myStatWins").text(String(wins));
         $("#myStatLosses").text(String(losses));
         $("#myStatWinRate").text(String(winRate) + "%");
+        $("#myStatWinBarFill").css("width", Math.max(0, Math.min(100, winRate)) + "%");
         $("#myStatWagered").text(String(wagered));
         $("#myStatMatches").text(String(matches));
 
@@ -1721,7 +2935,7 @@
             function updateCardDisplay(curState) {
                 var info = getVariantValueInfo(pet, curState);
                 if (info) {
-                    valEl.removeClass("is-na").text(formatValue(info.value) + " Val");
+                    valEl.removeClass("is-na").html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(info.value))) + '</span>');
                 } else {
                     valEl.addClass("is-na").text("N/A");
                 }
@@ -2330,8 +3544,14 @@
                 var body = $("<div class=\"inv-card-body\"></div>");
                 var info = $("<div class=\"inv-card-info\"></div>");
                 info.append($("<div class=\"inv-card-name\"></div>").text(shortName));
-                info.append($("<div class=\"inv-card-value\"></div>").text(formatValue(item.value) + " Value"));
+                info.append($('<div class="inv-card-value"></div>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(item.value))) + '</span>'));
                 var actions = $("<div class=\"inv-card-actions\"></div>");
+                var gwBtn = $('<button type="button" class="btn-secondary inv-action-btn inv-gw-btn"></button>')
+                    .html('<svg width="14" height="14" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ffffff" d="M4 2h3v3H4zM9 2h3v3H9zM2 5h12v2H2zM3 7h10v7H3z"/><rect x="7" y="5" width="2" height="9" fill="#087bff"/><rect x="3" y="9" width="10" height="2" fill="#087bff"/></svg><span>Giveaway</span>')
+                    .on("click", function() {
+                        startGiveaway(item);
+                    });
+                actions.append(gwBtn);
                 actions.append(
                     $("<a href=\"https://discord.gg/T3YEf7SDA7\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"btn-primary inv-action-btn\">Withdraw</a>")
                 );
@@ -2384,6 +3604,7 @@
         syncSocketAuth(null);
         currentUser = null;
         publicmatches = true;
+        myOpenMatchCount = 0;
         closeAccountMenu();
         document.body.classList.remove("is-owner");
         $("#matchbtn").text("My Matches");
@@ -2491,9 +3712,11 @@
             } else {
                 loadMatches();
             }
+            markInitialLoadPart("session");
         })
         .catch(function() {
             loadMatches();
+            markInitialLoadPart("session");
         });
     }
 
@@ -2544,6 +3767,20 @@
         if (msg.id) {
             if (renderedChatIds.has(msg.id)) return;
             renderedChatIds.add(msg.id);
+        }
+        var container = $('#chatcontainer');
+        if (msg.giveaway && typeof msg.giveaway.id === "number") {
+            var g = msg.giveaway;
+            var hostName = g.starterUsername || msg.displayname || "Player";
+            var gwNotice = $('<div class="chatline chat-gw-notice"></div>');
+            if (msg.id) gwNotice.attr("data-chat-id", msg.id);
+            gwNotice.append($('<span class="chat-gw-notice-icon"></span>').html('<svg width="14" height="14" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#087bff" d="M3 8h10v6H3V8z"/><path fill="#38bdf8" d="M2 5h12v3H2V5z"/><rect x="7" y="5" width="2" height="9" fill="#ffffff"/></svg>'));
+            var gwText = $('<span class="chat-gw-notice-text"></span>').text(hostName + " dropped " + formatShortPetName(g.item ? g.item.name : "Pet") + " ");
+            gwText.append($('<span class="chat-gw-notice-val"></span>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(g.item ? g.item.value : 0))) + '</span>'));
+            gwNotice.append(gwText);
+            container.append(gwNotice);
+            container.scrollTop(container.prop("scrollHeight"));
+            return;
         }
         var displayname = msg.displayname || "";
         var rank = msg.rank;
@@ -2598,7 +3835,6 @@
         text.append(nameEl);
         text.append($("<div class='msg'></div>").text(textContent));
         element.append(text);
-        var container = $('#chatcontainer');
         container.append(element);
         container.scrollTop(container.prop("scrollHeight"));
     }
@@ -3003,11 +4239,13 @@
     
     socket.on("delete game", function(data) {
         $("#game" + data).not(".mymatch-completed").remove();
+        updateCfLimitBadge();
     });
 
     socket.on("new game", function(data) {
         if (typeof gamesavail !== 'undefined' && gamesavail && data && typeof data === 'object') {
             upsertMatchRow(data);
+            updateCfLimitBadge();
         }
     });
 
@@ -3017,24 +4255,72 @@
         }
     });
 
+    socket.on("jackpot state", function(data) {
+        if (!data) return;
+        if (data.current) {
+            renderJackpotState(data.current);
+        }
+        if (Array.isArray(data.history)) {
+            renderJackpotHistory(data.history);
+        }
+    });
+
+    socket.on("jackpot spinning", function(data) {
+        if (!data || !data.round) return;
+        $("#jpWinnerBanner").addClass("hidden").empty();
+        renderJackpotState(data.round);
+        animateJackpotWheelTo(data.round, data.spinDurationMs || 6000);
+    });
+
+    socket.on("jackpot completed", function(data) {
+        if (!data || !data.round) return;
+        var r = data.round;
+        var banner = $("#jpWinnerBanner");
+        banner.text("Winner: " + (r.winnerUsername || "Player") + " won " + formatValue(r.totalValue) + " Val (" + (Number(r.winnerChancePct) || 0).toFixed(2) + "% chance)!");
+        banner.removeClass("hidden");
+        if (currentUser && Number(r.winnerId) === Number(currentUser.userId)) {
+            restoreSession(true);
+            if (!$("#jackpotView").hasClass("hidden")) {
+                Swal.fire({
+                    title: "Jackpot Winner!",
+                    text: "You won the " + formatValue(r.totalValue) + " Val pot!",
+                    icon: "success"
+                });
+            }
+        }
+        setTimeout(function() {
+            banner.addClass("hidden");
+        }, 12000);
+    });
+
     socket.on("update giveaway joined", function(data) {
         if (data && typeof data.giveawayId === 'number') {
-            $("#giveaway" + data.giveawayId + " .numplayers").text((Number(data.participantsCount) || 0) + " Joined");
+            var targetGw = activeGiveaways.find(function(x) { return x.id === data.giveawayId; });
+            if (targetGw) {
+                targetGw.participantsCount = Number(data.participantsCount) || 0;
+            }
+            $(".chat-gw-dock-card[data-gw-id='" + data.giveawayId + "'] .chat-gw-dock-joined").text((Number(data.participantsCount) || 0) + " in");
         }
     });
 
     socket.on("giveaway ended", function(data) {
         if (!data || typeof data.giveawayId !== 'number') return;
-        var sel = "#giveawayTimer" + data.giveawayId;
-        if (giveawayTimers[sel]) {
-            clearInterval(giveawayTimers[sel]);
-            delete giveawayTimers[sel];
+        var dockSel = "#chatGwDockTimer" + data.giveawayId;
+        if (giveawayTimers[dockSel]) {
+            clearInterval(giveawayTimers[dockSel]);
+            delete giveawayTimers[dockSel];
         }
-        $(sel).text(data.refunded ? "Ended (Refunded)" : ("Winner: " + (data.winnerUsername || "")));
-        $("#giveaway" + data.giveawayId + " .giveaway-join-btn").prop("disabled", true);
+        var endedText = data.refunded ? "Refunded" : ("Won: " + (data.winnerUsername || ""));
+        var endedGw = activeGiveaways.find(function(x) { return x.id === data.giveawayId; });
+        if (endedGw) {
+            endedGw.status = "ended";
+            endedGw.endedText = endedText;
+            renderChatGiveawayDock();
+        }
         setTimeout(function() {
-            $("#giveaway" + data.giveawayId).remove();
-        }, 12000);
+            activeGiveaways = activeGiveaways.filter(function(x) { return x.id !== data.giveawayId; });
+            renderChatGiveawayDock();
+        }, 8000);
     });
 
     socket.on("giveaway win", function(data) {
@@ -3069,6 +4355,13 @@
         );
 
         $("#game" + data["game_id"]).remove();
+        updateCfLimitBadge();
+        if (data.match) {
+            cfHistoryCache = [data.match].concat(cfHistoryCache.filter(function(x) { return x && x.id !== data.match.id; }));
+            if (!$("#homeView").hasClass("hidden") && !$("#homeTabHistory").hasClass("hidden")) {
+                renderCfHistoryList();
+            }
+        }
 
         if (isParticipant) {
             var landedHeads = Number(data["winner_side"]) === 1;

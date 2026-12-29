@@ -27,11 +27,11 @@ export default defineConfig(() => {
           }
           // Copy root img/ and js/ folders into dist so icon image URLs
           // and legacy scripts (jquery, sweetalert, textFit) resolve in production.
-          if (fs.existsSync(path.resolve(__dirname, 'img'))) {
-            fs.cpSync(path.resolve(__dirname, 'img'), path.resolve(distDir, 'img'), {recursive: true, force: true});
+          if (fs.existsSync(path.resolve(import.meta.dirname, 'img'))) {
+            fs.cpSync(path.resolve(import.meta.dirname, 'img'), path.resolve(distDir, 'img'), {recursive: true, force: true});
           }
-          if (fs.existsSync(path.resolve(__dirname, 'js'))) {
-            fs.cpSync(path.resolve(__dirname, 'js'), path.resolve(distDir, 'js'), {recursive: true, force: true});
+          if (fs.existsSync(path.resolve(import.meta.dirname, 'js'))) {
+            fs.cpSync(path.resolve(import.meta.dirname, 'js'), path.resolve(distDir, 'js'), {recursive: true, force: true});
           }
         },
       },
@@ -48,6 +48,9 @@ export default defineConfig(() => {
       },
     },
     server: {
+      host: '0.0.0.0',
+      port: 3000,
+      allowedHosts: true as const,
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

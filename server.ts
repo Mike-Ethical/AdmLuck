@@ -52,10 +52,12 @@ const ALLOWED_ITEM_IMAGE_REGEX = /^https:\/\/static\.amvgg\.com\/items\/[a-zA-Z0
 const AMVGG_SYNC_TTL_MS = 6 * 60 * 60 * 1000;
 const AMVGG_VALUES_UNIT = 'ridePotionStraightV3';
 const DEFAULT_RIDE_POTION_MULTIPLIER = 143;
-const GIVEAWAY_DURATION_MS = 2 * 60 * 1000;
+const DEFAULT_GIVEAWAY_DURATION_MS = 2 * 60 * 1000;
+const MIN_GIVEAWAY_DURATION_MS = 60 * 1000;
+const MAX_GIVEAWAY_DURATION_MS = 24 * 60 * 60 * 1000;
 
 const OWNER_USER_IDS = new Set<number>([1217156548]); // pinkisnotsus_lol
-const MAX_MY_MATCH_HISTORY = 5;
+const MAX_OPEN_MATCHES_PER_USER = 5;
 
 function resolveDataDir(): string {
   const fallbackDir = path.resolve(__dirname, '.data');
@@ -89,8 +91,12 @@ const CHAT_FILE = path.join(DATA_DIR, 'chat.json');
 const VALUES_FILE = path.join(DATA_DIR, 'values.json');
 const MATCHES_FILE = path.join(DATA_DIR, 'matches.json');
 const GIVEAWAYS_FILE = path.join(DATA_DIR, 'giveaways.json');
+const JACKPOT_FILE = path.join(DATA_DIR, 'jackpot.json');
 const AUDIT_FILE = path.join(DATA_DIR, 'audit.json');
 const STATS_FILE = path.join(DATA_DIR, 'stats.json');
+const JACKPOT_COUNTDOWN_MS = 2 * 60 * 1000;
+const JACKPOT_SPIN_DURATION_MS = 6000;
+const JACKPOT_HISTORY_LIMIT = 50;
 const CHAT_HISTORY_LIMIT = 50;
 const AUDIT_HISTORY_LIMIT = 500;
 const CHAT_COOLDOWN_MS = 700;
@@ -157,6 +163,59 @@ interface StoredGiveaway {
   winnerUsername?: string;
   createdAt: number;
   endsAt: number;
+  durationMs?: number;
+}
+
+interface ChatGiveawayPayload {
+  id: number;
+  starterId: number;
+  starterUsername: string;
+  starterAvatarUrl: string;
+  item: InventoryItem;
+  participantIds: number[];
+  participantsCount: number;
+  status: 'open' | 'ended';
+  winnerId?: number;
+  winnerUsername?: string;
+  createdAt: number;
+  endsAt: number;
+  durationMs: number;
+}
+
+interface JackpotEntry {
+  entryId: string;
+  userId: number;
+  username: string;
+  avatarUrl: string;
+  item: InventoryItem;
+  value: number;
+  color: string;
+  joinedAt: number;
+  ticketStart: number;
+  ticketEnd: number;
+  chancePct: number;
+}
+
+interface JackpotRound {
+  id: number;
+  status: 'open' | 'countdown' | 'spinning' | 'completed';
+  entries: JackpotEntry[];
+  totalValue: number;
+  createdAt: number;
+  countdownEndsAt: number | null;
+  spinningStartedAt: number | null;
+  completedAt: number | null;
+  serverSeed: string;
+  serverSeedHash: string;
+  clientSeed: string;
+  nonce: number;
+  winningTicketPct: number | null;
+  winningRollValue: number | null;
+  winnerId?: number;
+  winnerUsername?: string;
+  winnerAvatarUrl?: string;
+  winnerEntryId?: string;
+  winnerChancePct?: number;
 }
 
 interface ChatMessage {
@@ -167,6 +226,7 @@ interface ChatMessage {
   thumbnail: string;
   message: string;
   timestamp: number;
+  giveaway?: ChatGiveawayPayload;
 }
 
 interface PendingVerification {
@@ -212,7 +272,15 @@ interface StoredSession {
 interface SiteStats {
   totalMatches: number;
   totalValueFlipped: number;
+  leaderboardRewardsEndsAt?: number;
 }
+
+const LEADERBOARD_REWARD_PERIOD_MS = 14 * 24 * 60 * 60 * 1000;
+const LEADERBOARD_REWARDS: Record<number, number> = {
+  1: 40,
+  2: 25,
+  3: 15,
+};
 
 type AuditCategory = 'match' | 'giveaway' | 'tip' | 'admin' | 'auth' | 'security' | 'chat';
 
@@ -244,7 +312,131 @@ const matchesStore = new Map<number, StoredMatch>();
 let nextMatchId = 1;
 const giveawaysStore = new Map<number, StoredGiveaway>();
 let nextGiveawayId = 1;
-const siteStats: SiteStats = { totalMatches: 0, totalValueFlipped: 0 };
+const JACKPOT_COLORS = [
+  '#3b82f6',
+  '#f59e0b',
+  '#10b981',
+  '#ec4899',
+  '#8b5cf6',
+  '#06b6d4',
+  '#ef4444',
+  '#84cc16',
+  '#f97316',
+  '#14b8a6',
+];
+let nextJackpotRoundId = 1;
+let currentJackpotRound: JackpotRound | null = null;
+const jackpotHistory: JackpotRound[] = [];
+let jackpotCountdownTimer: NodeJS.Timeout | null = null;
+let jackpotFinalizeTimer: NodeJS.Timeout | null = null;
+
+function createFreshJackpotRound(): JackpotRound {
+  const serverSeed = crypto.randomBytes(32).toString('hex');
+  const serverSeedHash = crypto.createHash('sha256').update(serverSeed).digest('hex');
+  const id = nextJackpotRoundId++;
+  return {
+    id,
+    status: 'open',
+    entries: [],
+    totalValue: 0,
+    createdAt: Date.now(),
+    countdownEndsAt: null,
+    spinningStartedAt: null,
+    completedAt: null,
+    serverSeed,
+    serverSeedHash,
+    clientSeed: `admluck-jackpot-round-${id}`,
+    nonce: 0,
+    winningTicketPct: null,
+    winningRollValue: null,
+  };
+}
+
+function recalcJackpotChances(round: JackpotRound) {
+  let total = 0;
+  for (const e of round.entries) {
+    total += Math.max(0, Number(e.value) || 0);
+  }
+  round.totalValue = total;
+  let running = 0;
+  for (const e of round.entries) {
+    const val = Math.max(0, Number(e.value) || 0);
+    const pct = total > 0 ? (val / total) * 100 : 0;
+    e.ticketStart = Number(running.toFixed(6));
+    running += pct;
+    e.ticketEnd = Number(running.toFixed(6));
+    e.chancePct = Number(pct.toFixed(4));
+  }
+  if (round.entries.length > 0) {
+    round.entries[round.entries.length - 1].ticketEnd = 100;
+  }
+}
+
+function buildJackpotClientSeed(round: JackpotRound): string {
+  const summary = round.entries
+    .map((e) => `${e.userId}:${e.item.id}:${e.value}`)
+    .join('|');
+  return crypto
+    .createHash('sha256')
+    .update(`admluck-jp-${round.id}|${summary}`)
+    .digest('hex')
+    .slice(0, 24);
+}
+
+function countUniqueJackpotPlayers(round: JackpotRound): number {
+  const ids = new Set<number>();
+  for (const e of round.entries) {
+    ids.add(e.userId);
+  }
+  return ids.size;
+}
+
+function sanitizeJackpotRoundForClient(round: JackpotRound) {
+  const revealSeed = round.status === 'spinning' || round.status === 'completed';
+  const uniquePlayers = countUniqueJackpotPlayers(round);
+  return {
+    id: round.id,
+    status: round.status,
+    entries: round.entries,
+    uniquePlayers,
+    totalValue: round.totalValue,
+    createdAt: round.createdAt,
+    countdownEndsAt: round.countdownEndsAt,
+    spinningStartedAt: round.spinningStartedAt,
+    completedAt: round.completedAt,
+    serverSeedHash: round.serverSeedHash,
+    serverSeed: revealSeed ? round.serverSeed : null,
+    clientSeed: round.clientSeed,
+    nonce: round.nonce,
+    winningTicketPct: revealSeed ? round.winningTicketPct : null,
+    winningRollValue: revealSeed ? round.winningRollValue : null,
+    winnerId: revealSeed ? round.winnerId : undefined,
+    winnerUsername: revealSeed ? round.winnerUsername : undefined,
+    winnerAvatarUrl: revealSeed ? round.winnerAvatarUrl : undefined,
+    winnerEntryId: revealSeed ? round.winnerEntryId : undefined,
+    winnerChancePct: revealSeed ? round.winnerChancePct : undefined,
+    spinDurationMs: JACKPOT_SPIN_DURATION_MS,
+    countdownDurationMs: JACKPOT_COUNTDOWN_MS,
+  };
+}
+
+function persistJackpot() {
+  try {
+    writeJsonAtomic(JACKPOT_FILE, {
+      nextJackpotRoundId,
+      current: currentJackpotRound,
+      history: jackpotHistory.slice(0, JACKPOT_HISTORY_LIMIT),
+    });
+  } catch (err) {
+    console.error('Failed to persist jackpot store:', err);
+  }
+}
+
+const siteStats: SiteStats = {
+  totalMatches: 0,
+  totalValueFlipped: 0,
+  leaderboardRewardsEndsAt: Date.now() + LEADERBOARD_REWARD_PERIOD_MS,
+};
 const rateLimits = new Map<string, { count: number; resetAt: number }>();
 const lastTipAtByUser = new Map<number, number>();
 const TIP_COOLDOWN_MS = 3000;
@@ -457,9 +649,6 @@ function loadPersistentStores() {
             }
           }
         }
-        if (pruneOldCompletedMatches()) {
-          persistMatches();
-        }
       }
     }
   } catch (err) {
@@ -481,6 +670,38 @@ function loadPersistentStores() {
     }
   } catch (err) {
     console.error('Failed to load giveaways store:', err);
+  }
+  try {
+    if (fs.existsSync(JACKPOT_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(JACKPOT_FILE, 'utf-8')) as {
+        nextJackpotRoundId?: number;
+        current?: JackpotRound | null;
+        history?: JackpotRound[];
+      };
+      if (typeof raw.nextJackpotRoundId === 'number' && raw.nextJackpotRoundId >= 1) {
+        nextJackpotRoundId = Math.floor(raw.nextJackpotRoundId);
+      }
+      if (Array.isArray(raw.history)) {
+        jackpotHistory.push(
+          ...raw.history.filter((r) => r && typeof r.id === 'number').slice(0, JACKPOT_HISTORY_LIMIT)
+        );
+      }
+      if (raw.current && typeof raw.current.id === 'number') {
+        currentJackpotRound = raw.current;
+        if (currentJackpotRound.id >= nextJackpotRoundId) {
+          nextJackpotRoundId = currentJackpotRound.id + 1;
+        }
+      }
+    }
+    if (!currentJackpotRound) {
+      currentJackpotRound = createFreshJackpotRound();
+      persistJackpot();
+    }
+  } catch (err) {
+    console.error('Failed to load jackpot store:', err);
+    if (!currentJackpotRound) {
+      currentJackpotRound = createFreshJackpotRound();
+    }
   }
   try {
     if (fs.existsSync(AUDIT_FILE)) {
@@ -505,7 +726,18 @@ function loadPersistentStores() {
       if (typeof raw.totalValueFlipped === 'number' && Number.isFinite(raw.totalValueFlipped)) {
         siteStats.totalValueFlipped = Math.max(0, Math.floor(raw.totalValueFlipped));
       }
+      if (
+        typeof raw.leaderboardRewardsEndsAt === 'number' &&
+        Number.isFinite(raw.leaderboardRewardsEndsAt) &&
+        raw.leaderboardRewardsEndsAt > Date.now()
+      ) {
+        siteStats.leaderboardRewardsEndsAt = Math.floor(raw.leaderboardRewardsEndsAt);
+      } else {
+        siteStats.leaderboardRewardsEndsAt = Date.now() + LEADERBOARD_REWARD_PERIOD_MS;
+        persistStats();
+      }
     } else {
+      siteStats.leaderboardRewardsEndsAt = Date.now() + LEADERBOARD_REWARD_PERIOD_MS;
       // Seed site stats & user leaderboard totals from currently persisted completed matches if stats.json doesn't exist yet
       let completedCount = 0;
       let flippedTotal = 0;
@@ -539,15 +771,28 @@ function loadPersistentStores() {
       if (completedCount > 0) {
         siteStats.totalMatches = completedCount;
         siteStats.totalValueFlipped = flippedTotal;
-        persistStats();
         if (updatedUsersFromMatches) {
           persistUsers();
         }
       }
+      persistStats();
     }
   } catch (err) {
     console.error('Failed to load site stats:', err);
   }
+}
+
+function ensureLeaderboardRewardCycle(): number {
+  const now = Date.now();
+  if (
+    typeof siteStats.leaderboardRewardsEndsAt !== 'number' ||
+    !Number.isFinite(siteStats.leaderboardRewardsEndsAt) ||
+    siteStats.leaderboardRewardsEndsAt <= now
+  ) {
+    siteStats.leaderboardRewardsEndsAt = now + LEADERBOARD_REWARD_PERIOD_MS;
+    persistStats();
+  }
+  return siteStats.leaderboardRewardsEndsAt;
 }
 
 function persistStats() {
@@ -655,34 +900,14 @@ function persistMatches() {
   }
 }
 
-function pruneOldCompletedMatches(): boolean {
-  const completed = Array.from(matchesStore.values())
-    .filter((m) => m.status === 'completed')
-    .sort((a, b) => (b.completedAt || b.createdAt) - (a.completedAt || a.createdAt) || b.id - a.id);
-
-  const countPerUser = new Map<number, number>();
-  let removedAny = false;
-
-  for (const m of completed) {
-    const starterNeeds = m.starterId > 0 && (countPerUser.get(m.starterId) || 0) < MAX_MY_MATCH_HISTORY;
-    const playerId = typeof m.playerId === 'number' ? m.playerId : 0;
-    const playerNeeds =
-      playerId > 0 && playerId !== m.starterId && (countPerUser.get(playerId) || 0) < MAX_MY_MATCH_HISTORY;
-
-    if (starterNeeds || playerNeeds) {
-      if (starterNeeds) {
-        countPerUser.set(m.starterId, (countPerUser.get(m.starterId) || 0) + 1);
-      }
-      if (playerNeeds) {
-        countPerUser.set(playerId, (countPerUser.get(playerId) || 0) + 1);
-      }
-    } else {
-      matchesStore.delete(m.id);
-      removedAny = true;
+function countUserOpenMatches(userId: number): number {
+  let count = 0;
+  for (const m of matchesStore.values()) {
+    if (m.status === 'open' && m.starterId === userId) {
+      count += 1;
     }
   }
-
-  return removedAny;
+  return count;
 }
 
 function persistGiveaways() {
@@ -2419,25 +2644,54 @@ async function startServer() {
     }
   });
 
-  app.get('/api/leaderboard', (_req: Request, res: Response) => {
+  app.get('/api/leaderboard', (req: Request, res: Response) => {
+    const sortByRaw = typeof req.query.sort === 'string' ? req.query.sort.trim().toLowerCase() : 'wagered';
+    const sortBy = sortByRaw === 'profit' || sortByRaw === 'wins' ? sortByRaw : 'wagered';
+
     const entries = Array.from(usersStore.values())
       .filter((u) => !(u.banned && !isOwnerUser(u.userId)))
-      .map((u) => ({
-        userId: u.userId,
-        username: u.username,
-        displayName: u.displayName || u.username,
-        avatarUrl: u.avatarUrl,
-        isOwner: isOwnerUser(u.userId),
-        totalWagered: roundValue(u.totalWagered || 0),
-        wins: Math.max(0, Math.floor(u.wins || 0)),
-        matchesPlayed: Math.max(0, Math.floor(u.matchesPlayed || 0)),
-        profit: roundValue(u.profit || 0),
-      }))
+      .map((u) => {
+        const wins = Math.max(0, Math.floor(u.wins || 0));
+        const matchesPlayed = Math.max(wins, Math.floor(u.matchesPlayed || 0));
+        const losses = Math.max(0, matchesPlayed - wins);
+        const winRate = matchesPlayed > 0 ? Math.round((wins / matchesPlayed) * 100) : 0;
+        return {
+          userId: u.userId,
+          username: u.username,
+          displayName: u.displayName || u.username,
+          avatarUrl: ALLOWED_AVATAR_HOST_REGEX.test(u.avatarUrl) ? u.avatarUrl : '',
+          isOwner: isOwnerUser(u.userId),
+          totalWagered: roundValue(u.totalWagered || 0),
+          wins,
+          losses,
+          matchesPlayed,
+          winRate,
+          profit: roundValue(u.profit || 0),
+        };
+      })
       .filter((e) => e.totalWagered > 0 || e.wins > 0 || e.matchesPlayed > 0)
-      .sort((a, b) => b.totalWagered - a.totalWagered || b.profit - a.profit || b.wins - a.wins)
-      .slice(0, 25);
+      .sort((a, b) => {
+        if (sortBy === 'profit') {
+          return b.profit - a.profit || b.totalWagered - a.totalWagered || b.wins - a.wins;
+        }
+        if (sortBy === 'wins') {
+          return b.wins - a.wins || b.winRate - a.winRate || b.totalWagered - a.totalWagered;
+        }
+        return b.totalWagered - a.totalWagered || b.profit - a.profit || b.wins - a.wins;
+      })
+      .slice(0, 50)
+      .map((entry, idx) => ({
+        ...entry,
+        rewardValue: LEADERBOARD_REWARDS[idx + 1] || 0,
+      }));
 
-    res.status(200).json({ leaderboard: entries });
+    const rewardsEndsAt = ensureLeaderboardRewardCycle();
+    res.status(200).json({
+      leaderboard: entries,
+      sort: sortBy,
+      rewards: LEADERBOARD_REWARDS,
+      rewardsEndsAt,
+    });
   });
 
   let getOnlineCount: () => number = () => 0;
@@ -2533,6 +2787,17 @@ async function startServer() {
   }
 
   function sanitizeMatchForClient(m: StoredMatch) {
+    let winnerUsername: string | undefined;
+    let winnerAvatarUrl: string | undefined;
+    let winnerSideLabel: 'Heads' | 'Tails' | undefined;
+    if (m.status === 'completed' && (m.winnerSide === 0 || m.winnerSide === 1)) {
+      winnerSideLabel = m.winnerSide === 1 ? 'Heads' : 'Tails';
+      const starterWon = m.winnerId === m.starterId || (m.winnerId === undefined && m.winnerSide === m.starterSide);
+      winnerUsername = starterWon ? m.starterUsername : (m.playerUsername || 'Player');
+      const rawWinnerAv = starterWon ? m.starterAvatarUrl : (m.playerAvatarUrl || '');
+      winnerAvatarUrl = ALLOWED_AVATAR_HOST_REGEX.test(rawWinnerAv) ? rawWinnerAv : '';
+    }
+    const potValue = roundValue((Number(m.starterValue) || 0) + (Number(m.playerValue) || 0));
     return {
       id: m.id,
       starterId: m.starterId,
@@ -2550,7 +2815,11 @@ async function startServer() {
       playerItems: m.playerItems,
       playerValue: m.playerValue,
       winnerSide: m.winnerSide,
+      winnerSideLabel,
       winnerId: m.winnerId,
+      winnerUsername,
+      winnerAvatarUrl,
+      potValue,
       createdAt: m.createdAt,
       completedAt: m.completedAt,
     };
@@ -2570,11 +2839,24 @@ async function startServer() {
               (m.starterId === authUser.userId || m.playerId === authUser.userId)
           )
           .sort((a, b) => (b.completedAt || b.createdAt) - (a.completedAt || a.createdAt) || b.id - a.id)
-          .slice(0, MAX_MY_MATCH_HISTORY)
       : [];
 
     res.status(200).json({
       matches: [...openMatches, ...completedMatches].map(sanitizeMatchForClient),
+      maxOpenMatches: MAX_OPEN_MATCHES_PER_USER,
+      myOpenMatchesCount: authUser ? countUserOpenMatches(authUser.userId) : 0,
+    });
+  });
+
+  app.get('/api/matches/history', (_req: Request, res: Response) => {
+    const ended = Array.from(matchesStore.values())
+      .filter((m) => m.status === 'completed')
+      .sort((a, b) => (b.completedAt || b.createdAt) - (a.completedAt || a.createdAt) || b.id - a.id)
+      .map(sanitizeMatchForClient);
+
+    res.status(200).json({
+      history: ended,
+      total: ended.length,
     });
   });
 
@@ -2621,6 +2903,14 @@ async function startServer() {
       const freshUser = usersStore.get(user.userId);
       if (!freshUser || (freshUser.banned && !isOwnerUser(freshUser.userId))) {
         return { error: 'Account unavailable.', status: 403 as const };
+      }
+
+      const activeOpenCount = countUserOpenMatches(freshUser.userId);
+      if (activeOpenCount >= MAX_OPEN_MATCHES_PER_USER) {
+        return {
+          error: `You can only have ${MAX_OPEN_MATCHES_PER_USER} open coinflips at a time. Cancel or wait for one to finish first.`,
+          status: 400 as const,
+        };
       }
 
       const selectedItems: InventoryItem[] = [];
@@ -2694,6 +2984,8 @@ async function startServer() {
       status: 'ok',
       match: safeMatch,
       user: sanitizeUser(outcome.user),
+      myOpenMatchesCount: countUserOpenMatches(outcome.user.userId),
+      maxOpenMatches: MAX_OPEN_MATCHES_PER_USER,
     });
   });
 
@@ -2753,6 +3045,8 @@ async function startServer() {
     res.status(200).json({
       status: 'ok',
       user: sanitizeUser(outcome.user),
+      myOpenMatchesCount: countUserOpenMatches(outcome.user.userId),
+      maxOpenMatches: MAX_OPEN_MATCHES_PER_USER,
     });
   });
 
@@ -2972,7 +3266,6 @@ async function startServer() {
         usersStore.set(starter.userId, starter);
         usersStore.set(joiner.userId, joiner);
         matchesStore.set(match.id, match);
-        pruneOldCompletedMatches();
         persistUsers();
         persistMatches();
         persistStats();
@@ -3011,7 +3304,7 @@ async function startServer() {
     });
   });
 
-  function sanitizeGiveawayForClient(g: StoredGiveaway) {
+  function sanitizeGiveawayForClient(g: StoredGiveaway): ChatGiveawayPayload {
     return {
       id: g.id,
       starterId: g.starterId,
@@ -3025,7 +3318,22 @@ async function startServer() {
       winnerUsername: g.winnerUsername,
       createdAt: g.createdAt,
       endsAt: g.endsAt,
+      durationMs: g.durationMs || Math.max(0, g.endsAt - g.createdAt),
     };
+  }
+
+  function syncChatGiveawayState(g: StoredGiveaway) {
+    const safe = sanitizeGiveawayForClient(g);
+    let updated = false;
+    for (const msg of chatHistory) {
+      if (msg.giveaway && msg.giveaway.id === g.id) {
+        msg.giveaway = safe;
+        updated = true;
+      }
+    }
+    if (updated) {
+      persistChatHistory();
+    }
   }
 
   async function finalizeGiveaway(giveawayId: number) {
@@ -3097,6 +3405,7 @@ async function startServer() {
     });
 
     if (!result) return;
+    syncChatGiveawayState(result.giveaway);
     if (result.refunded) {
       emitMatchSocket('giveaway ended', {
         giveawayId: result.giveaway.id,
@@ -3138,6 +3447,314 @@ async function startServer() {
     res.status(200).json({ giveaways: openGiveaways });
   });
 
+  // --- Provably Fair Jackpot Game Mode ---
+  function clearJackpotTimers() {
+    if (jackpotCountdownTimer) {
+      clearTimeout(jackpotCountdownTimer);
+      jackpotCountdownTimer = null;
+    }
+    if (jackpotFinalizeTimer) {
+      clearTimeout(jackpotFinalizeTimer);
+      jackpotFinalizeTimer = null;
+    }
+  }
+
+  function scheduleJackpotCountdown(round: JackpotRound) {
+    if (jackpotCountdownTimer) {
+      clearTimeout(jackpotCountdownTimer);
+      jackpotCountdownTimer = null;
+    }
+    if (round.status !== 'countdown' || !round.countdownEndsAt) return;
+    const delay = Math.max(0, round.countdownEndsAt - Date.now());
+    jackpotCountdownTimer = setTimeout(() => {
+      void spinJackpotRound(round.id);
+    }, delay);
+  }
+
+  async function finalizeJackpotRound(roundId: number) {
+    const result = await withLocks(['jackpot'], () => {
+      const round = currentJackpotRound;
+      if (!round || round.id !== roundId || round.status !== 'spinning') return null;
+
+      const winnerId = round.winnerId || 0;
+      const allItems = round.entries.map((e) => e.item);
+      const totalPot = round.totalValue;
+      const now = Date.now();
+      const timeLabel = new Date(now).toISOString().slice(0, 16).replace('T', ' ');
+
+      // Track each player's total wagered in this round
+      const wageredByUser = new Map<number, number>();
+      for (const e of round.entries) {
+        wageredByUser.set(e.userId, (wageredByUser.get(e.userId) || 0) + e.value);
+      }
+
+      for (const [uid, wagered] of wageredByUser.entries()) {
+        const u = usersStore.get(uid);
+        if (!u) continue;
+        u.matchesPlayed = (u.matchesPlayed || 0) + 1;
+        u.totalWagered = roundValue((u.totalWagered || 0) + wagered);
+        if (uid === winnerId) {
+          const netGain = roundValue(totalPot - wagered);
+          u.wins = (u.wins || 0) + 1;
+          u.profit = roundValue((u.profit || 0) + netGain);
+          u.inventory = dedupeInventoryItems([...u.inventory, ...allItems]);
+          u.history.unshift({
+            timestamp: timeLabel,
+            text: `Won Jackpot #${round.id} (${roundValue(totalPot)} Val pot, ${allItems.length} pets)`,
+          });
+        } else {
+          u.profit = roundValue((u.profit || 0) - wagered);
+          u.history.unshift({
+            timestamp: timeLabel,
+            text: `Lost Jackpot #${round.id} (-${roundValue(wagered)} Val)`,
+          });
+        }
+        u.history = u.history.slice(0, 50);
+        u.updatedAt = now;
+        usersStore.set(uid, u);
+      }
+      persistUsers();
+
+      round.status = 'completed';
+      round.completedAt = now;
+      siteStats.totalMatches += 1;
+      siteStats.totalValueFlipped = roundValue(siteStats.totalValueFlipped + totalPot);
+      persistStats();
+
+      jackpotHistory.unshift({ ...round, entries: [...round.entries] });
+      if (jackpotHistory.length > JACKPOT_HISTORY_LIMIT) {
+        jackpotHistory.splice(JACKPOT_HISTORY_LIMIT);
+      }
+
+      const finishedRound = sanitizeJackpotRoundForClient(round);
+      recordAudit(
+        'match',
+        winnerId,
+        round.winnerUsername || 'Player',
+        `Jackpot #${round.id} won`,
+        `${roundValue(totalPot)} Val pot (${(round.winnerChancePct || 0).toFixed(2)}% chance, ticket ${(round.winningTicketPct || 0).toFixed(4)}%)`
+      );
+
+      currentJackpotRound = createFreshJackpotRound();
+      persistJackpot();
+      return {
+        finishedRound,
+        nextRound: sanitizeJackpotRoundForClient(currentJackpotRound),
+        winnerId,
+        winnerUsername: round.winnerUsername || 'Player',
+        totalPot,
+      };
+    });
+
+    if (!result) return;
+    emitMatchSocket('jackpot completed', {
+      round: result.finishedRound,
+      nextRound: result.nextRound,
+    });
+    emitMatchSocket('jackpot state', {
+      current: result.nextRound,
+      history: jackpotHistory.slice(0, 20).map(sanitizeJackpotRoundForClient),
+    });
+  }
+
+  async function spinJackpotRound(roundId: number) {
+    const spinPayload = await withLocks(['jackpot'], () => {
+      const round = currentJackpotRound;
+      if (!round || round.id !== roundId || round.status !== 'countdown') return null;
+      if (countUniqueJackpotPlayers(round) < 2 || round.totalValue <= 0) {
+        round.status = 'open';
+        round.countdownEndsAt = null;
+        persistJackpot();
+        return null;
+      }
+
+      recalcJackpotChances(round);
+      round.clientSeed = buildJackpotClientSeed(round);
+      round.nonce = round.entries.length;
+      const hmac = crypto
+        .createHmac('sha256', round.serverSeed)
+        .update(`${round.clientSeed}:${round.nonce}`)
+        .digest('hex');
+      const rawInt = parseInt(hmac.slice(0, 13), 16);
+      const rollRatio = rawInt / Math.pow(2, 52); // uniform [0, 1)
+      const rollValue = rollRatio * round.totalValue;
+
+      let cumulative = 0;
+      let winningEntry = round.entries[round.entries.length - 1];
+      for (const e of round.entries) {
+        cumulative += e.value;
+        if (rollValue < cumulative) {
+          winningEntry = e;
+          break;
+        }
+      }
+
+      round.status = 'spinning';
+      round.spinningStartedAt = Date.now();
+      round.winningTicketPct = Number((rollRatio * 100).toFixed(6));
+      round.winningRollValue = Number(rollValue.toFixed(4));
+      round.winnerId = winningEntry.userId;
+      round.winnerUsername = winningEntry.username;
+      round.winnerAvatarUrl = winningEntry.avatarUrl;
+      round.winnerEntryId = winningEntry.entryId;
+      round.winnerChancePct = winningEntry.chancePct;
+      persistJackpot();
+
+      return sanitizeJackpotRoundForClient(round);
+    });
+
+    if (!spinPayload) {
+      if (currentJackpotRound) {
+        emitMatchSocket('jackpot state', {
+          current: sanitizeJackpotRoundForClient(currentJackpotRound),
+          history: jackpotHistory.slice(0, 20).map(sanitizeJackpotRoundForClient),
+        });
+      }
+      return;
+    }
+
+    emitMatchSocket('jackpot spinning', {
+      round: spinPayload,
+      spinDurationMs: JACKPOT_SPIN_DURATION_MS,
+    });
+
+    if (jackpotFinalizeTimer) {
+      clearTimeout(jackpotFinalizeTimer);
+    }
+    jackpotFinalizeTimer = setTimeout(() => {
+      void finalizeJackpotRound(roundId);
+    }, JACKPOT_SPIN_DURATION_MS);
+  }
+
+  app.get('/api/jackpot', (_req: Request, res: Response) => {
+    if (!currentJackpotRound) {
+      currentJackpotRound = createFreshJackpotRound();
+      persistJackpot();
+    }
+    res.status(200).json({
+      current: sanitizeJackpotRoundForClient(currentJackpotRound),
+      history: jackpotHistory.slice(0, 20).map(sanitizeJackpotRoundForClient),
+    });
+  });
+
+  app.post('/api/jackpot/join', async (req: Request, res: Response) => {
+    const user = getAuthenticatedUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: 'You must be logged in to join Jackpot.' });
+      return;
+    }
+    if (!checkRateLimit(`jackpot:${user.userId}`, 25)) {
+      res.status(429).json({ error: 'Too many requests. Please slow down.' });
+      return;
+    }
+
+    const itemId = typeof req.body?.itemId === 'string' ? req.body.itemId.trim() : '';
+    if (!itemId || itemId.length > 128) {
+      res.status(400).json({ error: 'Invalid pet selected.' });
+      return;
+    }
+
+    const avatarUrl = await ensureUserAvatar(user);
+    const safeAvatar = ALLOWED_AVATAR_HOST_REGEX.test(avatarUrl) ? avatarUrl : '';
+
+    const outcome = await withLocks([`user:${user.userId}`, 'jackpot'], () => {
+      const freshUser = usersStore.get(user.userId);
+      if (!freshUser || (freshUser.banned && !isOwnerUser(freshUser.userId))) {
+        return { error: 'Account unavailable.', status: 403 as const };
+      }
+
+      if (!currentJackpotRound) {
+        currentJackpotRound = createFreshJackpotRound();
+      }
+      const round = currentJackpotRound;
+      if (round.status !== 'open' && round.status !== 'countdown') {
+        return { error: 'Round is spinning right now. Join the next round!', status: 409 as const };
+      }
+
+      const idx = freshUser.inventory.findIndex((i) => i.id === itemId);
+      if (idx === -1) {
+        return { error: 'That pet is no longer in your inventory.', status: 404 as const };
+      }
+
+      const [rawItem] = freshUser.inventory.splice(idx, 1);
+      freshUser.inventory = dedupeInventoryItems(freshUser.inventory);
+      const resolvedItem = resolveCatalogItem(rawItem);
+      const petValue = Number(resolvedItem.value) || 0;
+      if (petValue <= 0) {
+        freshUser.inventory.unshift(rawItem);
+        freshUser.inventory = dedupeInventoryItems(freshUser.inventory);
+        return { error: 'Only pets with value greater than 0 can enter Jackpot.', status: 400 as const };
+      }
+
+      const existingEntry = round.entries.find((e) => e.userId === freshUser.userId);
+      const color = existingEntry
+        ? existingEntry.color
+        : JACKPOT_COLORS[countUniqueJackpotPlayers(round) % JACKPOT_COLORS.length];
+
+      const entry: JackpotEntry = {
+        entryId: `jp-${round.id}-${crypto.randomBytes(4).toString('hex')}`,
+        userId: freshUser.userId,
+        username: freshUser.username,
+        avatarUrl: safeAvatar,
+        item: resolvedItem,
+        value: petValue,
+        color,
+        joinedAt: Date.now(),
+        ticketStart: 0,
+        ticketEnd: 0,
+        chancePct: 0,
+      };
+      round.entries.push(entry);
+      recalcJackpotChances(round);
+      round.clientSeed = buildJackpotClientSeed(round);
+
+      let startedCountdown = false;
+      if (round.status === 'open' && countUniqueJackpotPlayers(round) >= 2) {
+        round.status = 'countdown';
+        round.countdownEndsAt = Date.now() + JACKPOT_COUNTDOWN_MS;
+        startedCountdown = true;
+      }
+
+      const timeLabel = new Date().toISOString().slice(0, 16).replace('T', ' ');
+      freshUser.history.unshift({
+        timestamp: timeLabel,
+        text: `Entered Jackpot #${round.id} (${resolvedItem.name}, ${petValue} Val)`,
+      });
+      freshUser.history = freshUser.history.slice(0, 50);
+      freshUser.updatedAt = Date.now();
+      usersStore.set(freshUser.userId, freshUser);
+      persistUsers();
+      persistJackpot();
+
+      return {
+        user: freshUser,
+        round,
+        startedCountdown,
+      };
+    });
+
+    if ('error' in outcome) {
+      res.status(outcome.status ?? 400).json({ error: outcome.error });
+      return;
+    }
+
+    if (outcome.startedCountdown) {
+      scheduleJackpotCountdown(outcome.round);
+    }
+
+    const safeRound = sanitizeJackpotRoundForClient(outcome.round);
+    emitMatchSocket('jackpot state', {
+      current: safeRound,
+      history: jackpotHistory.slice(0, 20).map(sanitizeJackpotRoundForClient),
+    });
+
+    res.status(200).json({
+      status: 'ok',
+      current: safeRound,
+      user: sanitizeUser(outcome.user),
+    });
+  });
+
   app.post('/api/giveaways/create', async (req: Request, res: Response) => {
     const user = getAuthenticatedUserFromRequest(req);
     if (!user) {
@@ -3153,6 +3770,23 @@ async function startServer() {
     if (!itemId || itemId.length > 128) {
       res.status(400).json({ error: 'Invalid item selected.' });
       return;
+    }
+
+    let durationMs = DEFAULT_GIVEAWAY_DURATION_MS;
+    if (req.body?.durationMs !== undefined && req.body?.durationMs !== null && req.body?.durationMs !== '') {
+      const parsedMs = Number(req.body.durationMs);
+      if (!Number.isFinite(parsedMs) || parsedMs < MIN_GIVEAWAY_DURATION_MS || parsedMs > MAX_GIVEAWAY_DURATION_MS) {
+        res.status(400).json({ error: 'Giveaway duration must be between 1 minute and 24 hours.' });
+        return;
+      }
+      durationMs = Math.floor(parsedMs);
+    } else if (req.body?.durationMinutes !== undefined && req.body?.durationMinutes !== null && req.body?.durationMinutes !== '') {
+      const parsedMins = Number(req.body.durationMinutes);
+      if (!Number.isFinite(parsedMins) || parsedMins < 1 || parsedMins > 1440) {
+        res.status(400).json({ error: 'Giveaway duration must be between 1 minute and 24 hours (1440 minutes).' });
+        return;
+      }
+      durationMs = Math.floor(parsedMins * 60 * 1000);
     }
 
     const avatarUrl = await ensureUserAvatar(user);
@@ -3174,10 +3808,14 @@ async function startServer() {
       const resolvedItem = resolveCatalogItem(rawItem);
       const now = Date.now();
       const timeLabel = new Date(now).toISOString().slice(0, 16).replace('T', ' ');
+      const durationMinsLabel = Math.max(1, Math.round(durationMs / 60000));
+      const durText = durationMinsLabel >= 60
+        ? `${(durationMinsLabel / 60).toFixed(durationMinsLabel % 60 === 0 ? 0 : 1)}h`
+        : `${durationMinsLabel}m`;
 
       freshUser.history.unshift({
         timestamp: timeLabel,
-        text: `Started giveaway (${resolvedItem.name}, ${resolvedItem.value} Value)`,
+        text: `Started ${durText} giveaway (${resolvedItem.name}, ${resolvedItem.value} Value)`,
       });
       freshUser.history = freshUser.history.slice(0, 50);
       freshUser.updatedAt = now;
@@ -3193,7 +3831,8 @@ async function startServer() {
         participants: [],
         status: 'open',
         createdAt: now,
-        endsAt: now + GIVEAWAY_DURATION_MS,
+        endsAt: now + durationMs,
+        durationMs,
       };
       giveawaysStore.set(giveaway.id, giveaway);
       persistGiveaways();
@@ -3201,7 +3840,7 @@ async function startServer() {
         'giveaway',
         freshUser.userId,
         freshUser.username,
-        `Started giveaway #${giveaway.id}`,
+        `Started ${durText} giveaway #${giveaway.id}`,
         `${resolvedItem.name} (${resolvedItem.value} Value)`
       );
       return { giveaway, user: freshUser };
@@ -3215,6 +3854,23 @@ async function startServer() {
     scheduleGiveawayTimer(outcome.giveaway);
     const safeGiveaway = sanitizeGiveawayForClient(outcome.giveaway);
     emitMatchSocket('new giveaway', safeGiveaway);
+
+    const giveawayChatMsg: ChatMessage = {
+      id: `gw-${safeGiveaway.id}-${crypto.randomBytes(4).toString('hex')}`,
+      userid: outcome.user.userId,
+      displayname: outcome.user.displayName || outcome.user.username,
+      rank: isOwnerUser(outcome.user.userId) ? 2 : 0,
+      thumbnail: safeGiveaway.starterAvatarUrl || `/api/avatar/${outcome.user.userId}`,
+      message: `Started a giveaway for ${safeGiveaway.item.name} (${safeGiveaway.item.value} Val)`,
+      timestamp: Date.now(),
+      giveaway: safeGiveaway,
+    };
+    chatHistory.push(giveawayChatMsg);
+    if (chatHistory.length > CHAT_HISTORY_LIMIT) {
+      chatHistory.splice(0, chatHistory.length - CHAT_HISTORY_LIMIT);
+    }
+    persistChatHistory();
+    emitMatchSocket('chat message', giveawayChatMsg);
 
     res.status(200).json({
       status: 'ok',
@@ -3546,6 +4202,7 @@ async function startServer() {
       return;
     }
 
+    syncChatGiveawayState(outcome.giveaway);
     emitMatchSocket('update giveaway joined', {
       giveawayId: outcome.giveaway.id,
       participantsCount: outcome.giveaway.participants.length,
@@ -4112,6 +4769,13 @@ async function startServer() {
         scheduleGiveawayTimer(g);
       }
     }
+    if (currentJackpotRound) {
+      if (currentJackpotRound.status === 'countdown') {
+        scheduleJackpotCountdown(currentJackpotRound);
+      } else if (currentJackpotRound.status === 'spinning') {
+        void finalizeJackpotRound(currentJackpotRound.id);
+      }
+    }
     let chatChanged = false;
     for (const user of usersStore.values()) {
       if (!ALLOWED_AVATAR_HOST_REGEX.test(user.avatarUrl)) {
@@ -4287,12 +4951,14 @@ async function startServer() {
       persistSessions();
       persistMatches();
       persistGiveaways();
+      persistJackpot();
       persistChatHistory();
       persistStats();
       persistAuditLogs();
     } catch (err) {
       console.error('[server] Error flushing state on shutdown:', err);
     }
+    clearJackpotTimers();
     io.close(() => {
       httpServer.close(() => process.exit(0));
     });
