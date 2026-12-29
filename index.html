@@ -68,18 +68,25 @@
             <img src="img/logo.png" alt="AdmLuck">
         </div>
         <nav>
-            <!-- Discord Link Icon (pixel-matched style) -->
+            <!-- Discord Link Icon -->
             <a href="https://discord.gg/T3YEf7SDA7" target="_blank" rel="noopener noreferrer" class="header-discord-btn" aria-label="Join Discord" title="Discord">
-                <svg viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true">
-                    <!-- Blue pixel offset shadow -->
-                    <path fill="#0038ff" d="M6 6h4v1h4V6h4v1h1v1h1v9h-1v1h-2v1h-2v-1h-1v-1h-4v1H9v1H7v-1H5v-1H4V8h1V7h1V6Z" transform="translate(1.5 1.5)"/>
-                    <!-- White pixel Discord mark -->
-                    <path fill="#ffffff" d="M6 5h4v1h4V5h4v1h1v1h1v9h-1v1h-2v1h-2v-1h-1v-1h-4v1H9v1H7v-1H5v-1H4V7h1V6h1V5Z"/>
-                    <!-- Eyes cutout -->
-                    <rect x="7" y="10" width="3" height="3" fill="#162033"/>
-                    <rect x="14" y="10" width="3" height="3" fill="#162033"/>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#0038ff" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028ZM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418Zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418Z" transform="translate(0.9 1.2)"/>
+                    <path fill="#ffffff" d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028ZM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418Zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418Z"/>
                 </svg>
             </a>
+            <!-- Single Paper Info Icon (Provably Fair, FAQ, Terms) -->
+            <button type="button" id="infoNavBtn" class="header-discord-btn header-info-btn" onclick="toggleInfoMenu(event)" aria-label="Info, Fair, FAQ and Terms" title="Fair / FAQ / Terms" aria-haspopup="menu" aria-expanded="false">
+                <svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#0038ff" d="M3 2h7v2h2v10H3V2z" transform="translate(1 1)"/>
+                    <path fill="#ffffff" d="M3 2h7v2h2v10H3V2z"/>
+                    <rect x="9" y="2" width="1" height="2" fill="#38bdf8"/>
+                    <rect x="10" y="3" width="2" height="1" fill="#38bdf8"/>
+                    <rect x="5" y="6" width="5" height="1" fill="#087bff"/>
+                    <rect x="5" y="8" width="5" height="1" fill="#087bff"/>
+                    <rect x="5" y="10" width="4" height="1" fill="#087bff"/>
+                </svg>
+            </button>
             <!-- Logged Out Only -->
             <button id="loginBtn" onclick="login()" class="btn-primary header-signin-btn">
                 Sign in
@@ -172,31 +179,125 @@
             </button>
         </form>
     </div>
-    <div id="gamesModeMenu" class="games-mode-menu hidden" role="menu" aria-label="Choose a game mode">
-        <button type="button" class="games-mode-option" onclick="showCoinflipView()" role="menuitem">
-            <span class="games-mode-fab">
-                <img src="img/icon-coinflip.png" alt="" class="px-icon">
-            </span>
-            <span class="games-mode-name">Coinflip</span>
-        </button>
-        <button type="button" class="games-mode-option" onclick="showJackpotView()" role="menuitem">
-            <span class="games-mode-fab">
-                <svg width="26" height="26" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+    <div id="homeNavOverlay" class="fullscreen-nav-overlay hidden" role="menu" aria-label="Home menu" onclick="handleNavOverlayBackdropClick(event, 'home')">
+        <div class="fullscreen-nav-list">
+            <button type="button" class="fullscreen-nav-item" onclick="openHomeSection('leaderboard')" role="menuitem">
+                <svg class="fs-nav-icon fs-nav-px" width="28" height="28" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#0038ff" d="M4 2h8v2h2v3h-2v2h-2v2H9v2h3v2H4v-2h3v-2H6V9H4V7H2V4h2V2z" transform="translate(1 1)"/>
+                    <path fill="#087bff" d="M4 2h8v2h2v3h-2v2h-2v2H9v2h3v2H4v-2h3v-2H6V9H4V7H2V4h2V2z"/>
+                    <rect x="5" y="3" width="6" height="5" fill="#ffffff"/>
+                    <rect x="6" y="4" width="4" height="3" fill="#38bdf8"/>
+                    <rect x="5" y="13" width="6" height="1" fill="#ffffff"/>
+                </svg>
+                <span class="fullscreen-nav-label">Leaderboard</span>
+            </button>
+            <button type="button" class="fullscreen-nav-item" onclick="openHomeSection('stats')" role="menuitem">
+                <svg class="fs-nav-icon fs-nav-px" width="28" height="28" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#0038ff" d="M2 9h3v5H2V9zm4-3h3v8H6V6zm4-4h3v12h-3V2z" transform="translate(1 1)"/>
+                    <rect x="2" y="9" width="3" height="5" fill="#38bdf8"/>
+                    <rect x="6" y="6" width="3" height="8" fill="#087bff"/>
+                    <rect x="10" y="2" width="3" height="12" fill="#ffffff"/>
+                    <rect x="1" y="14" width="14" height="1" fill="#38bdf8"/>
+                </svg>
+                <span class="fullscreen-nav-label">Stats</span>
+            </button>
+            <button type="button" class="fullscreen-nav-item" onclick="openHomeSection('values')" role="menuitem">
+                <svg class="fs-nav-icon fs-nav-px" width="28" height="28" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#0038ff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z" transform="translate(1 1)"/>
+                    <path fill="#087bff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z"/>
+                    <path fill="#38bdf8" d="M4 3h8v2H3V4h1V3zm1 2h6v2h-1v1H9v1H7V8H6V7H5V5z"/>
+                    <rect x="4" y="3" width="3" height="2" fill="#ffffff"/>
+                    <rect x="7" y="4" width="2" height="1" fill="#ffffff"/>
+                    <rect x="6" y="6" width="1" height="1" fill="#ffffff"/>
+                </svg>
+                <span class="fullscreen-nav-label">Values</span>
+            </button>
+            <button type="button" class="fullscreen-nav-item" onclick="openHomeSection('history')" role="menuitem">
+                <svg class="fs-nav-icon fs-nav-px" width="28" height="28" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
                     <path fill="#0038ff" d="M5 1h6v1h2v2h1v2h1v4h-1v2h-1v2h-2v1H5v-1H3v-2H2v-2H1V6h1V4h1V2h2V1z" transform="translate(1 1)"/>
                     <path fill="#087bff" d="M5 1h6v1h2v2h1v2h1v4h-1v2h-1v2h-2v1H5v-1H3v-2H2v-2H1V6h1V4h1V2h2V1z"/>
-                    <rect x="3" y="5" width="5" height="3" fill="#38bdf8"/>
-                    <rect x="8" y="5" width="5" height="3" fill="#ffffff"/>
-                    <rect x="3" y="8" width="5" height="3" fill="#1d4ed8"/>
-                    <rect x="8" y="8" width="5" height="3" fill="#60a5fa"/>
-                    <rect x="6" y="6" width="4" height="4" fill="#0b101c"/>
-                    <rect x="7" y="7" width="2" height="2" fill="#ffffff"/>
+                    <path fill="#ffffff" d="M5 3h6v1h2v2h1v4h-1v2h-2v1H5v-1H3v-2H2V6h1V4h2V3z"/>
+                    <path fill="#0b101c" d="M7 4h2v5H7V4zm2 3h3v2H9V7z"/>
                 </svg>
-            </span>
-            <span class="games-mode-name">Jackpot</span>
-        </button>
+                <span class="fullscreen-nav-label">CF History</span>
+            </button>
+        </div>
+    </div>
+    <div id="gamesModeMenu" class="fullscreen-nav-overlay hidden" role="menu" aria-label="Choose a game mode" onclick="handleNavOverlayBackdropClick(event, 'games')">
+        <div class="fullscreen-nav-list">
+            <button type="button" class="fullscreen-nav-item" onclick="showCoinflipView()" role="menuitem">
+                <img src="img/icon-coinflip.png" alt="" class="fs-nav-icon fs-nav-px">
+                <span class="fullscreen-nav-label">Coinflip</span>
+            </button>
+            <button type="button" class="fullscreen-nav-item" onclick="showJackpotView()" role="menuitem">
+                <svg class="fs-nav-icon fs-nav-px" width="28" height="28" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#0038ff" d="M5 3h6v1h2v2h1v6h-1v2h-2v1H5v-1H3v-2H2V6h1V4h2V3z" transform="translate(1 1)"/>
+                    <path fill="#087bff" d="M5 3h6v1h2v2h1v6h-1v2h-2v1H5v-1H3v-2H2V6h1V4h2V3z"/>
+                    <path fill="#38bdf8" d="M5 4h3v5H3V6h2V4z"/>
+                    <path fill="#ffffff" d="M8 4h3v2h2v3H8V4z"/>
+                    <path fill="#1d4ed8" d="M3 9h5v5H5v-2H3V9z"/>
+                    <path fill="#60a5fa" d="M8 9h5v3h-2v2H8V9z"/>
+                    <rect x="7" y="4" width="2" height="10" fill="#0b101c"/>
+                    <rect x="3" y="8" width="10" height="2" fill="#0b101c"/>
+                    <rect x="6" y="7" width="4" height="4" fill="#0b101c"/>
+                    <rect x="7" y="8" width="2" height="2" fill="#ffffff"/>
+                    <path fill="#ffffff" d="M6 1h4v1H9v1H7V2H6V1z"/>
+                    <rect x="7" y="2" width="2" height="1" fill="#38bdf8"/>
+                </svg>
+                <span class="fullscreen-nav-label">Jackpot</span>
+            </button>
+            <button type="button" class="fullscreen-nav-item" onclick="showBlackjackView()" role="menuitem">
+                <svg class="fs-nav-icon fs-nav-px" width="28" height="28" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <rect x="2" y="2" width="9" height="12" fill="#0038ff"/>
+                    <rect x="1" y="1" width="9" height="12" fill="#ffffff"/>
+                    <rect x="2" y="2" width="2" height="2" fill="#dc2626"/>
+                    <rect x="5" y="4" width="1" height="1" fill="#0b101c"/>
+                    <rect x="4" y="5" width="3" height="2" fill="#0b101c"/>
+                    <rect x="5" y="7" width="1" height="2" fill="#0b101c"/>
+                    <rect x="7" y="4" width="8" height="11" fill="#0038ff"/>
+                    <rect x="6" y="3" width="8" height="11" fill="#087bff"/>
+                    <rect x="7" y="4" width="6" height="9" fill="#101726"/>
+                    <rect x="9" y="6" width="2" height="2" fill="#ffffff"/>
+                    <rect x="8" y="8" width="4" height="2" fill="#38bdf8"/>
+                </svg>
+                <span class="fullscreen-nav-label">Blackjack</span>
+            </button>
+        </div>
+    </div>
+    <div id="infoNavOverlay" class="fullscreen-nav-overlay hidden" role="menu" aria-label="Info menu" onclick="handleNavOverlayBackdropClick(event, 'info')">
+        <div class="fullscreen-nav-list">
+            <button type="button" class="fullscreen-nav-item" onclick="openHomeSection('fair')" role="menuitem">
+                <svg class="fs-nav-icon fs-nav-px" width="28" height="28" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#0038ff" d="M3 2h10v6h-1v2h-1v2H9v1H7v-1H5v-2H4V8H3V2z" transform="translate(1 1)"/>
+                    <path fill="#ffffff" d="M3 2h10v6h-1v2h-1v2H9v1H7v-1H5v-2H4V8H3V2z"/>
+                    <path fill="#087bff" d="M5 7h2v2h2V6h2v2h-2v2H7v1H5V7z"/>
+                </svg>
+                <span class="fullscreen-nav-label">Provably Fair</span>
+            </button>
+            <button type="button" class="fullscreen-nav-item" onclick="openHomeSection('faq')" role="menuitem">
+                <svg class="fs-nav-icon fs-nav-px" width="28" height="28" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#0038ff" d="M4 2h8v1h1v1h1v8h-1v1h-1v1H4v-1H3v-1H2V4h1V3h1V2z" transform="translate(1 1)"/>
+                    <path fill="#ffffff" d="M4 2h8v1h1v1h1v8h-1v1h-1v1H4v-1H3v-1H2V4h1V3h1V2z"/>
+                    <path fill="#087bff" d="M6 4h4v1h1v3h-2v1H7V7h2V6H6V4zm1 6h2v2H7v-2z"/>
+                </svg>
+                <span class="fullscreen-nav-label">FAQ</span>
+            </button>
+            <button type="button" class="fullscreen-nav-item" onclick="openHomeSection('terms')" role="menuitem">
+                <svg class="fs-nav-icon fs-nav-px" width="28" height="28" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#0038ff" d="M3 2h7v2h2v10H3V2z" transform="translate(1 1)"/>
+                    <path fill="#ffffff" d="M3 2h7v2h2v10H3V2z"/>
+                    <rect x="9" y="2" width="1" height="2" fill="#38bdf8"/>
+                    <rect x="10" y="3" width="2" height="1" fill="#38bdf8"/>
+                    <rect x="5" y="6" width="5" height="1" fill="#087bff"/>
+                    <rect x="5" y="8" width="5" height="1" fill="#087bff"/>
+                    <rect x="5" y="10" width="4" height="1" fill="#087bff"/>
+                </svg>
+                <span class="fullscreen-nav-label">Terms of Service</span>
+            </button>
+        </div>
     </div>
     <nav class="bottom-nav" aria-label="Primary navigation">
-        <button type="button" class="bottom-nav-btn" data-nav="home" onclick="showHomeView()" aria-label="Home">
+        <button type="button" id="homeNavBtn" class="bottom-nav-btn" data-nav="home" onclick="toggleHomeMenu(event)" aria-label="Home" aria-haspopup="menu" aria-expanded="false">
             <img src="img/icon-home.png" alt="" class="px-icon">
             <span>Home</span>
         </button>
@@ -233,9 +334,13 @@
     var jackpotWheelRotation = 0;
     var jackpotIsSpinning = false;
     var jackpotLoadedOnce = false;
+    var blackjackMatches = [];
+    var activeBlackjackId = null;
+    var bjTurnInterval = null;
+    var blackjackLoadedOnce = false;
     var activeGiveaways = [];
     var activeGiveawayIdx = 0;
-    var PIXEL_GEM_ICON_HTML = '<svg class="val-gem-icon" width="14" height="14" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0038ff" d="M2 5h2v3H2V5zm3-3h2v3H5V2zm4 0h2v3H9V2zm3 3h2v3h-2V5zM4 8h8v2h1v3h-2v1H5v-1H3v-3h1V8z" transform="translate(1 1)"/><path fill="#38bdf8" d="M2 5h2v3H2V5zm3-3h2v3H5V2zm4 0h2v3H9V2zm3 3h2v3h-2V5z"/><path fill="#ffffff" d="M4 8h8v2h1v3h-2v1H5v-1H3v-3h1V8z"/><rect x="6" y="10" width="4" height="2" fill="#087bff"/></svg>';
+    var PIXEL_GEM_ICON_HTML = '<svg class="val-gem-icon" width="15" height="15" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0038ff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z" transform="translate(1 1)"/><path fill="#087bff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z"/><path fill="#38bdf8" d="M4 3h8v2H3V4h1V3zm1 2h6v2h-1v1H9v1H7V8H6V7H5V5z"/><rect x="4" y="3" width="3" height="2" fill="#ffffff"/><rect x="7" y="4" width="2" height="1" fill="#ffffff"/><rect x="6" y="6" width="1" height="1" fill="#ffffff"/></svg>';
     var initialLoadDone = { session: false, matches: false };
 
     function dismissAppLoadingScreen() {
@@ -325,14 +430,18 @@
         <div class="jp-header-left">
             <div class="blocky-banner-icon" style="width:40px;height:40px;min-width:40px;">
                 <svg width="24" height="24" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-                    <path fill="#0038ff" d="M5 1h6v1h2v2h1v2h1v4h-1v2h-1v2h-2v1H5v-1H3v-2H2v-2H1V6h1V4h1V2h2V1z" transform="translate(1 1)"/>
-                    <path fill="#087bff" d="M5 1h6v1h2v2h1v2h1v4h-1v2h-1v2h-2v1H5v-1H3v-2H2v-2H1V6h1V4h1V2h2V1z"/>
-                    <rect x="3" y="5" width="5" height="3" fill="#38bdf8"/>
-                    <rect x="8" y="5" width="5" height="3" fill="#ffffff"/>
-                    <rect x="3" y="8" width="5" height="3" fill="#1d4ed8"/>
-                    <rect x="8" y="8" width="5" height="3" fill="#60a5fa"/>
-                    <rect x="6" y="6" width="4" height="4" fill="#0b101c"/>
-                    <rect x="7" y="7" width="2" height="2" fill="#ffffff"/>
+                    <path fill="#0038ff" d="M5 3h6v1h2v2h1v6h-1v2h-2v1H5v-1H3v-2H2V6h1V4h2V3z" transform="translate(1 1)"/>
+                    <path fill="#087bff" d="M5 3h6v1h2v2h1v6h-1v2h-2v1H5v-1H3v-2H2V6h1V4h2V3z"/>
+                    <path fill="#38bdf8" d="M5 4h3v5H3V6h2V4z"/>
+                    <path fill="#ffffff" d="M8 4h3v2h2v3H8V4z"/>
+                    <path fill="#1d4ed8" d="M3 9h5v5H5v-2H3V9z"/>
+                    <path fill="#60a5fa" d="M8 9h5v3h-2v2H8V9z"/>
+                    <rect x="7" y="4" width="2" height="10" fill="#0b101c"/>
+                    <rect x="3" y="8" width="10" height="2" fill="#0b101c"/>
+                    <rect x="6" y="7" width="4" height="4" fill="#0b101c"/>
+                    <rect x="7" y="8" width="2" height="2" fill="#ffffff"/>
+                    <path fill="#ffffff" d="M6 1h4v1H9v1H7V2H6V1z"/>
+                    <rect x="7" y="2" width="2" height="1" fill="#38bdf8"/>
                 </svg>
             </div>
             <h2 class="jp-title">Jackpot</h2>
@@ -372,66 +481,42 @@
         </div>
     </div>
 </div>
+<div id="blackjackView" class="bj-wrapper hidden">
+    <div class="bj-header-card">
+        <div class="bj-header-left">
+            <div class="blocky-banner-icon" style="width:40px;height:40px;min-width:40px;">
+                <svg width="24" height="24" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <rect x="2" y="2" width="9" height="12" fill="#0038ff"/>
+                    <rect x="1" y="1" width="9" height="12" fill="#ffffff"/>
+                    <rect x="2" y="2" width="2" height="2" fill="#dc2626"/>
+                    <rect x="5" y="4" width="1" height="1" fill="#0b101c"/>
+                    <rect x="4" y="5" width="3" height="2" fill="#0b101c"/>
+                    <rect x="5" y="7" width="1" height="2" fill="#0b101c"/>
+                    <rect x="7" y="4" width="8" height="11" fill="#0038ff"/>
+                    <rect x="6" y="3" width="8" height="11" fill="#087bff"/>
+                    <rect x="7" y="4" width="6" height="9" fill="#101726"/>
+                    <rect x="9" y="6" width="2" height="2" fill="#ffffff"/>
+                    <rect x="8" y="8" width="4" height="2" fill="#38bdf8"/>
+                </svg>
+            </div>
+            <h2 class="bj-title">Blackjack</h2>
+        </div>
+        <div class="bj-header-actions">
+            <button type="button" id="bjPostBtn" onclick="openBlackjackCreatePicker()" class="btn-primary blocky-action-btn">
+                <svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#0038ff" d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z" transform="translate(1 1)"/>
+                    <path fill="#ffffff" d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z"/>
+                </svg>
+                <span>Post Match</span>
+            </button>
+        </div>
+    </div>
+
+    <div id="blackjackList" class="bj-match-list">
+        <div class="inv-empty-state">No Blackjack matches yet. Post one to start!</div>
+    </div>
+</div>
 <div id="homeView" class="home-wrapper hidden">
-    <div class="home-top-banner home-top-banner-simple">
-        <a href="https://discord.gg/T3YEf7SDA7" target="_blank" rel="noopener noreferrer" class="home-discord-cta">
-            <svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true">
-                <path fill="#0038ff" d="M6 6h4v1h4V6h4v1h1v1h1v9h-1v1h-2v1h-2v-1h-1v-1h-4v1H9v1H7v-1H5v-1H4V8h1V7h1V6Z" transform="translate(1 1)"/>
-                <path fill="#ffffff" d="M6 5h4v1h4V5h4v1h1v1h1v9h-1v1h-2v1h-2v-1h-1v-1h-4v1H9v1H7v-1H5v-1H4V7h1V6h1V5Z"/>
-                <rect x="7" y="10" width="3" height="3" fill="#087bff"/>
-                <rect x="14" y="10" width="3" height="3" fill="#087bff"/>
-            </svg>
-            <span>Join Discord</span>
-        </a>
-    </div>
-    <div id="homeMainSubtabs" class="home-subtabs" role="tablist" aria-label="Home sections">
-        <button type="button" class="home-subtab-btn is-active" data-home-tab="values" onclick="switchHomeTab('values')">
-            <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-                <path fill="#0038ff" d="M5 2h6v1h2v2h1v2h-1v2h-1v2h-1v1h-2v1H7v-1H5v-1H4V9H3V7H2V5h1V3h2V2z" transform="translate(1 1)"/>
-                <path fill="#ffffff" d="M5 2h6v1h2v2h1v2h-1v2h-1v2h-1v1h-2v1H7v-1H5v-1H4V9H3V7H2V5h1V3h2V2z"/>
-                <rect x="5" y="4" width="6" height="2" fill="#38bdf8"/>
-            </svg>
-            <span>Values</span>
-        </button>
-        <button type="button" class="home-subtab-btn" data-home-tab="leaderboard" onclick="switchHomeTab('leaderboard')">
-            <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-                <path fill="#0038ff" d="M4 2h8v2h2v3h-2v2h-2v2H9v2h3v2H4v-2h3v-2H6V9H4V7H2V4h2V2z" transform="translate(1 1)"/>
-                <path fill="#f59e0b" d="M4 2h8v2h2v3h-2v2h-2v2H9v2h3v2H4v-2h3v-2H6V9H4V7H2V4h2V2z"/>
-                <rect x="6" y="4" width="4" height="3" fill="#fde68a"/>
-            </svg>
-            <span>Leaderboard</span>
-        </button>
-        <button type="button" class="home-subtab-btn" data-home-tab="history" onclick="switchHomeTab('history')">
-            <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-                <path fill="#0038ff" d="M4 2h8v1h1v1h1v8h-1v1h-1v1H4v-1H3v-1H2V4h1V3h1V2z" transform="translate(1 1)"/>
-                <path fill="#ffffff" d="M4 2h8v1h1v1h1v8h-1v1h-1v1H4v-1H3v-1H2V4h1V3h1V2z"/>
-                <path fill="#0e1628" d="M7 4h2v5H7zM7 7h5v2H7z"/>
-            </svg>
-            <span>CF History</span>
-        </button>
-        <button type="button" class="home-subtab-btn" data-home-tab="faq" onclick="switchHomeTab('faq')">
-            <img src="img/icon-faq.png" alt="" class="px-icon px-icon-sm">
-            <span>FAQ</span>
-        </button>
-        <button type="button" class="home-subtab-btn" data-home-tab="fair" onclick="switchHomeTab('fair')">
-            <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-                <path fill="#0038ff" d="M3 2h10v6h-1v2h-1v2H9v1H7v-1H5v-2H4V8H3V2z" transform="translate(1 1)"/>
-                <path fill="#ffffff" d="M3 2h10v6h-1v2h-1v2H9v1H7v-1H5v-2H4V8H3V2z"/>
-                <path fill="#087bff" d="M6 7h2v2h2V6h2v2h-2v2H8v1H6V7z"/>
-            </svg>
-            <span>Provably Fair</span>
-        </button>
-        <button type="button" class="home-subtab-btn" data-home-tab="terms" onclick="switchHomeTab('terms')">
-            <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-                <path fill="#0038ff" d="M3 2h8l2 2v10H3V2z" transform="translate(1 1)"/>
-                <path fill="#ffffff" d="M3 2h8l2 2v10H3V2z"/>
-                <rect x="5" y="6" width="6" height="1.5" fill="#0e1628"/>
-                <rect x="5" y="9" width="6" height="1.5" fill="#0e1628"/>
-                <rect x="5" y="12" width="4" height="1.5" fill="#0e1628"/>
-            </svg>
-            <span>Terms</span>
-        </button>
-    </div>
 
     <div id="homeTabValues" class="home-panel">
         <div class="values-toolbar">
@@ -589,17 +674,6 @@
                 <span>Refresh</span>
             </button>
         </div>
-        <div class="lb-reward-banner">
-            <div class="lb-reward-banner-left">
-                <span class="lb-reward-banner-label">Rewards Reset In</span>
-                <span id="lbRewardCountdown" class="lb-reward-countdown num-clean">14 days 0 hours</span>
-            </div>
-            <div class="lb-reward-prizes">
-                <span class="lb-prize-chip rank-1">#1: 40 Val</span>
-                <span class="lb-prize-chip rank-2">#2: 25 Val</span>
-                <span class="lb-prize-chip rank-3">#3: 15 Val</span>
-            </div>
-        </div>
         <div class="home-subtabs" role="tablist" aria-label="Leaderboard ranking">
             <button type="button" class="home-subtab-btn is-active" data-lb-sort="wagered" onclick="switchLeaderboardSort('wagered')">
                 <svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
@@ -747,7 +821,7 @@
     <div class="inventory-col">
         <div class="inventory-header-row">
             <h2 class="inventory-heading">Inventory</h2>
-            <a href="https://discord.gg/T3YEf7SDA7" target="_blank" rel="noopener noreferrer" id="invDepositBtn" class="btn-primary inv-deposit-btn">Deposit</a>
+            <button type="button" id="invDepositBtn" onclick="openDepositModal()" class="btn-primary inv-deposit-btn">Deposit</button>
         </div>
         <div id="inventoryItems" class="inventory-items-list">
             <div class="inv-empty-state">No items in your inventory yet.</div>
@@ -773,6 +847,7 @@
         <button type="button" class="btn-secondary owner-tab-btn is-active" data-owner-tab="logs" onclick="switchOwnerTab('logs')">Activity Log</button>
         <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="users" onclick="switchOwnerTab('users')">Players &amp; Inventories</button>
         <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="live" onclick="switchOwnerTab('live')">Open Matches &amp; Chat</button>
+        <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="bot" onclick="switchOwnerTab('bot')">Deposit Bot</button>
     </div>
 
     <div id="ownerTabLogs" class="owner-card">
@@ -810,6 +885,19 @@
         <div id="ownerOpenMatchesList" class="owner-list" style="max-height:240px;"></div>
         <h3 style="margin:8px 0 0;font-size:16px;color:#fff;">Recent Chat Messages</h3>
         <div id="ownerChatList" class="owner-list" style="max-height:260px;"></div>
+    </div>
+
+    <div id="ownerTabBot" class="owner-card hidden">
+        <h3 style="margin:0 0 6px;font-size:16px;color:#fff;">Deposit Bot Settings</h3>
+        <div class="owner-bot-form">
+            <label class="owner-bot-label" for="ownerBotUsernameInput">Bot Roblox Username</label>
+            <input id="ownerBotUsernameInput" type="text" maxlength="40" class="owner-input" placeholder="e.g. AdmLuckBot">
+            <label class="owner-bot-label" for="ownerBotJoinUrlInput">Join Bot Link</label>
+            <input id="ownerBotJoinUrlInput" type="url" maxlength="500" class="owner-input" placeholder="https://www.roblox.com/...">
+            <div class="owner-toolbar" style="margin-top:8px;">
+                <button type="button" id="ownerSaveBotBtn" onclick="saveOwnerBotSettings()" class="btn-primary" style="padding:8px 16px;font-size:13px;">Save Bot Settings</button>
+            </div>
+        </div>
     </div>
 </div>
 <script>
@@ -1923,6 +2011,7 @@
 
     function openBottomNavChat() {
         closeAccountMenu();
+        closeAllNavOverlays();
         var isMobile = window.matchMedia && window.matchMedia("(max-width: 1080px)").matches;
         if (isMobile) {
             $("body").removeClass("mobile-menu-open").addClass("mobile-chat-open");
@@ -2019,12 +2108,45 @@
     }
 
     function hideAllMainViews() {
-        $("#homeView, #coinflipView, #jackpotView, #inventoryView, #statsView, #ownerView").addClass("hidden");
+        $("#homeView, #coinflipView, #jackpotView, #blackjackView, #inventoryView, #statsView, #ownerView").addClass("hidden");
+    }
+
+    function toggleHomeMenu(ev) {
+        if (ev) ev.stopPropagation();
+        closeAccountMenu();
+        closeGamesMenu();
+        var menu = $("#homeNavOverlay");
+        var btn = $("#homeNavBtn");
+        var willOpen = menu.hasClass("hidden");
+        if (willOpen) {
+            menu.removeClass("hidden");
+            btn.attr("aria-expanded", "true");
+        } else {
+            menu.addClass("hidden");
+            btn.attr("aria-expanded", "false");
+        }
+    }
+
+    function closeHomeMenu() {
+        $("#homeNavOverlay").addClass("hidden");
+        $("#homeNavBtn").attr("aria-expanded", "false");
+    }
+
+    function openHomeSection(section) {
+        closeHomeMenu();
+        closeGamesMenu();
+        if (section === "stats") {
+            showStatsView();
+            return;
+        }
+        showHomeView();
+        switchHomeTab(section);
     }
 
     function toggleGamesMenu(ev) {
         if (ev) ev.stopPropagation();
         closeAccountMenu();
+        closeHomeMenu();
         var menu = $("#gamesModeMenu");
         var btn = $("#gamesNavBtn");
         var willOpen = menu.hasClass("hidden");
@@ -2042,11 +2164,100 @@
         $("#gamesNavBtn").attr("aria-expanded", "false");
     }
 
-    $(document).on("click", function(ev) {
-        if (!$(ev.target).closest("#gamesModeMenu, #gamesNavBtn").length) {
-            closeGamesMenu();
+    function toggleInfoMenu(ev) {
+        if (ev) ev.stopPropagation();
+        closeAccountMenu();
+        closeHomeMenu();
+        closeGamesMenu();
+        var menu = $("#infoNavOverlay");
+        var btn = $("#infoNavBtn");
+        var willOpen = menu.hasClass("hidden");
+        if (willOpen) {
+            menu.removeClass("hidden");
+            btn.attr("aria-expanded", "true");
+        } else {
+            menu.addClass("hidden");
+            btn.attr("aria-expanded", "false");
+        }
+    }
+
+    function closeInfoMenu() {
+        $("#infoNavOverlay").addClass("hidden");
+        $("#infoNavBtn").attr("aria-expanded", "false");
+    }
+
+    function closeAllNavOverlays() {
+        closeHomeMenu();
+        closeGamesMenu();
+        closeInfoMenu();
+    }
+
+    function handleNavOverlayBackdropClick(ev, which) {
+        if (!ev || !ev.target) return;
+        if ($(ev.target).closest(".fullscreen-nav-item").length) return;
+        if (which === "home") closeHomeMenu();
+        else if (which === "info") closeInfoMenu();
+        else closeGamesMenu();
+    }
+
+    $(document).on("keydown", function(ev) {
+        if (ev.key === "Escape") {
+            closeAllNavOverlays();
+            closeDepositModal();
         }
     });
+
+    var currentBotSettings = { botUsername: "", botJoinUrl: "" };
+
+    function fetchBotSettings() {
+        return fetch("/api/bot-settings", { credentials: "same-origin" })
+            .then(function(res) { return res.json(); })
+            .then(function(data) {
+                if (data && typeof data === "object") {
+                    currentBotSettings = {
+                        botUsername: typeof data.botUsername === "string" ? data.botUsername : "",
+                        botJoinUrl: typeof data.botJoinUrl === "string" ? data.botJoinUrl : ""
+                    };
+                    renderDepositModalContents();
+                }
+            })
+            .catch(function() {});
+    }
+
+    function renderDepositModalContents() {
+        var user = (currentBotSettings.botUsername || "").trim();
+        var url = (currentBotSettings.botJoinUrl || "").trim();
+        $("#depositBotUsernameText").text(user ? ("@" + user) : "Not set yet");
+        $("#depositCopyBtn").prop("disabled", !user);
+        var joinBtn = $("#depositJoinBotBtn");
+        var validUrl = /^https?:\/\//i.test(url);
+        if (validUrl) {
+            joinBtn.attr("href", url).removeClass("is-disabled").attr("aria-disabled", "false").text("Join Bot");
+        } else {
+            joinBtn.attr("href", "#").addClass("is-disabled").attr("aria-disabled", "true").text("Join Link Not Set");
+        }
+    }
+
+    function openDepositModal() {
+        renderDepositModalContents();
+        $("#depositModalOverlay").removeClass("hidden");
+        fetchBotSettings();
+    }
+
+    function closeDepositModal(ev) {
+        if (ev && ev.target && ev.target.id !== "depositModalOverlay") return;
+        $("#depositModalOverlay").addClass("hidden");
+    }
+
+    function copyDepositBotUsername() {
+        var user = (currentBotSettings.botUsername || "").trim();
+        if (!user) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(user).catch(function() {});
+        }
+        $("#depositCopyBtn").text("Copied!");
+        setTimeout(function() { $("#depositCopyBtn").text("Copy"); }, 1400);
+    }
 
     function showCfHistoryView() {
         showHomeView();
@@ -2231,9 +2442,6 @@
             if (data && data.rewards && typeof data.rewards === "object") {
                 LEADERBOARD_REWARDS = data.rewards;
             }
-            if (data && data.rewardsEndsAt) {
-                startLeaderboardCountdown(data.rewardsEndsAt);
-            }
             var rows = data && Array.isArray(data.leaderboard) ? data.leaderboard : [];
             if (rows.length === 0) {
                 body.append($('<div class="inv-empty-state"></div>').text("No leaderboard data yet. Play a coinflip to claim #1!"));
@@ -2242,15 +2450,11 @@
             var top3 = rows.slice(0, 3);
             top3.forEach(function(entry, i) {
                 var rank = i + 1;
-                var rewardVal = Number(entry.rewardValue) || LEADERBOARD_REWARDS[rank] || 0;
                 var avSrc = isSafeAvatarUrl(entry.avatarUrl) ? entry.avatarUrl : ("/api/avatar/" + Math.floor(Math.abs(Number(entry.userId) || 0)));
                 var card = $('<div class="lb-podium-card"></div>').addClass("rank-" + rank);
                 card.append($('<div class="lb-podium-rank-badge"></div>').text("#" + rank));
                 card.append(createAvatarImg("lb-podium-avatar", avSrc, entry.username || "Player"));
                 card.append($('<div class="lb-podium-name"></div>').toggleClass("is-owner", Boolean(entry.isOwner)).text(entry.username || "Player"));
-                if (rewardVal > 0) {
-                    card.append($('<div class="lb-podium-reward"></div>').addClass("rank-" + rank).text("Reward: " + rewardVal + " Val"));
-                }
                 var stats = $('<div class="lb-podium-stats"></div>');
                 var profitVal = formatValue(entry.profit);
                 stats.append($('<div class="lb-podium-wagered"></div>').text(formatValue(entry.totalWagered) + " Wagered"));
@@ -2263,7 +2467,6 @@
             });
             rows.forEach(function(entry, idx) {
                 var rank = idx + 1;
-                var rewardVal = Number(entry.rewardValue) || LEADERBOARD_REWARDS[rank] || 0;
                 var avSrc = isSafeAvatarUrl(entry.avatarUrl) ? entry.avatarUrl : ("/api/avatar/" + Math.floor(Math.abs(Number(entry.userId) || 0)));
                 var isMe = Boolean(currentUser && Number(currentUser.userId) === Number(entry.userId));
                 var profitVal = formatValue(entry.profit);
@@ -2272,9 +2475,6 @@
                 var userCell = $('<div class="lb-user-cell"></div>');
                 userCell.append(createAvatarImg("lb-avatar", avSrc, entry.username || "Player"));
                 userCell.append($('<span class="lb-username"></span>').toggleClass("is-owner", Boolean(entry.isOwner)).text(entry.username || "Player"));
-                if (rewardVal > 0) {
-                    userCell.append($('<span class="lb-row-reward"></span>').addClass("rank-" + rank).text("+" + rewardVal + " Val"));
-                }
                 tr.append(userCell);
                 tr.append($('<div class="lb-val-cell" style="text-align:right;"></div>').text(formatValue(entry.totalWagered)));
                 tr.append($('<div class="lb-profit-cell" style="text-align:right;"></div>').toggleClass("is-neg", profitVal < 0).text((profitVal > 0 ? "+" : "") + profitVal));
@@ -2292,6 +2492,7 @@
 
     function showHomeView() {
         closeAccountMenu();
+        closeAllNavOverlays();
         closeMobileDrawers();
         hideAllMainViews();
         $("#homeView").removeClass("hidden");
@@ -2355,6 +2556,558 @@
         setBottomNavActive("games");
         if (currentUser) syncUserAvatarElements();
         loadJackpotView();
+    }
+
+    function showBlackjackView() {
+        closeAccountMenu();
+        closeGamesMenu();
+        closeMobileDrawers();
+        hideAllMainViews();
+        $("#blackjackView").removeClass("hidden");
+        animateViewElement("#blackjackView");
+        $(".leftsidebar").removeClass("inv-sidebar-hidden");
+        $(".main").removeClass("main-no-left");
+        setBottomNavActive("games");
+        if (currentUser) syncUserAvatarElements();
+        loadBlackjackView();
+    }
+
+    function isLockedInBlackjack(m) {
+        if (!m || m.status !== "playing" || !currentUser) return false;
+        var myId = Number(currentUser.userId);
+        return myId === Number(m.hostId) || (m.joinerId && myId === Number(m.joinerId));
+    }
+
+    function findMyActiveBlackjack() {
+        if (!currentUser) return null;
+        var myId = Number(currentUser.userId);
+        return blackjackMatches.find(function(m) {
+            return m && m.status === "playing" && (myId === Number(m.hostId) || (m.joinerId && myId === Number(m.joinerId)));
+        }) || null;
+    }
+
+    function enforceActiveBlackjackTable() {
+        var active = findMyActiveBlackjack();
+        if (!active) return;
+        if (activeBlackjackId !== Number(active.id) || $("#bjTableOverlay").hasClass("hidden")) {
+            openBlackjackTable(active.id);
+        }
+    }
+
+    function handleBjOverlayBackdropClick(ev) {
+        if (ev && ev.target && ev.target.id === "bjTableOverlay") {
+            closeBlackjackTable();
+        }
+    }
+
+    $(document).on("keydown", function(ev) {
+        if (ev.key === "Escape" && activeBlackjackId !== null && !$("#bjTableOverlay").hasClass("hidden")) {
+            closeBlackjackTable();
+        }
+    });
+
+    function loadBlackjackView() {
+        fetch("/api/blackjack", { credentials: "same-origin" })
+            .then(function(res) { return res.json(); })
+            .then(function(data) {
+                blackjackLoadedOnce = true;
+                blackjackMatches = Array.isArray(data && data.matches) ? data.matches : [];
+                renderBlackjackList();
+                if (activeBlackjackId !== null) {
+                    var active = blackjackMatches.find(function(x) { return Number(x.id) === Number(activeBlackjackId); });
+                    if (active) renderBlackjackTable(active);
+                }
+                enforceActiveBlackjackTable();
+            })
+            .catch(function() {
+                blackjackLoadedOnce = true;
+                renderBlackjackList();
+            });
+    }
+
+    function getSuitSymbol(suit) {
+        if (suit === "hearts") return "\u2665";
+        if (suit === "diamonds") return "\u2666";
+        if (suit === "clubs") return "\u2663";
+        return "\u2660";
+    }
+
+    function isRedSuit(suit) {
+        return suit === "hearts" || suit === "diamonds";
+    }
+
+    function renderPlayingCardEl(card, isNew) {
+        var red = isRedSuit(card && card.suit);
+        var sym = getSuitSymbol(card && card.suit);
+        var rank = String((card && card.rank) || "?");
+        var cls = "bj-card" + (red ? " is-red" : "") + (isNew ? " is-new" : "");
+        var el = $('<div class="' + cls + '"></div>');
+        el.append($('<span class="bj-card-corner bj-card-top"></span>').text(rank + sym));
+        el.append($('<span class="bj-card-center"></span>').text(sym));
+        el.append($('<span class="bj-card-corner bj-card-bot"></span>').text(rank + sym));
+        return el;
+    }
+
+    function renderBlackjackList() {
+        var container = $("#blackjackList");
+        if (!container.length) return;
+        container.empty();
+        var visible = blackjackMatches.filter(function(m) { return m && m.status !== "cancelled"; });
+        if (visible.length === 0) {
+            container.append($('<div class="inv-empty-state"></div>').text(blackjackLoadedOnce ? "No Blackjack matches yet. Post one to start!" : "Loading matches..."));
+            return;
+        }
+        visible.forEach(function(m) {
+            var isHost = currentUser && Number(currentUser.userId) === Number(m.hostId);
+            var isJoiner = currentUser && m.joinerId && Number(currentUser.userId) === Number(m.joinerId);
+            var isLive = m.status === "playing";
+            var isOpen = m.status === "open";
+            var isDone = m.status === "completed";
+
+            var card = $('<div class="bj-match-card"></div>');
+            if (isLive) card.addClass("is-live");
+            if (isDone) card.addClass("is-done");
+
+            var left = $('<div class="bj-match-players"></div>');
+
+            var hostBox = $('<div class="bj-mini-player"></div>');
+            hostBox.append(createAvatarImg("bj-mini-av", m.hostAvatarUrl, m.hostUsername || "Host", (m.hostUsername || "H").charAt(0)));
+            var hostInfo = $('<div class="bj-mini-info"></div>');
+            hostInfo.append($('<div class="bj-mini-name"></div>').text(m.hostUsername || "Host"));
+            var hostPet = $('<div class="bj-mini-pet"></div>');
+            if (m.hostItem && isSafeItemImageUrl(m.hostItem.imageUrl)) {
+                hostPet.append(createPetImg("bj-mini-pet-img", m.hostItem.imageUrl, m.hostItem.name || "Pet", undefined, m.hostItem.name || "Pet"));
+            }
+            hostPet.append($('<span class="bj-mini-val"></span>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(m.hostValue || 0))) + '</span>'));
+            hostInfo.append(hostPet);
+            hostBox.append(hostInfo);
+            left.append(hostBox);
+
+            left.append($('<div class="bj-vs-badge"></div>').text("VS"));
+
+            var joinBox = $('<div class="bj-mini-player"></div>');
+            if (m.joinerId) {
+                joinBox.append(createAvatarImg("bj-mini-av", m.joinerAvatarUrl, m.joinerUsername || "Player", (m.joinerUsername || "P").charAt(0)));
+                var joinInfo = $('<div class="bj-mini-info"></div>');
+                joinInfo.append($('<div class="bj-mini-name"></div>').text(m.joinerUsername || "Player"));
+                var joinPet = $('<div class="bj-mini-pet"></div>');
+                if (m.joinerItem && isSafeItemImageUrl(m.joinerItem.imageUrl)) {
+                    joinPet.append(createPetImg("bj-mini-pet-img", m.joinerItem.imageUrl, m.joinerItem.name || "Pet", undefined, m.joinerItem.name || "Pet"));
+                }
+                joinPet.append($('<span class="bj-mini-val"></span>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(m.joinerValue || 0))) + '</span>'));
+                joinInfo.append(joinPet);
+                joinBox.append(joinInfo);
+            } else {
+                joinBox.addClass("is-waiting");
+                joinBox.append($('<div class="bj-waiting-slot"></div>').text("?"));
+                joinBox.append($('<div class="bj-mini-name"></div>').text("Waiting..."));
+            }
+            left.append(joinBox);
+            card.append(left);
+
+            var right = $('<div class="bj-match-right"></div>');
+            var statusTag = $('<span class="bj-status-tag"></span>');
+            if (isLive) {
+                statusTag.addClass("is-live").text("LIVE");
+            } else if (isOpen) {
+                statusTag.addClass("is-open").text("OPEN");
+            } else {
+                statusTag.addClass("is-done").text(m.winnerUsername ? ("WIN: " + m.winnerUsername) : "TIE");
+            }
+            right.append(statusTag);
+
+            var actions = $('<div class="bj-match-actions"></div>');
+            if (isOpen) {
+                if (isHost) {
+                    actions.append($('<button type="button" class="bj-btn-ghost"></button>').text("Cancel").on("click", function() {
+                        cancelBlackjackMatch(m.id);
+                    }));
+                } else {
+                    actions.append($('<button type="button" class="btn-primary bj-btn-sm"></button>').text("Join").on("click", function() {
+                        openBlackjackJoinPicker(m.id);
+                    }));
+                }
+            } else if (isLive) {
+                actions.append($('<button type="button" class="btn-primary bj-btn-sm"></button>').text((isHost || isJoiner) ? "Play" : "Watch Live").on("click", function() {
+                    openBlackjackTable(m.id);
+                }));
+            } else {
+                actions.append($('<button type="button" class="bj-btn-ghost"></button>').text("View").on("click", function() {
+                    openBlackjackTable(m.id);
+                }));
+            }
+            right.append(actions);
+            card.append(right);
+            container.append(card);
+        });
+    }
+
+    function openBlackjackTable(matchId) {
+        var m = blackjackMatches.find(function(x) { return Number(x.id) === Number(matchId); });
+        if (!m) return;
+        activeBlackjackId = Number(m.id);
+        $("#bjTableOverlay").removeClass("hidden");
+        renderBlackjackTable(m, true);
+        startBjTurnTimer();
+    }
+
+    function closeBlackjackTable(force) {
+        if (!force && activeBlackjackId !== null) {
+            var current = blackjackMatches.find(function(x) { return Number(x.id) === Number(activeBlackjackId); });
+            if (isLockedInBlackjack(current)) {
+                return false;
+            }
+        }
+        activeBlackjackId = null;
+        stopBjTurnTimer();
+        $("#bjTableOverlay").addClass("hidden").removeClass("is-locked");
+        return true;
+    }
+
+    function stopBjTurnTimer() {
+        if (bjTurnInterval) {
+            clearInterval(bjTurnInterval);
+            bjTurnInterval = null;
+        }
+    }
+
+    function startBjTurnTimer() {
+        stopBjTurnTimer();
+        updateBjTurnTimer();
+        bjTurnInterval = setInterval(updateBjTurnTimer, 250);
+    }
+
+    function updateBjTurnTimer() {
+        var timerEl = $("#bjTurnTimer");
+        if (!timerEl.length) return;
+        if (activeBlackjackId === null) {
+            timerEl.text("");
+            return;
+        }
+        var m = blackjackMatches.find(function(x) { return Number(x.id) === Number(activeBlackjackId); });
+        if (!m || m.status !== "playing" || !m.turnEndsAt) {
+            timerEl.text("").addClass("hidden");
+            return;
+        }
+        var secs = Math.max(0, Math.ceil((Number(m.turnEndsAt) - Date.now()) / 1000));
+        timerEl.text(secs + "s").removeClass("hidden");
+    }
+
+    function formatBjSeatBadge(status, score) {
+        if (status === "blackjack") return "BJ 21";
+        if (status === "bust") return "BUST (" + score + ")";
+        if (status === "stand") return "STAND (" + score + ")";
+        return String(score || 0);
+    }
+
+    function renderBjSeat(prefix, opts) {
+        var seatEl = $(prefix + "Seat");
+        seatEl.toggleClass("is-turn", !!opts.isTurn);
+        seatEl.toggleClass("is-winner", !!opts.isWinner);
+        seatEl.toggleClass("is-bust", opts.status === "bust");
+
+        var avWrap = $(prefix + "AvatarWrap").empty();
+        if (opts.username) {
+            avWrap.append(createAvatarImg("bj-seat-av", opts.avatarUrl, opts.username, opts.username.charAt(0)));
+        }
+        $(prefix + "Name").text(opts.username || "Waiting...");
+
+        var petWrap = $(prefix + "PetWrap").empty();
+        if (opts.item) {
+            if (isSafeItemImageUrl(opts.item.imageUrl)) {
+                petWrap.append(createPetImg("bj-seat-pet-img", opts.item.imageUrl, opts.item.name || "Pet", undefined, opts.item.name || "Pet"));
+            }
+            petWrap.append($('<span class="bj-seat-pet-name"></span>').text(formatShortPetName(opts.item.name || "Pet")));
+            petWrap.append($('<span class="bj-seat-pet-val"></span>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(opts.value || 0))) + '</span>'));
+        }
+
+        $(prefix + "Score").text(formatBjSeatBadge(opts.status, opts.score));
+
+        var cardsRow = $(prefix + "Cards");
+        var prevCount = Number(cardsRow.attr("data-count")) || 0;
+        var hand = Array.isArray(opts.hand) ? opts.hand : [];
+        if (opts.forceReset) prevCount = 0;
+        cardsRow.empty();
+        hand.forEach(function(card, idx) {
+            cardsRow.append(renderPlayingCardEl(card, idx >= prevCount));
+        });
+        cardsRow.attr("data-count", String(hand.length));
+    }
+
+    function renderBlackjackTable(m, forceReset) {
+        if (!m) return;
+        $("#bjTableTitle").text("Blackjack #" + m.id);
+        $("#bjPotBadge").html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(m.potValue || 0))) + '</span>');
+
+        var myId = currentUser ? Number(currentUser.userId) : null;
+        var isHost = myId !== null && myId === Number(m.hostId);
+        var isJoiner = myId !== null && m.joinerId && myId === Number(m.joinerId);
+        var isMyTurn = m.status === "playing" && ((m.turn === "host" && isHost) || (m.turn === "joiner" && isJoiner));
+        var locked = isLockedInBlackjack(m);
+
+        $("#bjTableOverlay").toggleClass("is-locked", locked);
+        $("#bjCloseBtn").toggleClass("hidden", locked);
+
+        var statusBadge = $("#bjTableStatus");
+        if (m.status === "playing") {
+            var activeName = m.turn === "host" ? (m.hostUsername || "Host") : (m.joinerUsername || "Joiner");
+            statusBadge.text(isMyTurn ? "Your Turn" : (activeName + "'s Turn")).removeClass("is-done").addClass("is-live");
+        } else if (m.status === "completed") {
+            statusBadge.text(m.resultText || (m.winnerUsername ? (m.winnerUsername + " Wins!") : "Tie - Refunded")).removeClass("is-live").addClass("is-done");
+        } else {
+            statusBadge.text("Waiting for Opponent").removeClass("is-live is-done");
+        }
+
+        renderBjSeat("#bjHost", {
+            username: m.hostUsername,
+            avatarUrl: m.hostAvatarUrl,
+            item: m.hostItem,
+            value: m.hostValue,
+            hand: m.hostHand,
+            score: m.hostScore,
+            status: m.hostStatus,
+            isTurn: m.status === "playing" && m.turn === "host",
+            isWinner: m.status === "completed" && m.winnerId !== null && Number(m.winnerId) === Number(m.hostId),
+            forceReset: forceReset
+        });
+
+        renderBjSeat("#bjJoiner", {
+            username: m.joinerUsername,
+            avatarUrl: m.joinerAvatarUrl,
+            item: m.joinerItem,
+            value: m.joinerValue,
+            hand: m.joinerHand,
+            score: m.joinerScore,
+            status: m.joinerStatus,
+            isTurn: m.status === "playing" && m.turn === "joiner",
+            isWinner: m.status === "completed" && m.winnerId !== null && Number(m.winnerId) === Number(m.joinerId),
+            forceReset: forceReset
+        });
+
+        if (isMyTurn) {
+            $("#bjControls").removeClass("hidden");
+            $("#bjSpectateText").addClass("hidden");
+            $("#bjHitBtn, #bjStandBtn").prop("disabled", false);
+        } else {
+            $("#bjControls").addClass("hidden");
+            var spectateMsg = "";
+            if (m.status === "playing") {
+                spectateMsg = (isHost || isJoiner) ? "Waiting for opponent's move..." : "Watching live...";
+            } else if (m.status === "completed") {
+                spectateMsg = m.resultText || (m.winnerUsername ? (m.winnerUsername + " won both pets!") : "Push — pets refunded.");
+            } else {
+                spectateMsg = "Waiting for an opponent to join.";
+            }
+            $("#bjSpectateText").text(spectateMsg).removeClass("hidden");
+        }
+        updateBjTurnTimer();
+    }
+
+    function openBlackjackCreatePicker() {
+        if (!currentUser) {
+            login();
+            return;
+        }
+        var inv = Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
+        var eligible = inv.filter(function(item) { return (Number(item && item.value) || 0) > 0; });
+        if (eligible.length === 0) {
+            Swal.fire({
+                title: "No Eligible Pets",
+                text: "You need at least one pet with value greater than 0 to post a Blackjack match.",
+                icon: "info"
+            });
+            return;
+        }
+        var wrap = $('<div class="gw-picker-grid"></div>');
+        eligible.forEach(function(item) {
+            var card = $('<button type="button" class="gw-picker-card"></button>');
+            if (isSafeItemImageUrl(item.imageUrl)) {
+                card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
+            }
+            card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
+            card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
+            card.on("click", function() {
+                Swal.close();
+                createBlackjackMatch(item);
+            });
+            wrap.append(card);
+        });
+        Swal.fire({
+            title: "Post Blackjack Match",
+            html: wrap[0],
+            showConfirmButton: false,
+            showCancelButton: true,
+            cancelButtonText: "Close"
+        });
+    }
+
+    function createBlackjackMatch(item) {
+        if (!currentUser || !item) return;
+        fetch("/api/blackjack/create", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ itemId: item.id })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.error) {
+                Swal.fire({ title: "Error", text: data.error, icon: "error" });
+                return;
+            }
+            if (data.user) {
+                currentUser = data.user;
+                renderInventory(data.user);
+            }
+            if (data.match) {
+                upsertBlackjackMatch(data.match);
+            }
+        })
+        .catch(function() {
+            Swal.fire({ title: "Error", text: "Failed to post Blackjack match.", icon: "error" });
+        });
+    }
+
+    function cancelBlackjackMatch(matchId) {
+        fetch("/api/blackjack/cancel", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ matchId: matchId })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.error) {
+                Swal.fire({ title: "Error", text: data.error, icon: "error" });
+                return;
+            }
+            if (data.user) {
+                currentUser = data.user;
+                renderInventory(data.user);
+            }
+            blackjackMatches = blackjackMatches.filter(function(m) { return Number(m.id) !== Number(matchId); });
+            renderBlackjackList();
+        })
+        .catch(function() {
+            Swal.fire({ title: "Error", text: "Failed to cancel match.", icon: "error" });
+        });
+    }
+
+    function openBlackjackJoinPicker(matchId) {
+        if (!currentUser) {
+            login();
+            return;
+        }
+        var inv = Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
+        var eligible = inv.filter(function(item) { return (Number(item && item.value) || 0) > 0; });
+        if (eligible.length === 0) {
+            Swal.fire({
+                title: "No Eligible Pets",
+                text: "You need at least one pet with value greater than 0 to join Blackjack.",
+                icon: "info"
+            });
+            return;
+        }
+        var wrap = $('<div class="gw-picker-grid"></div>');
+        eligible.forEach(function(item) {
+            var card = $('<button type="button" class="gw-picker-card"></button>');
+            if (isSafeItemImageUrl(item.imageUrl)) {
+                card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
+            }
+            card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
+            card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
+            card.on("click", function() {
+                Swal.close();
+                joinBlackjackMatch(matchId, item);
+            });
+            wrap.append(card);
+        });
+        Swal.fire({
+            title: "Join Blackjack with a Pet",
+            html: wrap[0],
+            showConfirmButton: false,
+            showCancelButton: true,
+            cancelButtonText: "Close"
+        });
+    }
+
+    function joinBlackjackMatch(matchId, item) {
+        if (!currentUser || !item) return;
+        fetch("/api/blackjack/join", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ matchId: matchId, itemId: item.id })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.error) {
+                Swal.fire({ title: "Error", text: data.error, icon: "error" });
+                return;
+            }
+            if (data.user) {
+                currentUser = data.user;
+                renderInventory(data.user);
+            }
+            if (data.match) {
+                upsertBlackjackMatch(data.match);
+                openBlackjackTable(data.match.id);
+            }
+        })
+        .catch(function() {
+            Swal.fire({ title: "Error", text: "Failed to join Blackjack match.", icon: "error" });
+        });
+    }
+
+    function sendBlackjackAction(action) {
+        if (activeBlackjackId === null) return;
+        $("#bjHitBtn, #bjStandBtn").prop("disabled", true);
+        fetch("/api/blackjack/action", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ matchId: activeBlackjackId, action: action })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.error) {
+                Swal.fire({ title: "Error", text: data.error, icon: "error" });
+                return;
+            }
+            if (data.match) {
+                upsertBlackjackMatch(data.match);
+            }
+        })
+        .catch(function() {
+            Swal.fire({ title: "Error", text: "Failed to send move.", icon: "error" });
+        });
+    }
+
+    function upsertBlackjackMatch(match) {
+        if (!match || typeof match.id !== "number") return;
+        if (match.status === "cancelled") {
+            blackjackMatches = blackjackMatches.filter(function(m) { return Number(m.id) !== Number(match.id); });
+            if (activeBlackjackId === Number(match.id)) closeBlackjackTable();
+        } else {
+            var idx = blackjackMatches.findIndex(function(m) { return Number(m.id) === Number(match.id); });
+            if (idx >= 0) {
+                blackjackMatches[idx] = match;
+            } else {
+                blackjackMatches.unshift(match);
+            }
+            blackjackMatches.sort(function(a, b) {
+                var rank = function(s) { return s === "playing" ? 0 : (s === "open" ? 1 : 2); };
+                var dr = rank(a.status) - rank(b.status);
+                if (dr !== 0) return dr;
+                return (b.completedAt || b.createdAt || 0) - (a.completedAt || a.createdAt || 0);
+            });
+        }
+        if (!$("#blackjackView").hasClass("hidden")) {
+            renderBlackjackList();
+        }
+        if (activeBlackjackId === Number(match.id) && match.status !== "cancelled") {
+            renderBlackjackTable(match, false);
+        }
     }
 
     function formatMmSs(ms) {
@@ -2756,11 +3509,12 @@
             return;
         }
         closeAccountMenu();
+        closeAllNavOverlays();
         closeMobileDrawers();
         hideAllMainViews();
         $("#statsView").removeClass("hidden");
         animateViewElement("#statsView");
-        setBottomNavActive(null);
+        setBottomNavActive("home");
         syncUserAvatarElements();
         renderPersonalStats();
     }
@@ -2986,6 +3740,35 @@
         $("#ownerTabLogs").toggleClass("hidden", tab !== "logs");
         $("#ownerTabUsers").toggleClass("hidden", tab !== "users");
         $("#ownerTabLive").toggleClass("hidden", tab !== "live");
+        $("#ownerTabBot").toggleClass("hidden", tab !== "bot");
+    }
+
+    function saveOwnerBotSettings() {
+        var botUsername = ($("#ownerBotUsernameInput").val() || "").trim();
+        var botJoinUrl = ($("#ownerBotJoinUrlInput").val() || "").trim();
+        var btn = $("#ownerSaveBotBtn").prop("disabled", true);
+        ownerFetch("/api/admin/bot-settings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ botUsername: botUsername, botJoinUrl: botJoinUrl })
+        }).then(function(res) {
+            btn.prop("disabled", false);
+            if (!res.ok || !res.data || res.data.error) {
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not save bot settings.", icon: "error" });
+                return;
+            }
+            if (res.data.botSettings) {
+                currentBotSettings = {
+                    botUsername: res.data.botSettings.botUsername || "",
+                    botJoinUrl: res.data.botSettings.botJoinUrl || ""
+                };
+                renderDepositModalContents();
+            }
+            Swal.fire({ title: "Saved!", text: "Deposit bot settings updated.", icon: "success", timer: 1400, showConfirmButton: false });
+        }).catch(function() {
+            btn.prop("disabled", false);
+            Swal.fire({ title: "Error", text: "Could not save bot settings.", icon: "error" });
+        });
     }
 
     function formatOwnerTime(ts) {
@@ -3010,6 +3793,14 @@
                 return;
             }
             ownerOverviewData = res.data;
+            if (res.data.botSettings) {
+                currentBotSettings = {
+                    botUsername: res.data.botSettings.botUsername || "",
+                    botJoinUrl: res.data.botSettings.botJoinUrl || ""
+                };
+                $("#ownerBotUsernameInput").val(currentBotSettings.botUsername);
+                $("#ownerBotJoinUrlInput").val(currentBotSettings.botJoinUrl);
+            }
             renderOwnerStats();
             renderOwnerLogs();
             renderOwnerUsers();
@@ -3709,6 +4500,7 @@
         .then(function(data) {
             if (data && data.user) {
                 applyLoggedInUI(data.user, keepView, data.socketToken || null);
+                loadBlackjackView();
             } else {
                 loadMatches();
             }
@@ -4231,6 +5023,9 @@
     socket.on("connect", function() {
         setOnlineStatus(1);
         socket.emit("count users");
+        if (currentUser) {
+            loadBlackjackView();
+        }
     });
 
     socket.on("count users", function(data) {
@@ -4291,6 +5086,40 @@
         setTimeout(function() {
             banner.addClass("hidden");
         }, 12000);
+    });
+
+    socket.on("blackjack update", function(data) {
+        if (!data || !data.match) return;
+        var m = data.match;
+        var prev = blackjackMatches.find(function(x) { return Number(x.id) === Number(m.id); });
+        upsertBlackjackMatch(m);
+        if (currentUser) {
+            var myId = Number(currentUser.userId);
+            var isPlayer = myId === Number(m.hostId) || (m.joinerId && myId === Number(m.joinerId));
+            if (isPlayer && m.status === "playing") {
+                if (activeBlackjackId !== Number(m.id) || $("#bjTableOverlay").hasClass("hidden")) {
+                    openBlackjackTable(m.id);
+                }
+            } else if (isPlayer && m.status === "completed" && (!prev || prev.status === "open")) {
+                openBlackjackTable(m.id);
+            }
+            if (m.status === "completed" && (!prev || prev.status !== "completed") && isPlayer) {
+                restoreSession(true);
+            }
+        }
+    });
+
+    socket.on("bot settings updated", function(data) {
+        if (!data || typeof data !== "object") return;
+        currentBotSettings = {
+            botUsername: typeof data.botUsername === "string" ? data.botUsername : "",
+            botJoinUrl: typeof data.botJoinUrl === "string" ? data.botJoinUrl : ""
+        };
+        renderDepositModalContents();
+        if ($("#ownerBotUsernameInput").length) {
+            $("#ownerBotUsernameInput").val(currentBotSettings.botUsername);
+            $("#ownerBotJoinUrlInput").val(currentBotSettings.botJoinUrl);
+        }
     });
 
     socket.on("update giveaway joined", function(data) {
@@ -4655,6 +5484,74 @@
         });
     }
 </script>
+<div id="bjTableOverlay" class="bj-table-overlay hidden" role="dialog" aria-modal="true" aria-label="Blackjack Table" onclick="handleBjOverlayBackdropClick(event)">
+    <div class="bj-table-modal">
+        <div class="bj-table-top">
+            <div class="bj-table-top-left">
+                <span id="bjTableTitle" class="bj-table-title">Blackjack</span>
+                <span id="bjPotBadge" class="bj-pot-badge"></span>
+            </div>
+            <div class="bj-table-top-right">
+                <span id="bjTableStatus" class="bj-table-status">LIVE</span>
+                <span id="bjTurnTimer" class="bj-turn-timer hidden">25s</span>
+                <button type="button" id="bjCloseBtn" class="bj-close-btn" onclick="closeBlackjackTable()" aria-label="Close table">&times;</button>
+            </div>
+        </div>
+
+        <div class="bj-seats-grid">
+            <div id="bjHostSeat" class="bj-seat">
+                <div class="bj-seat-head">
+                    <div class="bj-seat-user">
+                        <div id="bjHostAvatarWrap"></div>
+                        <span id="bjHostName" class="bj-seat-name">Host</span>
+                    </div>
+                    <span id="bjHostScore" class="bj-score-badge">0</span>
+                </div>
+                <div id="bjHostPetWrap" class="bj-seat-pet"></div>
+                <div id="bjHostCards" class="bj-cards-row" data-count="0"></div>
+            </div>
+
+            <div class="bj-table-divider">VS</div>
+
+            <div id="bjJoinerSeat" class="bj-seat">
+                <div class="bj-seat-head">
+                    <div class="bj-seat-user">
+                        <div id="bjJoinerAvatarWrap"></div>
+                        <span id="bjJoinerName" class="bj-seat-name">Opponent</span>
+                    </div>
+                    <span id="bjJoinerScore" class="bj-score-badge">0</span>
+                </div>
+                <div id="bjJoinerPetWrap" class="bj-seat-pet"></div>
+                <div id="bjJoinerCards" class="bj-cards-row" data-count="0"></div>
+            </div>
+        </div>
+
+        <div class="bj-action-bar">
+            <div id="bjControls" class="bj-controls hidden">
+                <button type="button" id="bjHitBtn" class="bj-hit-btn" onclick="sendBlackjackAction('hit')">Hit</button>
+                <button type="button" id="bjStandBtn" class="bj-stand-btn" onclick="sendBlackjackAction('stand')">Stand</button>
+            </div>
+            <div id="bjSpectateText" class="bj-spectate-text">Watching live...</div>
+        </div>
+    </div>
+</div>
+<div id="depositModalOverlay" class="deposit-modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Deposit Pets" onclick="closeDepositModal(event)">
+    <div class="deposit-modal">
+        <div class="deposit-modal-head">
+            <span class="deposit-modal-title">Deposit Pets</span>
+            <button type="button" class="bj-close-btn" onclick="closeDepositModal()" aria-label="Close">&times;</button>
+        </div>
+        <div class="deposit-bot-box">
+            <span class="deposit-bot-label">Roblox Bot Username</span>
+            <div class="deposit-bot-user-row">
+                <span id="depositBotUsernameText" class="deposit-bot-user">Not set yet</span>
+                <button type="button" id="depositCopyBtn" class="deposit-copy-btn" onclick="copyDepositBotUsername()">Copy</button>
+            </div>
+        </div>
+        <a id="depositJoinBotBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-primary deposit-join-btn is-disabled" aria-disabled="true" onclick="if(this.classList.contains('is-disabled')){return false;}">Join Link Not Set</a>
+        <div class="deposit-warning-bar" role="alert">Watch out for fake bots!</div>
+    </div>
+</div>
 </body>
 
 </html>

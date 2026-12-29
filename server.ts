@@ -92,11 +92,15 @@ const VALUES_FILE = path.join(DATA_DIR, 'values.json');
 const MATCHES_FILE = path.join(DATA_DIR, 'matches.json');
 const GIVEAWAYS_FILE = path.join(DATA_DIR, 'giveaways.json');
 const JACKPOT_FILE = path.join(DATA_DIR, 'jackpot.json');
+const BLACKJACK_FILE = path.join(DATA_DIR, 'blackjack.json');
 const AUDIT_FILE = path.join(DATA_DIR, 'audit.json');
 const STATS_FILE = path.join(DATA_DIR, 'stats.json');
+const BOT_SETTINGS_FILE = path.join(DATA_DIR, 'bot-settings.json');
 const JACKPOT_COUNTDOWN_MS = 2 * 60 * 1000;
 const JACKPOT_SPIN_DURATION_MS = 6000;
 const JACKPOT_HISTORY_LIMIT = 50;
+const BLACKJACK_TURN_MS = 25 * 1000;
+const BLACKJACK_HISTORY_LIMIT = 40;
 const CHAT_HISTORY_LIMIT = 50;
 const AUDIT_HISTORY_LIMIT = 500;
 const CHAT_COOLDOWN_MS = 700;
@@ -216,6 +220,46 @@ interface JackpotRound {
   winnerAvatarUrl?: string;
   winnerEntryId?: string;
   winnerChancePct?: number;
+}
+
+type CardSuit = 'spades' | 'hearts' | 'diamonds' | 'clubs';
+type CardRank = 'A' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '10' | 'J' | 'Q' | 'K';
+
+interface PlayingCard {
+  rank: CardRank;
+  suit: CardSuit;
+}
+
+type BlackjackHandStatus = 'waiting' | 'playing' | 'stand' | 'bust' | 'blackjack';
+
+interface BlackjackMatch {
+  id: number;
+  status: 'open' | 'playing' | 'completed' | 'cancelled';
+  hostId: number;
+  hostUsername: string;
+  hostAvatarUrl: string;
+  hostItem: InventoryItem;
+  hostValue: number;
+  joinerId?: number;
+  joinerUsername?: string;
+  joinerAvatarUrl?: string;
+  joinerItem?: InventoryItem;
+  joinerValue?: number;
+  deck: PlayingCard[];
+  hostHand: PlayingCard[];
+  hostScore: number;
+  hostStatus: BlackjackHandStatus;
+  joinerHand: PlayingCard[];
+  joinerScore: number;
+  joinerStatus: BlackjackHandStatus;
+  turn: 'host' | 'joiner' | null;
+  turnEndsAt: number | null;
+  winnerId?: number;
+  winnerUsername?: string;
+  resultText?: string;
+  createdAt: number;
+  startedAt?: number;
+  completedAt?: number;
 }
 
 interface ChatMessage {
@@ -430,6 +474,116 @@ function persistJackpot() {
   } catch (err) {
     console.error('Failed to persist jackpot store:', err);
   }
+}
+
+const blackjackStore = new Map<number, BlackjackMatch>();
+let nextBlackjackId = 1;
+const blackjackTurnTimers = new Map<number, NodeJS.Timeout>();
+
+function createShuffledDeck(): PlayingCard[] {
+  const suits: CardSuit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
+  const ranks: CardRank[] = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  const deck: PlayingCard[] = [];
+  for (const suit of suits) {
+    for (const rank of ranks) {
+      deck.push({ rank, suit });
+    }
+  }
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    const tmp = deck[i];
+    deck[i] = deck[j];
+    deck[j] = tmp;
+  }
+  return deck;
+}
+
+function calcBlackjackScore(hand: PlayingCard[]): number {
+  let total = 0;
+  let aces = 0;
+  for (const card of hand) {
+    if (card.rank === 'A') {
+      total += 11;
+      aces += 1;
+    } else if (card.rank === 'K' || card.rank === 'Q' || card.rank === 'J') {
+      total += 10;
+    } else {
+      total += Number(card.rank) || 0;
+    }
+  }
+  while (total > 21 && aces > 0) {
+    total -= 10;
+    aces -= 1;
+  }
+  return total;
+}
+
+function sanitizeBlackjackForClient(m: BlackjackMatch) {
+  return {
+    id: m.id,
+    status: m.status,
+    hostId: m.hostId,
+    hostUsername: m.hostUsername,
+    hostAvatarUrl: m.hostAvatarUrl,
+    hostItem: m.hostItem,
+    hostValue: m.hostValue,
+    joinerId: m.joinerId,
+    joinerUsername: m.joinerUsername,
+    joinerAvatarUrl: m.joinerAvatarUrl,
+    joinerItem: m.joinerItem,
+    joinerValue: m.joinerValue,
+    hostHand: m.hostHand,
+    hostScore: m.hostScore,
+    hostStatus: m.hostStatus,
+    joinerHand: m.joinerHand,
+    joinerScore: m.joinerScore,
+    joinerStatus: m.joinerStatus,
+    turn: m.turn,
+    turnEndsAt: m.turnEndsAt,
+    winnerId: m.winnerId,
+    winnerUsername: m.winnerUsername,
+    resultText: m.resultText,
+    createdAt: m.createdAt,
+    startedAt: m.startedAt,
+    completedAt: m.completedAt,
+    potValue: roundValue(m.hostValue + (m.joinerValue || 0)),
+  };
+}
+
+function listBlackjackForClient() {
+  const all = Array.from(blackjackStore.values()).filter((m) => m.status !== 'cancelled');
+  const active = all
+    .filter((m) => m.status === 'playing' || m.status === 'open')
+    .sort((a, b) => {
+      if (a.status !== b.status) return a.status === 'playing' ? -1 : 1;
+      return b.createdAt - a.createdAt;
+    });
+  const recent = all
+    .filter((m) => m.status === 'completed')
+    .sort((a, b) => (b.completedAt || b.createdAt) - (a.completedAt || a.createdAt))
+    .slice(0, BLACKJACK_HISTORY_LIMIT);
+  return [...active, ...recent].map(sanitizeBlackjackForClient);
+}
+
+function persistBlackjack() {
+  try {
+    const keep = Array.from(blackjackStore.values())
+      .sort((a, b) => b.id - a.id)
+      .slice(0, 120);
+    writeJsonAtomic(BLACKJACK_FILE, {
+      nextBlackjackId,
+      matches: keep,
+    });
+  } catch (err) {
+    console.error('Failed to persist blackjack store:', err);
+  }
+}
+
+function clearBlackjackTurnTimers() {
+  for (const t of blackjackTurnTimers.values()) {
+    clearTimeout(t);
+  }
+  blackjackTurnTimers.clear();
 }
 
 const siteStats: SiteStats = {
@@ -704,6 +858,27 @@ function loadPersistentStores() {
     }
   }
   try {
+    if (fs.existsSync(BLACKJACK_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(BLACKJACK_FILE, 'utf-8')) as {
+        nextBlackjackId?: number;
+        matches?: BlackjackMatch[];
+      };
+      if (typeof raw.nextBlackjackId === 'number' && raw.nextBlackjackId >= 1) {
+        nextBlackjackId = Math.floor(raw.nextBlackjackId);
+      }
+      if (Array.isArray(raw.matches)) {
+        for (const m of raw.matches) {
+          if (m && typeof m.id === 'number' && typeof m.hostId === 'number') {
+            blackjackStore.set(m.id, m);
+            if (m.id >= nextBlackjackId) nextBlackjackId = m.id + 1;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Failed to load blackjack store:', err);
+  }
+  try {
     if (fs.existsSync(AUDIT_FILE)) {
       const raw = JSON.parse(fs.readFileSync(AUDIT_FILE, 'utf-8')) as AuditLogEntry[];
       if (Array.isArray(raw)) {
@@ -802,6 +977,59 @@ function persistStats() {
     console.error('Failed to persist site stats:', err);
   }
 }
+
+interface BotSettings {
+  botUsername: string;
+  botJoinUrl: string;
+  updatedAt: number;
+}
+
+let botSettings: BotSettings = {
+  botUsername: '',
+  botJoinUrl: '',
+  updatedAt: 0,
+};
+
+function sanitizeBotJoinUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (trimmed.length > 500) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return '';
+    }
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
+
+function loadBotSettings() {
+  try {
+    if (fs.existsSync(BOT_SETTINGS_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(BOT_SETTINGS_FILE, 'utf-8')) as Partial<BotSettings>;
+      botSettings = {
+        botUsername: typeof raw?.botUsername === 'string' ? raw.botUsername.trim().slice(0, 40) : '',
+        botJoinUrl: sanitizeBotJoinUrl(raw?.botJoinUrl),
+        updatedAt: typeof raw?.updatedAt === 'number' ? raw.updatedAt : 0,
+      };
+    }
+  } catch (err) {
+    console.error('Failed to load bot settings:', err);
+  }
+}
+
+function persistBotSettings() {
+  try {
+    writeJsonAtomic(BOT_SETTINGS_FILE, botSettings);
+  } catch (err) {
+    console.error('Failed to persist bot settings:', err);
+  }
+}
+
+loadBotSettings();
 
 function roundValue(n: number): number {
   const num = Number(n);
@@ -3755,6 +3983,482 @@ async function startServer() {
     });
   });
 
+  // --- Watchable 1v1 PvP Blackjack Game Mode ---
+  function clearBlackjackMatchTimer(matchId: number) {
+    const existing = blackjackTurnTimers.get(matchId);
+    if (existing) {
+      clearTimeout(existing);
+      blackjackTurnTimers.delete(matchId);
+    }
+  }
+
+  function settleBlackjackMatchLocked(m: BlackjackMatch) {
+    const now = Date.now();
+    const timeLabel = new Date(now).toISOString().slice(0, 16).replace('T', ' ');
+    const hostUser = usersStore.get(m.hostId);
+    const joinerUser = m.joinerId ? usersStore.get(m.joinerId) : undefined;
+    const hostBust = m.hostScore > 21;
+    const joinerBust = m.joinerScore > 21;
+    const potVal = roundValue(m.hostValue + (m.joinerValue || 0));
+
+    let winnerSide: 'host' | 'joiner' | 'tie' = 'tie';
+    if (hostBust && joinerBust) {
+      winnerSide = 'tie';
+    } else if (hostBust) {
+      winnerSide = 'joiner';
+    } else if (joinerBust) {
+      winnerSide = 'host';
+    } else if (m.hostScore > m.joinerScore) {
+      winnerSide = 'host';
+    } else if (m.joinerScore > m.hostScore) {
+      winnerSide = 'joiner';
+    }
+
+    m.status = 'completed';
+    m.turn = null;
+    m.turnEndsAt = null;
+    m.completedAt = now;
+
+    const allItems: InventoryItem[] = m.joinerItem ? [m.hostItem, m.joinerItem] : [m.hostItem];
+
+    if (winnerSide === 'tie') {
+      m.winnerId = 0;
+      m.winnerUsername = 'Tie';
+      m.resultText = `Tie (${m.hostScore} - ${m.joinerScore}) • Pets refunded`;
+      if (hostUser) {
+        hostUser.inventory = dedupeInventoryItems([...hostUser.inventory, m.hostItem]);
+        hostUser.history.unshift({ timestamp: timeLabel, text: `Blackjack #${m.id} tie (${m.hostScore}-${m.joinerScore}) - pet refunded` });
+        hostUser.history = hostUser.history.slice(0, 50);
+        hostUser.updatedAt = now;
+        usersStore.set(hostUser.userId, hostUser);
+      }
+      if (joinerUser && m.joinerItem) {
+        joinerUser.inventory = dedupeInventoryItems([...joinerUser.inventory, m.joinerItem]);
+        joinerUser.history.unshift({ timestamp: timeLabel, text: `Blackjack #${m.id} tie (${m.hostScore}-${m.joinerScore}) - pet refunded` });
+        joinerUser.history = joinerUser.history.slice(0, 50);
+        joinerUser.updatedAt = now;
+        usersStore.set(joinerUser.userId, joinerUser);
+      }
+    } else if (winnerSide === 'host') {
+      m.winnerId = m.hostId;
+      m.winnerUsername = m.hostUsername;
+      m.resultText = `${m.hostUsername} won (${m.hostScore} vs ${m.joinerScore})`;
+      if (hostUser) {
+        hostUser.inventory = dedupeInventoryItems([...hostUser.inventory, ...allItems]);
+        hostUser.wins = (hostUser.wins || 0) + 1;
+        hostUser.matchesPlayed = (hostUser.matchesPlayed || 0) + 1;
+        hostUser.totalWagered = roundValue((hostUser.totalWagered || 0) + m.hostValue);
+        hostUser.profit = roundValue((hostUser.profit || 0) + (m.joinerValue || 0));
+        hostUser.history.unshift({ timestamp: timeLabel, text: `Won Blackjack #${m.id} (+${m.joinerValue || 0} Val)` });
+        hostUser.history = hostUser.history.slice(0, 50);
+        hostUser.updatedAt = now;
+        usersStore.set(hostUser.userId, hostUser);
+      }
+      if (joinerUser) {
+        joinerUser.matchesPlayed = (joinerUser.matchesPlayed || 0) + 1;
+        joinerUser.totalWagered = roundValue((joinerUser.totalWagered || 0) + (m.joinerValue || 0));
+        joinerUser.profit = roundValue((joinerUser.profit || 0) - (m.joinerValue || 0));
+        joinerUser.history.unshift({ timestamp: timeLabel, text: `Lost Blackjack #${m.id} (-${m.joinerValue || 0} Val)` });
+        joinerUser.history = joinerUser.history.slice(0, 50);
+        joinerUser.updatedAt = now;
+        usersStore.set(joinerUser.userId, joinerUser);
+      }
+    } else {
+      m.winnerId = m.joinerId || 0;
+      m.winnerUsername = m.joinerUsername || 'Player';
+      m.resultText = `${m.winnerUsername} won (${m.joinerScore} vs ${m.hostScore})`;
+      if (joinerUser) {
+        joinerUser.inventory = dedupeInventoryItems([...joinerUser.inventory, ...allItems]);
+        joinerUser.wins = (joinerUser.wins || 0) + 1;
+        joinerUser.matchesPlayed = (joinerUser.matchesPlayed || 0) + 1;
+        joinerUser.totalWagered = roundValue((joinerUser.totalWagered || 0) + (m.joinerValue || 0));
+        joinerUser.profit = roundValue((joinerUser.profit || 0) + m.hostValue);
+        joinerUser.history.unshift({ timestamp: timeLabel, text: `Won Blackjack #${m.id} (+${m.hostValue} Val)` });
+        joinerUser.history = joinerUser.history.slice(0, 50);
+        joinerUser.updatedAt = now;
+        usersStore.set(joinerUser.userId, joinerUser);
+      }
+      if (hostUser) {
+        hostUser.matchesPlayed = (hostUser.matchesPlayed || 0) + 1;
+        hostUser.totalWagered = roundValue((hostUser.totalWagered || 0) + m.hostValue);
+        hostUser.profit = roundValue((hostUser.profit || 0) - m.hostValue);
+        hostUser.history.unshift({ timestamp: timeLabel, text: `Lost Blackjack #${m.id} (-${m.hostValue} Val)` });
+        hostUser.history = hostUser.history.slice(0, 50);
+        hostUser.updatedAt = now;
+        usersStore.set(hostUser.userId, hostUser);
+      }
+    }
+
+    siteStats.totalMatches += 1;
+    siteStats.totalValueFlipped = roundValue(siteStats.totalValueFlipped + potVal);
+    persistUsers();
+    persistStats();
+    blackjackStore.set(m.id, m);
+    persistBlackjack();
+    clearBlackjackMatchTimer(m.id);
+    recordAudit('match', m.winnerId || 0, m.winnerUsername || 'Tie', `Blackjack #${m.id} ended`, m.resultText || '');
+  }
+
+  function scheduleBlackjackTurnTimer(m: BlackjackMatch) {
+    clearBlackjackMatchTimer(m.id);
+    if (m.status !== 'playing' || !m.turn || !m.turnEndsAt) return;
+    const delay = Math.max(0, m.turnEndsAt - Date.now());
+    const t = setTimeout(() => {
+      void autoStandBlackjack(m.id);
+    }, delay);
+    blackjackTurnTimers.set(m.id, t);
+  }
+
+  async function autoStandBlackjack(matchId: number) {
+    const preview = blackjackStore.get(matchId);
+    if (!preview || preview.status !== 'playing' || !preview.turn) return;
+    const lockKeys = [`bj:${matchId}`, `user:${preview.hostId}`];
+    if (preview.joinerId) lockKeys.push(`user:${preview.joinerId}`);
+
+    const updated = await withLocks(lockKeys, () => {
+      const m = blackjackStore.get(matchId);
+      if (!m || m.status !== 'playing' || !m.turn) return null;
+      if (m.turn === 'host') {
+        m.hostStatus = 'stand';
+        m.turn = 'joiner';
+        m.joinerStatus = 'playing';
+        m.turnEndsAt = Date.now() + BLACKJACK_TURN_MS;
+        blackjackStore.set(m.id, m);
+        persistBlackjack();
+        return m;
+      } else {
+        m.joinerStatus = 'stand';
+        settleBlackjackMatchLocked(m);
+        return m;
+      }
+    });
+
+    if (!updated) return;
+    if (updated.status === 'playing') {
+      scheduleBlackjackTurnTimer(updated);
+    }
+    emitMatchSocket('blackjack update', { match: sanitizeBlackjackForClient(updated) });
+  }
+
+  app.get('/api/blackjack', (_req: Request, res: Response) => {
+    res.status(200).json({ matches: listBlackjackForClient() });
+  });
+
+  app.post('/api/blackjack/create', async (req: Request, res: Response) => {
+    const user = getAuthenticatedUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: 'You must be logged in to post a Blackjack match.' });
+      return;
+    }
+    if (!checkRateLimit(`bj:${user.userId}`, 25)) {
+      res.status(429).json({ error: 'Too many requests. Please slow down.' });
+      return;
+    }
+    const itemId = typeof req.body?.itemId === 'string' ? req.body.itemId.trim() : '';
+    if (!itemId || itemId.length > 128) {
+      res.status(400).json({ error: 'Invalid pet selected.' });
+      return;
+    }
+    const avatarUrl = await ensureUserAvatar(user);
+    const safeAvatar = ALLOWED_AVATAR_HOST_REGEX.test(avatarUrl) ? avatarUrl : '';
+
+    const outcome = await withLocks([`user:${user.userId}`], () => {
+      const freshUser = usersStore.get(user.userId);
+      if (!freshUser || (freshUser.banned && !isOwnerUser(freshUser.userId))) {
+        return { error: 'Account unavailable.', status: 403 as const };
+      }
+      const alreadyPlaying = Array.from(blackjackStore.values()).some(
+        (bm) => bm.status === 'playing' && (bm.hostId === freshUser.userId || bm.joinerId === freshUser.userId)
+      );
+      if (alreadyPlaying) {
+        return { error: 'Finish your current Blackjack match first.', status: 409 as const };
+      }
+      const idx = freshUser.inventory.findIndex((i) => i.id === itemId);
+      if (idx === -1) {
+        return { error: 'Pet is no longer in your inventory.', status: 404 as const };
+      }
+      const [rawItem] = freshUser.inventory.splice(idx, 1);
+      freshUser.inventory = dedupeInventoryItems(freshUser.inventory);
+      const resolvedItem = resolveCatalogItem(rawItem);
+      const val = Number(resolvedItem.value) || 0;
+      if (val <= 0) {
+        freshUser.inventory.unshift(rawItem);
+        freshUser.inventory = dedupeInventoryItems(freshUser.inventory);
+        return { error: 'Pick a pet with value greater than 0.', status: 400 as const };
+      }
+      const match: BlackjackMatch = {
+        id: nextBlackjackId++,
+        status: 'open',
+        hostId: freshUser.userId,
+        hostUsername: freshUser.username,
+        hostAvatarUrl: safeAvatar,
+        hostItem: resolvedItem,
+        hostValue: val,
+        deck: [],
+        hostHand: [],
+        hostScore: 0,
+        hostStatus: 'waiting',
+        joinerHand: [],
+        joinerScore: 0,
+        joinerStatus: 'waiting',
+        turn: null,
+        turnEndsAt: null,
+        createdAt: Date.now(),
+      };
+      blackjackStore.set(match.id, match);
+      freshUser.updatedAt = Date.now();
+      usersStore.set(freshUser.userId, freshUser);
+      persistUsers();
+      persistBlackjack();
+      return { match, user: freshUser };
+    });
+
+    if ('error' in outcome) {
+      res.status(outcome.status ?? 400).json({ error: outcome.error });
+      return;
+    }
+    const safeMatch = sanitizeBlackjackForClient(outcome.match);
+    emitMatchSocket('blackjack update', { match: safeMatch });
+    res.status(200).json({ status: 'ok', match: safeMatch, user: sanitizeUser(outcome.user) });
+  });
+
+  app.post('/api/blackjack/cancel', async (req: Request, res: Response) => {
+    const user = getAuthenticatedUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: 'You must be logged in.' });
+      return;
+    }
+    const matchId = Number(req.body?.matchId);
+    if (!Number.isInteger(matchId) || matchId <= 0) {
+      res.status(400).json({ error: 'Invalid match.' });
+      return;
+    }
+    const outcome = await withLocks([`bj:${matchId}`, `user:${user.userId}`], () => {
+      const m = blackjackStore.get(matchId);
+      if (!m || m.status !== 'open') {
+        return { error: 'Match can no longer be cancelled.', status: 400 as const };
+      }
+      if (m.hostId !== user.userId) {
+        return { error: 'Only the host can cancel this match.', status: 403 as const };
+      }
+      const freshUser = usersStore.get(user.userId);
+      if (!freshUser) {
+        return { error: 'Account unavailable.', status: 403 as const };
+      }
+      m.status = 'cancelled';
+      m.completedAt = Date.now();
+      freshUser.inventory = dedupeInventoryItems([...freshUser.inventory, m.hostItem]);
+      freshUser.updatedAt = Date.now();
+      usersStore.set(freshUser.userId, freshUser);
+      blackjackStore.set(m.id, m);
+      persistUsers();
+      persistBlackjack();
+      return { match: m, user: freshUser };
+    });
+
+    if ('error' in outcome) {
+      res.status(outcome.status ?? 400).json({ error: outcome.error });
+      return;
+    }
+    emitMatchSocket('blackjack update', { match: sanitizeBlackjackForClient(outcome.match) });
+    res.status(200).json({ status: 'ok', user: sanitizeUser(outcome.user) });
+  });
+
+  app.post('/api/blackjack/join', async (req: Request, res: Response) => {
+    const user = getAuthenticatedUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: 'You must be logged in to join.' });
+      return;
+    }
+    const matchId = Number(req.body?.matchId);
+    const itemId = typeof req.body?.itemId === 'string' ? req.body.itemId.trim() : '';
+    if (!Number.isInteger(matchId) || matchId <= 0 || !itemId || itemId.length > 128) {
+      res.status(400).json({ error: 'Invalid match or pet.' });
+      return;
+    }
+    const preview = blackjackStore.get(matchId);
+    if (!preview || preview.status !== 'open') {
+      res.status(404).json({ error: 'This match is no longer open.' });
+      return;
+    }
+    const avatarUrl = await ensureUserAvatar(user);
+    const safeAvatar = ALLOWED_AVATAR_HOST_REGEX.test(avatarUrl) ? avatarUrl : '';
+
+    const outcome = await withLocks([`bj:${matchId}`, `user:${preview.hostId}`, `user:${user.userId}`], () => {
+      const m = blackjackStore.get(matchId);
+      if (!m || m.status !== 'open') {
+        return { error: 'This match is no longer open.', status: 404 as const };
+      }
+      if (m.hostId === user.userId) {
+        return { error: 'You cannot join your own Blackjack match.', status: 400 as const };
+      }
+      const freshUser = usersStore.get(user.userId);
+      if (!freshUser || (freshUser.banned && !isOwnerUser(freshUser.userId))) {
+        return { error: 'Account unavailable.', status: 403 as const };
+      }
+      const alreadyPlaying = Array.from(blackjackStore.values()).some(
+        (bm) => bm.status === 'playing' && (bm.hostId === freshUser.userId || bm.joinerId === freshUser.userId)
+      );
+      if (alreadyPlaying) {
+        return { error: 'Finish your current Blackjack match first.', status: 409 as const };
+      }
+      const idx = freshUser.inventory.findIndex((i) => i.id === itemId);
+      if (idx === -1) {
+        return { error: 'Pet is no longer in your inventory.', status: 404 as const };
+      }
+      const [rawItem] = freshUser.inventory.splice(idx, 1);
+      freshUser.inventory = dedupeInventoryItems(freshUser.inventory);
+      const resolvedItem = resolveCatalogItem(rawItem);
+      const val = Number(resolvedItem.value) || 0;
+      if (val <= 0) {
+        freshUser.inventory.unshift(rawItem);
+        freshUser.inventory = dedupeInventoryItems(freshUser.inventory);
+        return { error: 'Pick a pet with value greater than 0.', status: 400 as const };
+      }
+
+      const deck = createShuffledDeck();
+      const hostHand = [deck.pop()!, deck.pop()!];
+      const joinerHand = [deck.pop()!, deck.pop()!];
+      const hostScore = calcBlackjackScore(hostHand);
+      const joinerScore = calcBlackjackScore(joinerHand);
+
+      m.joinerId = freshUser.userId;
+      m.joinerUsername = freshUser.username;
+      m.joinerAvatarUrl = safeAvatar;
+      m.joinerItem = resolvedItem;
+      m.joinerValue = val;
+      m.deck = deck;
+      m.hostHand = hostHand;
+      m.joinerHand = joinerHand;
+      m.hostScore = hostScore;
+      m.joinerScore = joinerScore;
+      m.startedAt = Date.now();
+      m.status = 'playing';
+
+      freshUser.updatedAt = Date.now();
+      usersStore.set(freshUser.userId, freshUser);
+
+      if (hostScore === 21 || joinerScore === 21) {
+        m.hostStatus = hostScore === 21 ? 'blackjack' : 'stand';
+        m.joinerStatus = joinerScore === 21 ? 'blackjack' : 'stand';
+        settleBlackjackMatchLocked(m);
+      } else {
+        m.hostStatus = 'playing';
+        m.joinerStatus = 'waiting';
+        m.turn = 'host';
+        m.turnEndsAt = Date.now() + BLACKJACK_TURN_MS;
+        blackjackStore.set(m.id, m);
+        persistUsers();
+        persistBlackjack();
+      }
+
+      return { match: m, user: freshUser };
+    });
+
+    if ('error' in outcome) {
+      res.status(outcome.status ?? 400).json({ error: outcome.error });
+      return;
+    }
+    if (outcome.match.status === 'playing') {
+      scheduleBlackjackTurnTimer(outcome.match);
+    }
+    const safeMatch = sanitizeBlackjackForClient(outcome.match);
+    emitMatchSocket('blackjack update', { match: safeMatch });
+    res.status(200).json({ status: 'ok', match: safeMatch, user: sanitizeUser(outcome.user) });
+  });
+
+  app.post('/api/blackjack/action', async (req: Request, res: Response) => {
+    const user = getAuthenticatedUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: 'You must be logged in.' });
+      return;
+    }
+    const matchId = Number(req.body?.matchId);
+    const action = req.body?.action === 'hit' ? 'hit' : req.body?.action === 'stand' ? 'stand' : '';
+    if (!Number.isInteger(matchId) || matchId <= 0 || !action) {
+      res.status(400).json({ error: 'Invalid action.' });
+      return;
+    }
+    const preview = blackjackStore.get(matchId);
+    if (!preview || preview.status !== 'playing') {
+      res.status(400).json({ error: 'Match is not active.' });
+      return;
+    }
+    const lockKeys = [`bj:${matchId}`, `user:${preview.hostId}`];
+    if (preview.joinerId) lockKeys.push(`user:${preview.joinerId}`);
+
+    const outcome = await withLocks(lockKeys, () => {
+      const m = blackjackStore.get(matchId);
+      if (!m || m.status !== 'playing' || !m.turn) {
+        return { error: 'Match is not active.', status: 400 as const };
+      }
+      const expectedUserId = m.turn === 'host' ? m.hostId : m.joinerId;
+      if (user.userId !== expectedUserId) {
+        return { error: 'Wait for your turn.', status: 403 as const };
+      }
+
+      if (m.turn === 'host') {
+        if (action === 'hit') {
+          const card = m.deck.pop();
+          if (card) m.hostHand.push(card);
+          m.hostScore = calcBlackjackScore(m.hostHand);
+          if (m.hostScore > 21) {
+            m.hostStatus = 'bust';
+            m.turn = 'joiner';
+            m.joinerStatus = 'playing';
+            m.turnEndsAt = Date.now() + BLACKJACK_TURN_MS;
+          } else if (m.hostScore === 21) {
+            m.hostStatus = 'stand';
+            m.turn = 'joiner';
+            m.joinerStatus = 'playing';
+            m.turnEndsAt = Date.now() + BLACKJACK_TURN_MS;
+          } else {
+            m.turnEndsAt = Date.now() + BLACKJACK_TURN_MS;
+          }
+        } else {
+          m.hostStatus = 'stand';
+          m.turn = 'joiner';
+          m.joinerStatus = 'playing';
+          m.turnEndsAt = Date.now() + BLACKJACK_TURN_MS;
+        }
+        blackjackStore.set(m.id, m);
+        persistBlackjack();
+      } else {
+        if (action === 'hit') {
+          const card = m.deck.pop();
+          if (card) m.joinerHand.push(card);
+          m.joinerScore = calcBlackjackScore(m.joinerHand);
+          if (m.joinerScore > 21) {
+            m.joinerStatus = 'bust';
+            settleBlackjackMatchLocked(m);
+          } else if (m.joinerScore === 21) {
+            m.joinerStatus = 'stand';
+            settleBlackjackMatchLocked(m);
+          } else {
+            m.turnEndsAt = Date.now() + BLACKJACK_TURN_MS;
+            blackjackStore.set(m.id, m);
+            persistBlackjack();
+          }
+        } else {
+          m.joinerStatus = 'stand';
+          settleBlackjackMatchLocked(m);
+        }
+      }
+      return { match: m };
+    });
+
+    if ('error' in outcome) {
+      res.status(outcome.status ?? 400).json({ error: outcome.error });
+      return;
+    }
+    if (outcome.match.status === 'playing') {
+      scheduleBlackjackTurnTimer(outcome.match);
+    }
+    const safeMatch = sanitizeBlackjackForClient(outcome.match);
+    emitMatchSocket('blackjack update', { match: safeMatch });
+    res.status(200).json({ status: 'ok', match: safeMatch });
+  });
+
   app.post('/api/giveaways/create', async (req: Request, res: Response) => {
     const user = getAuthenticatedUserFromRequest(req);
     if (!user) {
@@ -4237,6 +4941,45 @@ async function startServer() {
     };
   }
 
+  app.get('/api/bot-settings', (_req: Request, res: Response) => {
+    res.status(200).json({
+      botUsername: botSettings.botUsername,
+      botJoinUrl: botSettings.botJoinUrl,
+      updatedAt: botSettings.updatedAt,
+    });
+  });
+
+  app.post('/api/admin/bot-settings', (req: Request, res: Response) => {
+    const owner = requireOwner(req, res);
+    if (!owner) return;
+
+    const rawUsername = typeof req.body?.botUsername === 'string' ? req.body.botUsername.trim().replace(/^@+/, '') : '';
+    if (rawUsername.length > 40) {
+      res.status(400).json({ error: 'Bot username must be 40 characters or less.' });
+      return;
+    }
+    const rawUrl = typeof req.body?.botJoinUrl === 'string' ? req.body.botJoinUrl.trim() : '';
+    const safeUrl = sanitizeBotJoinUrl(rawUrl);
+    if (rawUrl && !safeUrl) {
+      res.status(400).json({ error: 'Join link must be a valid http:// or https:// URL.' });
+      return;
+    }
+
+    botSettings = {
+      botUsername: rawUsername,
+      botJoinUrl: safeUrl,
+      updatedAt: Date.now(),
+    };
+    persistBotSettings();
+    recordAudit('admin', owner.userId, owner.username, 'Updated deposit bot settings', `${rawUsername || '(none)'}`);
+    emitMatchSocket('bot settings updated', {
+      botUsername: botSettings.botUsername,
+      botJoinUrl: botSettings.botJoinUrl,
+      updatedAt: botSettings.updatedAt,
+    });
+    res.status(200).json({ status: 'ok', botSettings });
+  });
+
   app.get('/api/admin/overview', (req: Request, res: Response) => {
     const owner = requireOwner(req, res);
     if (!owner) return;
@@ -4261,6 +5004,7 @@ async function startServer() {
       openMatches,
       openGiveaways,
       chatHistory: chatHistory.slice(-50),
+      botSettings,
       stats: {
         totalUsers: usersStore.size,
         bannedUsers: users.filter((u) => u.banned).length,
@@ -4776,6 +5520,11 @@ async function startServer() {
         void finalizeJackpotRound(currentJackpotRound.id);
       }
     }
+    for (const m of blackjackStore.values()) {
+      if (m.status === 'playing') {
+        scheduleBlackjackTurnTimer(m);
+      }
+    }
     let chatChanged = false;
     for (const user of usersStore.values()) {
       if (!ALLOWED_AVATAR_HOST_REGEX.test(user.avatarUrl)) {
@@ -4952,6 +5701,7 @@ async function startServer() {
       persistMatches();
       persistGiveaways();
       persistJackpot();
+      persistBlackjack();
       persistChatHistory();
       persistStats();
       persistAuditLogs();
@@ -4959,6 +5709,7 @@ async function startServer() {
       console.error('[server] Error flushing state on shutdown:', err);
     }
     clearJackpotTimers();
+    clearBlackjackTurnTimers();
     io.close(() => {
       httpServer.close(() => process.exit(0));
     });
