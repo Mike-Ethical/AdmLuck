@@ -56,7 +56,7 @@ const DEFAULT_GIVEAWAY_DURATION_MS = 2 * 60 * 1000;
 const MIN_GIVEAWAY_DURATION_MS = 60 * 1000;
 const MAX_GIVEAWAY_DURATION_MS = 24 * 60 * 60 * 1000;
 
-const OWNER_USER_IDS = new Set<number>([1217156548]); // pinkisnotsus_lol
+const OWNER_USER_IDS = new Set<number>([1217156548, 10967795390]); // pinkisnotsus_lol, zixczmain
 const MAX_OPEN_MATCHES_PER_USER = 5;
 
 function resolveDataDir(): string {

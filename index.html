@@ -4,7 +4,7 @@
 <head>
     <!-- Meta Tags -->
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
     <meta name="description" content="Deposit items and coinflip them on the worlds first Adopt Me coinflipping site, AdmLuck.">
     <meta name="keywords" content="adopt me, admluck, adm, luck, pets, roblox, coinflip, items, bet">
@@ -88,8 +88,13 @@
                 </svg>
             </button>
             <!-- Logged Out Only -->
-            <button id="loginBtn" onclick="login()" class="btn-primary header-signin-btn">
-                Sign in
+            <button id="loginBtn" onclick="login()" class="header-signin-btn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+                    <polyline points="10 17 15 12 10 7"></polyline>
+                    <line x1="15" y1="12" x2="3" y2="12"></line>
+                </svg>
+                <span>Sign in</span>
             </button>
             <!-- Logged In Only -->
             <button id="ownerBtn" onclick="toggleOwnerPanel()" class="btn-secondary hidden">
@@ -148,12 +153,11 @@
     </header>
     <div class="rightsidebar desktop-only">
         <div class="chat-header">
-            <span class="chat-title">Chat</span>
-            <div class="chat-online-badge">
+            <div class="chat-online-badge" title="Online players" aria-label="Online players">
                 <svg id="chatindicator" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" role="img" width="8" height="8" viewBox="0 0 24 24">
                     <circle cx="12" cy="12" r="10" fill="#ef4444"></circle>
                 </svg>
-                <p id="chatcount">Offline</p>
+                <p id="chatcount">0</p>
             </div>
         </div>
         <div id="chatGiveawayDock" class="chat-gw-dock hidden" aria-label="Active giveaways"></div>
@@ -161,19 +165,19 @@
 
         </div>
         <form id='chatform' class="chat-form">
-            <button type="button" id="chatGiveawayBtn" class="btn-secondary chat-gw-btn" onclick="openGiveawayPicker()" aria-label="Giveaway a pet" title="Giveaway a pet">
-                <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-                    <path fill="#0038ff" d="M2 5h12v3h-1v6H3V8H2V5z" transform="translate(1 1)"/>
-                    <path fill="#087bff" d="M3 8h10v6H3V8z"/>
-                    <path fill="#38bdf8" d="M2 5h12v3H2V5z"/>
-                    <rect x="7" y="5" width="2" height="9" fill="#ffffff"/>
-                    <path fill="#ffffff" d="M5 2h2v1h2V2h2v2H9v1H7V4H5V2z"/>
-                </svg>
-            </button>
-            <input type="text" class="chatbox" id="chatmsg" placeholder="Write a message..." autocomplete="off">
-            <button type='submit' class="btn-primary chat-send-btn" id='chatbtn' aria-label="Send message">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M2.2 21.8a.75.75 0 0 0 .99-.11l3.08-6.16 9.23-3.53-9.23-3.53-3.08-6.16a.75.75 0 0 0-.99-.11.75.75 0 0 0-.2.84L4.7 12l-2.7 8.96a.75.75 0 0 0 .2.84Z" transform="rotate(0 12 12) scale(1 1)" style="display:none"/>
+            <div class="chat-input-wrap">
+                <input type="text" class="chatbox" id="chatmsg" placeholder="Write something.." autocomplete="off">
+                <button type="button" id="chatGiveawayBtn" class="chat-gw-btn" onclick="openGiveawayPicker()" aria-label="Giveaway a pet" title="Giveaway a pet">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="8" width="18" height="4" rx="1"></rect>
+                        <path d="M12 8v13"></path>
+                        <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"></path>
+                        <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"></path>
+                    </svg>
+                </button>
+            </div>
+            <button type='submit' class="chat-send-btn" id='chatbtn' aria-label="Send message">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M3.478 2.404a.75.75 0 0 0-.926.941l2.432 7.905H13.5a.75.75 0 0 1 0 1.5H4.984l-2.432 7.905a.75.75 0 0 0 .926.94 60.519 60.519 0 0 0 18.445-8.986.75.75 0 0 0 0-1.218A60.517 60.517 0 0 0 3.478 2.404Z"/>
                 </svg>
             </button>
@@ -296,26 +300,120 @@
             </button>
         </div>
     </div>
+    <div id="authModalOverlay" class="auth-modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle" onclick="handleAuthBackdropClick(event)">
+        <div class="auth-modal">
+            <div class="auth-modal-glow" aria-hidden="true"></div>
+            <button type="button" class="auth-close-btn" onclick="closeAuthModal()" aria-label="Close sign in">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+
+            <div class="auth-modal-head">
+                <div class="auth-brand-badge">
+                    <img src="img/logo.png" alt="AdmLuck">
+                </div>
+                <h2 id="authModalTitle" class="auth-modal-title">Sign in with Roblox</h2>
+                <p id="authModalSubtitle" class="auth-modal-subtitle">Enter your username to verify ownership — no password required.</p>
+            </div>
+
+            <div class="auth-steps" aria-hidden="true">
+                <div id="authStepPill1" class="auth-step-pill is-active">
+                    <span class="auth-step-num">1</span>
+                    <span>Username</span>
+                </div>
+                <div class="auth-step-line"></div>
+                <div id="authStepPill2" class="auth-step-pill">
+                    <span class="auth-step-num">2</span>
+                    <span>Verify</span>
+                </div>
+            </div>
+
+            <form id="authStep1Form" class="auth-form" onsubmit="submitAuthUsername(event)">
+                <label class="auth-label" for="authUsernameInput">Roblox Username</label>
+                <div class="auth-input-wrap">
+                    <span class="auth-input-prefix" aria-hidden="true">@</span>
+                    <input id="authUsernameInput" type="text" class="auth-input" placeholder="e.g. zixczmain" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="20">
+                </div>
+                <div id="authStep1Error" class="auth-alert auth-alert-error hidden"></div>
+                <button id="authStep1Btn" type="submit" class="auth-submit-btn">
+                    <span class="auth-btn-spinner hidden" aria-hidden="true"></span>
+                    <span id="authStep1BtnLabel">Continue</span>
+                </button>
+                <div class="auth-trust-note">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    </svg>
+                    <span>We never ask for your Roblox password or cookies.</span>
+                </div>
+            </form>
+
+            <div id="authStep2Pane" class="auth-form hidden">
+                <div class="auth-user-card">
+                    <img id="authPreviewAvatar" class="auth-user-avatar" alt="" referrerpolicy="no-referrer">
+                    <div class="auth-user-meta">
+                        <div id="authPreviewName" class="auth-user-name">@player</div>
+                        <div class="auth-user-sub">Ready to verify</div>
+                    </div>
+                    <button type="button" class="auth-change-btn" onclick="resetAuthToStep1()">Change</button>
+                </div>
+
+                <div class="auth-alert auth-alert-error hidden" id="authStep2Alert"></div>
+
+                <div class="auth-instruct-box">
+                    <div class="auth-instruct-step">
+                        <span class="auth-dot-num">1</span>
+                        <span>Copy this secret phrase</span>
+                    </div>
+                    <div class="auth-phrase-box">
+                        <span id="authPhraseText" class="auth-phrase-text">...</span>
+                        <button type="button" id="authCopyPhraseBtn" class="auth-copy-btn" onclick="copyAuthPhrase()">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                            </svg>
+                            <span id="authCopyPhraseLabel">Copy</span>
+                        </button>
+                    </div>
+                    <div class="auth-instruct-step">
+                        <span class="auth-dot-num">2</span>
+                        <span>Save a Roblox Outfit with that exact name (Avatar &rarr; Creations)</span>
+                    </div>
+                    <div class="auth-instruct-step">
+                        <span class="auth-dot-num">3</span>
+                        <span>Tap Verify Account below</span>
+                    </div>
+                </div>
+
+                <div class="auth-actions-row">
+                    <button type="button" class="auth-back-btn" onclick="resetAuthToStep1()">Back</button>
+                    <button type="button" id="authVerifyBtn" class="auth-submit-btn" onclick="submitAuthVerify()">
+                        <span class="auth-btn-spinner hidden" aria-hidden="true"></span>
+                        <span id="authVerifyBtnLabel">Verify Account</span>
+                    </button>
+                </div>
+                <div class="auth-trust-note">
+                    <span>You can delete the outfit right after logging in. By continuing, you agree to our Terms of Service.</span>
+                </div>
+            </div>
+        </div>
+    </div>
     <nav class="bottom-nav" aria-label="Primary navigation">
         <button type="button" id="homeNavBtn" class="bottom-nav-btn" data-nav="home" onclick="toggleHomeMenu(event)" aria-label="Home" aria-haspopup="menu" aria-expanded="false">
-            <img src="img/icon-home.png" alt="" class="px-icon">
-            <span>Home</span>
+            <svg class="nav-solid-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 3.2 2.8 11h2.4v9.2a.8.8 0 0 0 .8.8h4.2v-5.6a1.8 1.8 0 0 1 3.6 0V21H18a.8.8 0 0 0 .8-.8V11h2.4L12 3.2z"/>
+            </svg>
         </button>
         <button type="button" id="gamesNavBtn" class="bottom-nav-btn is-active" data-nav="games" onclick="toggleGamesMenu(event)" aria-label="Games" aria-haspopup="menu" aria-expanded="false" aria-current="page">
-            <svg class="px-icon" width="22" height="22" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-                <path fill="#0038ff" d="M3 4h10v1h2v2h1v4h-1v2h-2v-1h-2v-1H5v1H3v1H1v-2H0V7h1V5h2V4z" transform="translate(1 1)"/>
-                <path fill="#ffffff" d="M3 4h10v1h2v2h1v4h-1v2h-2v-1h-2v-1H5v1H3v1H1v-2H0V7h1V5h2V4z"/>
-                <rect x="4" y="6" width="1" height="3" fill="#0b101c"/>
-                <rect x="3" y="7" width="3" height="1" fill="#0b101c"/>
-                <rect x="10" y="6" width="1" height="1" fill="#087bff"/>
-                <rect x="12" y="7" width="1" height="1" fill="#f59e0b"/>
-                <rect x="10" y="8" width="1" height="1" fill="#22c55e"/>
+            <svg class="nav-solid-icon nav-gamepad-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M17.2 6.5H6.8C4.15 6.5 2 8.75 2 11.6v4.6c0 1.9 1.65 3.15 3.35 2.55 1-.35 1.85-1.15 2.45-2.05l.95-1.45a1.5 1.5 0 0 1 1.25-.65h4a1.5 1.5 0 0 1 1.25.65l.95 1.45c.6.9 1.45 1.7 2.45 2.05 1.7.6 3.35-.65 3.35-2.55v-4.6c0-2.85-2.15-5.1-4.8-5.1zM9.8 12.1H8.4v1.4a.65.65 0 1 1-1.3 0v-1.4H5.7a.65.65 0 1 1 0-1.3h1.4V9.4a.65.65 0 1 1 1.3 0v1.4h1.4a.65.65 0 1 1 0 1.3zm5.2-.9a.95.95 0 1 1 0-1.9.95.95 0 0 1 0 1.9zm2.2 2.2a.95.95 0 1 1 0-1.9.95.95 0 0 1 0 1.9z"/>
             </svg>
-            <span>Games</span>
         </button>
         <button type="button" class="bottom-nav-btn" data-nav="chat" onclick="openBottomNavChat()" aria-label="Chat">
-            <img src="img/icon-chat.png" alt="" class="px-icon">
-            <span>Chat</span>
+            <svg class="nav-solid-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M5.5 4h13A2.5 2.5 0 0 1 21 6.5v9A2.5 2.5 0 0 1 18.5 18H9.2l-4.25 3.45A.6.6 0 0 1 4 21v-3h-.05A2.5 2.5 0 0 1 3 16V6.5A2.5 2.5 0 0 1 5.5 4z"/>
+            </svg>
         </button>
     </nav>
     <div class="main"><div class='hidden'>6b3126204115c</div><script>
@@ -2009,19 +2107,59 @@
         el.classList.add("view-animate");
     }
 
+    function syncMobileChatViewport() {
+        var root = document.documentElement;
+        var vv = window.visualViewport;
+        if (!vv || !document.body.classList.contains("mobile-chat-open")) {
+            root.style.removeProperty("--chat-vv-bottom");
+            root.classList.remove("chat-kb-open");
+            return;
+        }
+        var isTyping = document.activeElement && document.activeElement.id === "chatmsg";
+        var keyboardInset = Math.max(0, window.innerHeight - (vv.height + vv.offsetTop));
+        if (isTyping && keyboardInset > 140) {
+            root.classList.add("chat-kb-open");
+            root.style.setProperty("--chat-vv-bottom", Math.round(keyboardInset) + "px");
+        } else {
+            root.classList.remove("chat-kb-open");
+            root.style.removeProperty("--chat-vv-bottom");
+        }
+    }
+
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", syncMobileChatViewport);
+        window.visualViewport.addEventListener("scroll", syncMobileChatViewport);
+    }
+    window.addEventListener("resize", function() {
+        var isMobile = window.matchMedia && window.matchMedia("(max-width: 1080px)").matches;
+        if (!isMobile && document.body.classList.contains("mobile-chat-open")) {
+            document.documentElement.classList.remove("mobile-chat-open", "chat-kb-open");
+            document.body.classList.remove("mobile-chat-open");
+            document.documentElement.style.removeProperty("--chat-vv-bottom");
+        } else {
+            syncMobileChatViewport();
+        }
+    });
+
     function openBottomNavChat() {
         closeAccountMenu();
         closeAllNavOverlays();
         var isMobile = window.matchMedia && window.matchMedia("(max-width: 1080px)").matches;
         if (isMobile) {
+            $("html").addClass("mobile-chat-open");
             $("body").removeClass("mobile-menu-open").addClass("mobile-chat-open");
             $(".leftsidebar").addClass("desktop-only");
             $(".main").addClass("desktop-only");
-            $(".rightsidebar").removeClass("desktop-only");
-            animateViewElement(".rightsidebar");
+            $(".rightsidebar").removeClass("desktop-only view-animate");
             setBottomNavActive("chat");
+            window.scrollTo(0, 0);
+            syncMobileChatViewport();
             var box = document.getElementById("chatcontainer");
-            if (box) box.scrollTop = box.scrollHeight;
+            if (box) {
+                requestAnimationFrame(function() {
+                    box.scrollTop = box.scrollHeight;
+                });
+            }
         } else {
             $(".rightsidebar").removeClass("desktop-only");
             animateViewElement(".rightsidebar");
@@ -2034,11 +2172,27 @@
     }
 
     function closeMobileDrawers() {
+        $("html").removeClass("mobile-chat-open chat-kb-open");
         $("body").removeClass("mobile-chat-open mobile-menu-open");
+        document.documentElement.style.removeProperty("--chat-vv-bottom");
         $(".rightsidebar").addClass("desktop-only");
         $(".leftsidebar").addClass("desktop-only");
         $(".main").removeClass("desktop-only");
     }
+
+    $(document).on("focus", "#chatmsg", function() {
+        if (document.body.classList.contains("mobile-chat-open")) {
+            setTimeout(function() {
+                syncMobileChatViewport();
+                var box = document.getElementById("chatcontainer");
+                if (box) box.scrollTop = box.scrollHeight;
+            }, 180);
+        }
+    });
+
+    $(document).on("blur", "#chatmsg", function() {
+        setTimeout(syncMobileChatViewport, 120);
+    });
 
     function toggleAccountMenu(ev) {
         if (ev) ev.stopPropagation();
@@ -2115,6 +2269,7 @@
         if (ev) ev.stopPropagation();
         closeAccountMenu();
         closeGamesMenu();
+        closeInfoMenu();
         var menu = $("#homeNavOverlay");
         var btn = $("#homeNavBtn");
         var willOpen = menu.hasClass("hidden");
@@ -2135,6 +2290,7 @@
     function openHomeSection(section) {
         closeHomeMenu();
         closeGamesMenu();
+        closeInfoMenu();
         if (section === "stats") {
             showStatsView();
             return;
@@ -2147,6 +2303,7 @@
         if (ev) ev.stopPropagation();
         closeAccountMenu();
         closeHomeMenu();
+        closeInfoMenu();
         var menu = $("#gamesModeMenu");
         var btn = $("#gamesNavBtn");
         var willOpen = menu.hasClass("hidden");
@@ -4413,79 +4570,239 @@
         showCoinflipView();
     }
 
-    function login() {
-        var activePendingUser = null;
-        var verifiedInModal = false;
+    var authModalState = {
+        pendingUsername: null,
+        pendingUserId: null,
+        phrase: "",
+        verified: false,
+        busy: false,
+        copyTimer: null
+    };
 
-        Swal.fire({
-            titleText: "Sign in",
-            text: "Enter your Roblox Username",
-            input: "text",
-            inputPlaceholder: "Username",
-            inputAttributes: {
-                autocapitalize: 'off'
-            },
-            showCancelButton: true,
-            confirmButtonText: "Sign in",
-            cancelButtonText: "Cancel",
-            showLoaderOnConfirm: true,
-            preConfirm: function(username) {
-                var trimmed = String(username || "").trim().toLowerCase();
-                var isFresh = !activePendingUser || activePendingUser !== trimmed;
+    function setAuthLoading(btnId, labelId, isLoading, busyText, idleText) {
+        authModalState.busy = isLoading;
+        var btn = document.getElementById(btnId);
+        var label = document.getElementById(labelId);
+        if (btn) {
+            btn.disabled = isLoading;
+            var sp = btn.querySelector(".auth-btn-spinner");
+            if (sp) sp.classList.toggle("hidden", !isLoading);
+        }
+        if (label) label.textContent = isLoading ? busyText : idleText;
+    }
 
-                return fetch("/api/auth/login", {
-                    method: "POST",
-                    credentials: "same-origin",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ username: username, fresh: isFresh })
-                })
-                .then(function(res) { return res.json(); })
-                .then(function(data) {
-                    if (data.status === "verified" && data.user) {
-                        verifiedInModal = true;
-                        activePendingUser = null;
-                        applyLoggedInUI(data.user, false, data.socketToken || null);
-                        return true;
-                    }
-                    if (data.status === "verify" && data.phrase) {
-                        activePendingUser = String(data.username || username || "").trim().toLowerCase();
-                        var safePhrase = escapeHtml(data.phrase);
+    function showAuthAlert(elId, message, type) {
+        var $el = $("#" + elId);
+        if (!message) {
+            $el.addClass("hidden").removeClass("auth-alert-warn auth-alert-error").text("");
+            return;
+        }
+        $el.removeClass("hidden auth-alert-warn auth-alert-error")
+           .addClass(type === "warn" ? "auth-alert-warn" : "auth-alert-error")
+           .text(String(message));
+    }
 
-                        var notFoundNote = data.unavailableReason
-                            ? "<div style=\"color:#fbbf24;margin-bottom:8px;font-size:13px;\">" + escapeHtml(data.unavailableReason) + "</div>"
-                            : (data.notFound
-                                ? "<div style=\"color:#f87171;margin-bottom:8px;font-size:13px;\">Outfit with this code not found on your Roblox Avatar yet. Save it and click Sign in again.</div>"
-                                : "");
+    function setAuthStep(step) {
+        if (step === 2) {
+            $("#authStep1Form").addClass("hidden");
+            $("#authStep2Pane").removeClass("hidden");
+            $("#authStepPill1").removeClass("is-active").addClass("is-done");
+            $("#authStepPill2").addClass("is-active");
+            $("#authModalTitle").text("Confirm your account");
+            $("#authModalSubtitle").text("Save a temporary Roblox outfit with the code below.");
+        } else {
+            $("#authStep2Pane").addClass("hidden");
+            $("#authStep1Form").removeClass("hidden");
+            $("#authStepPill1").addClass("is-active").removeClass("is-done");
+            $("#authStepPill2").removeClass("is-active");
+            $("#authModalTitle").text("Sign in with Roblox");
+            $("#authModalSubtitle").text("Enter your username to verify ownership — no password required.");
+            setTimeout(function() {
+                var inp = document.getElementById("authUsernameInput");
+                if (inp) inp.focus();
+            }, 60);
+        }
+    }
 
-                        Swal.showValidationMessage(
-                            "<div style=\"text-align:left;line-height:1.5;font-size:14px;\">" +
-                            notFoundNote +
-                            "<div>Save a Roblox Outfit (Avatar &rarr; Characters / Creations) with this exact name so we can confirm this is you:</div>" +
-                            "<div style=\"margin:12px 0;font-weight:700;color:#fff;user-select:all;\">" + safePhrase + "</div>" +
-                            "<div style=\"font-size:13px;color:#cbd5e1;\">After saving the outfit on Roblox, click Login again (you can delete it once logged in). By signing up to AdmLuck, you agree to our Terms of Service.</div>" +
-                            "</div>"
-                        );
-                        return false;
-                    }
-                    var errMsg = escapeHtml(data.error || "Login failed.");
-                    Swal.showValidationMessage("<div>" + errMsg + "</div>");
-                    return false;
-                })
-                .catch(function() {
-                    Swal.showValidationMessage("<div>Request failed. Please try again.</div>");
-                    return false;
-                });
-            },
-            didClose: function() {
-                if (!verifiedInModal && activePendingUser) {
-                    fetch("/api/auth/cancel", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ username: activePendingUser })
-                    }).catch(function() {});
-                }
+    function cancelPendingAuthChallenge() {
+        var u = authModalState.pendingUsername;
+        if (!authModalState.verified && u) {
+            fetch("/api/auth/cancel", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ username: u })
+            }).catch(function() {});
+        }
+        authModalState.pendingUsername = null;
+        authModalState.pendingUserId = null;
+        authModalState.phrase = "";
+    }
+
+    function resetAuthToStep1() {
+        if (authModalState.busy) return;
+        cancelPendingAuthChallenge();
+        showAuthAlert("authStep1Error", "");
+        showAuthAlert("authStep2Alert", "");
+        setAuthStep(1);
+    }
+
+    function closeAuthModal() {
+        $("#authModalOverlay").addClass("hidden");
+        document.body.classList.remove("auth-modal-open");
+        if (!authModalState.verified) {
+            cancelPendingAuthChallenge();
+        }
+        authModalState.busy = false;
+        setAuthLoading("authStep1Btn", "authStep1BtnLabel", false, "Checking...", "Continue");
+        setAuthLoading("authVerifyBtn", "authVerifyBtnLabel", false, "Checking...", "Verify Account");
+    }
+
+    function handleAuthBackdropClick(ev) {
+        if (ev && ev.target && ev.target.id === "authModalOverlay") {
+            closeAuthModal();
+        }
+    }
+
+    function copyAuthPhrase() {
+        var phrase = authModalState.phrase || "";
+        if (!phrase) return;
+        var markCopied = function() {
+            $("#authCopyPhraseBtn").addClass("is-copied");
+            $("#authCopyPhraseLabel").text("Copied!");
+            if (authModalState.copyTimer) clearTimeout(authModalState.copyTimer);
+            authModalState.copyTimer = setTimeout(function() {
+                $("#authCopyPhraseBtn").removeClass("is-copied");
+                $("#authCopyPhraseLabel").text("Copy");
+            }, 1800);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(phrase).then(markCopied).catch(function() {
+                var ta = document.createElement("textarea");
+                ta.value = phrase;
+                ta.style.position = "fixed";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand("copy"); } catch (e) {}
+                document.body.removeChild(ta);
+                markCopied();
+            });
+        } else {
+            markCopied();
+        }
+    }
+
+    function submitAuthUsername(ev) {
+        if (ev) ev.preventDefault();
+        if (authModalState.busy) return;
+        var username = String($("#authUsernameInput").val() || "").trim();
+        if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
+            showAuthAlert("authStep1Error", "Enter a valid Roblox username (3–20 letters, numbers, or underscores).", "error");
+            return;
+        }
+        showAuthAlert("authStep1Error", "");
+        setAuthLoading("authStep1Btn", "authStep1BtnLabel", true, "Finding account...", "Continue");
+
+        fetch("/api/auth/login", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username: username, fresh: true })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            setAuthLoading("authStep1Btn", "authStep1BtnLabel", false, "Finding account...", "Continue");
+            if (data.status === "verified" && data.user) {
+                authModalState.verified = true;
+                closeAuthModal();
+                applyLoggedInUI(data.user, false, data.socketToken || null);
+                return;
             }
+            if (data.status === "verify" && data.phrase) {
+                authModalState.pendingUsername = String(data.username || username);
+                authModalState.pendingUserId = Number(data.userId) || null;
+                authModalState.phrase = String(data.phrase);
+                $("#authPreviewName").text("@" + authModalState.pendingUsername);
+                if (authModalState.pendingUserId) {
+                    $("#authPreviewAvatar").attr("src", "/api/avatar/" + authModalState.pendingUserId);
+                } else {
+                    $("#authPreviewAvatar").attr("src", "img/favicon.png");
+                }
+                $("#authPhraseText").text(authModalState.phrase);
+                $("#authCopyPhraseBtn").removeClass("is-copied");
+                $("#authCopyPhraseLabel").text("Copy");
+                showAuthAlert("authStep2Alert", "");
+                setAuthStep(2);
+                return;
+            }
+            showAuthAlert("authStep1Error", data.error || "Could not find that Roblox account.", "error");
+        })
+        .catch(function() {
+            setAuthLoading("authStep1Btn", "authStep1BtnLabel", false, "Finding account...", "Continue");
+            showAuthAlert("authStep1Error", "Network error. Please try again.", "error");
         });
+    }
+
+    function submitAuthVerify() {
+        if (authModalState.busy || !authModalState.pendingUsername) return;
+        showAuthAlert("authStep2Alert", "");
+        setAuthLoading("authVerifyBtn", "authVerifyBtnLabel", true, "Checking outfit...", "Verify Account");
+
+        fetch("/api/auth/login", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username: authModalState.pendingUsername, fresh: false })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            setAuthLoading("authVerifyBtn", "authVerifyBtnLabel", false, "Checking outfit...", "Verify Account");
+            if (data.status === "verified" && data.user) {
+                authModalState.verified = true;
+                closeAuthModal();
+                applyLoggedInUI(data.user, false, data.socketToken || null);
+                return;
+            }
+            if (data.status === "verify" && data.phrase) {
+                authModalState.phrase = String(data.phrase);
+                $("#authPhraseText").text(authModalState.phrase);
+                if (data.unavailableReason) {
+                    showAuthAlert("authStep2Alert", data.unavailableReason, "warn");
+                } else {
+                    showAuthAlert("authStep2Alert", "Outfit not found yet. Make sure the outfit name matches the phrase exactly, save it on Roblox, then tap Verify Account again.", "error");
+                }
+                return;
+            }
+            showAuthAlert("authStep2Alert", data.error || "Verification failed. Please try again.", "error");
+        })
+        .catch(function() {
+            setAuthLoading("authVerifyBtn", "authVerifyBtnLabel", false, "Checking outfit...", "Verify Account");
+            showAuthAlert("authStep2Alert", "Request failed. Please try again.", "error");
+        });
+    }
+
+    $(document).on("keydown", function(ev) {
+        if (ev.key === "Escape" && !$("#authModalOverlay").hasClass("hidden")) {
+            closeAuthModal();
+        }
+    });
+
+    function login() {
+        closeAccountMenu();
+        closeAllNavOverlays();
+        authModalState.verified = false;
+        authModalState.pendingUsername = null;
+        authModalState.pendingUserId = null;
+        authModalState.phrase = "";
+        showAuthAlert("authStep1Error", "");
+        showAuthAlert("authStep2Alert", "");
+        setAuthStep(1);
+        $("#authModalOverlay").removeClass("hidden");
+        document.body.classList.add("auth-modal-open");
+        setTimeout(function() {
+            var inp = document.getElementById("authUsernameInput");
+            if (inp) inp.focus();
+        }, 60);
     }
 
     function restoreSession(keepView) {
@@ -4554,6 +4871,45 @@
     });
     var renderedChatIds = new Set();
 
+    function formatChatTimeAgo(ts) {
+        var num = Number(ts);
+        if (!num || !isFinite(num)) return "just now";
+        var diffSec = Math.max(0, Math.floor((Date.now() - num) / 1000));
+        if (diffSec < 45) return "just now";
+        var diffMin = Math.floor(diffSec / 60);
+        if (diffMin === 1) return "1 minute ago";
+        if (diffMin < 60) return diffMin + " minutes ago";
+        var diffHr = Math.floor(diffMin / 60);
+        if (diffHr === 1) return "1 hour ago";
+        if (diffHr < 24) return diffHr + " hours ago";
+        var diffDay = Math.floor(diffHr / 24);
+        return diffDay === 1 ? "1 day ago" : diffDay + " days ago";
+    }
+
+    function appendChatTextWithMentions($msgEl, rawText) {
+        var str = String(rawText || "");
+        var mentionRe = /(@[a-zA-Z0-9_]{3,20})/g;
+        var lastIdx = 0;
+        var match;
+        while ((match = mentionRe.exec(str)) !== null) {
+            if (match.index > lastIdx) {
+                $msgEl.append(document.createTextNode(str.slice(lastIdx, match.index)));
+            }
+            $msgEl.append($('<span class="chat-mention"></span>').text(match[1]));
+            lastIdx = mentionRe.lastIndex;
+        }
+        if (lastIdx < str.length) {
+            $msgEl.append(document.createTextNode(str.slice(lastIdx)));
+        }
+    }
+
+    setInterval(function() {
+        $('#chatcontainer .chat-time[data-ts]').each(function() {
+            var ts = Number($(this).attr('data-ts'));
+            if (ts) $(this).text(formatChatTimeAgo(ts));
+        });
+    }, 30000);
+
     function appendChatMessage(msg) {
         if (!msg) return;
         if (msg.id) {
@@ -4578,6 +4934,7 @@
         var rank = msg.rank;
         var thumbnail = msg.thumbnail;
         var textContent = msg.message || "";
+        var msgTimestamp = Number(msg.timestamp) || Date.now();
         var msgUserId = Number(msg.userid) || 0;
         var canOpenProfile = Number.isInteger(msgUserId) && msgUserId > 0 && rank != 3;
         var element = $('<div class="chatline"></div>');
@@ -4605,6 +4962,7 @@
             element.append(avatarEl);
         }
         var text = $('<div class="chatline-body"></div>');
+        var headEl = $('<div class="chatline-head"></div>');
         var nameEl = $("<div></div>")
             .addClass("name")
             .addClass(rank == 3 ? "server" : rank == 2 ? "owner" : rank == 1 ? "mod" : "")
@@ -4624,8 +4982,14 @@
                     }
                 });
         }
-        text.append(nameEl);
-        text.append($("<div class='msg'></div>").text(textContent));
+        var timeEl = $('<span class="chat-time"></span>')
+            .attr("data-ts", String(msgTimestamp))
+            .text(formatChatTimeAgo(msgTimestamp));
+        headEl.append(nameEl).append(timeEl);
+        text.append(headEl);
+        var msgEl = $("<div class='msg'></div>");
+        appendChatTextWithMentions(msgEl, textContent);
+        text.append(msgEl);
         element.append(text);
         container.append(element);
         container.scrollTop(container.prop("scrollHeight"));
@@ -4635,7 +4999,7 @@
         var safeCount = Math.max(0, Number(count) || 0);
         $('#chatindicator').addClass("is-online");
         $('#chatindicator circle').attr("fill", "#22c55e");
-        $('#chatcount').text(safeCount + " online");
+        $('#chatcount').text(String(safeCount));
     }
 
     socket.on("chat history", function(list) {
@@ -5265,8 +5629,8 @@
 
     socket.on("disconnect", function() {
         $('#chatindicator').removeClass("is-online");
-        $('#chatindicator circle').attr("fill", "red");
-        $('#chatcount').text("Offline");
+        $('#chatindicator circle').attr("fill", "#ef4444");
+        $('#chatcount').text("0");
     });
 </script>
 <script>
