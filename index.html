@@ -536,6 +536,10 @@
             </div>
         </div>
         <div class="games-toolbar-right">
+            <button type="button" id="previewCoinflipBtn" onclick="previewCoinflipAnimation()" class="btn-secondary blocky-action-btn preview-flip-btn" title="Watch the 3s coinflip toss animation">
+                <span class="coin-badge coin-heads preview-btn-coin" aria-hidden="true"></span>
+                <span>Preview Flip</span>
+            </button>
             <button id="matchbtn" onclick="toggleMatches()" class="btn-secondary hidden">My Matches</button>
         </div>
     </div>
@@ -636,23 +640,29 @@
     <div id="homeTabValues" class="home-panel">
         <div class="values-toolbar">
             <div class="values-search-row">
-                <input id="valuesSearchInput" type="search" class="values-search-input" placeholder="Search any Adopt Me pet..." oninput="onValuesSearchInput()" autocomplete="off">
+                <input id="valuesSearchInput" type="search" class="values-search-input" placeholder="Search pets or pet wear..." oninput="onValuesSearchInput()" autocomplete="off">
                 <span id="valuesCountPill" class="values-count-pill">Loading...</span>
             </div>
             <div class="values-filter-row">
-                <span class="values-filter-label">Tier:</span>
-                <button type="button" class="variant-chip is-active" data-v="base" onclick="setGlobalValueTier('base')">Base</button>
-                <button type="button" class="variant-chip" data-v="n" onclick="setGlobalValueTier('n')">N</button>
-                <button type="button" class="variant-chip" data-v="m" onclick="setGlobalValueTier('m')">M</button>
-                <span class="values-filter-label" style="margin-left:8px;">Potion:</span>
-                <button type="button" class="variant-chip" data-v="f" onclick="toggleGlobalValuePotion('f')">F</button>
-                <button type="button" class="variant-chip" data-v="r" onclick="toggleGlobalValuePotion('r')">R</button>
+                <span class="values-filter-label">Type:</span>
+                <button type="button" class="variant-chip is-active" data-cat="all" onclick="setGlobalValueCategory('all')">All</button>
+                <button type="button" class="variant-chip" data-cat="pet" onclick="setGlobalValueCategory('pet')">Pets</button>
+                <button type="button" class="variant-chip" data-cat="petwear" onclick="setGlobalValueCategory('petwear')">Pet Wear</button>
+                <span id="valuesPetFilterControls" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span class="values-filter-label" style="margin-left:8px;">Tier:</span>
+                    <button type="button" class="variant-chip is-active" data-v="base" onclick="setGlobalValueTier('base')">Base</button>
+                    <button type="button" class="variant-chip" data-v="n" onclick="setGlobalValueTier('n')">N</button>
+                    <button type="button" class="variant-chip" data-v="m" onclick="setGlobalValueTier('m')">M</button>
+                    <span class="values-filter-label" style="margin-left:8px;">Potion:</span>
+                    <button type="button" class="variant-chip" data-v="f" onclick="toggleGlobalValuePotion('f')">F</button>
+                    <button type="button" class="variant-chip" data-v="r" onclick="toggleGlobalValuePotion('r')">R</button>
+                </span>
             </div>
         </div>
         <div id="valuesGrid" class="values-grid">
-            <div class="inv-empty-state">Loading pet values...</div>
+            <div class="inv-empty-state">Loading values...</div>
         </div>
-        <button id="valuesLoadMoreBtn" type="button" class="btn-secondary values-load-more hidden" onclick="loadMoreValues()">Load More Pets</button>
+        <button id="valuesLoadMoreBtn" type="button" class="btn-secondary values-load-more hidden" onclick="loadMoreValues()">Load More Items</button>
     </div>
 
     <div id="homeTabFaq" class="home-panel hidden">
@@ -964,12 +974,19 @@
 </div>
 <div id="ownerView" class="owner-wrapper hidden">
     <div class="owner-header-bar">
-        <h2 class="inventory-heading" style="margin:0;">Owner Panel</h2>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <h2 class="inventory-heading" style="margin:0;">Owner Panel</h2>
+            <span id="ownerStorageBadge" style="font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:#101726;border:1px solid rgba(255,255,255,0.12);color:#9fb0cf;"></span>
+        </div>
         <div class="owner-toolbar">
+            <input type="file" id="ownerBackupFileInput" accept=".json,application/json" class="hidden" onchange="handleImportOwnerBackup(event)">
+            <button type="button" onclick="exportOwnerBackup()" class="btn-secondary" style="padding:7px 14px;font-size:13px;">Export Backup</button>
+            <button type="button" onclick="triggerImportOwnerBackup()" class="btn-secondary" style="padding:7px 14px;font-size:13px;">Import Backup</button>
             <button type="button" onclick="loadOwnerOverview()" class="btn-primary" style="padding:7px 14px;font-size:13px;">Refresh</button>
             <button type="button" onclick="showCoinflipView()" class="btn-secondary" style="padding:7px 14px;font-size:13px;">Back to Coinflip</button>
         </div>
     </div>
+    <div id="ownerStorageBanner" class="owner-card hidden" style="border-color:rgba(245,158,11,0.55);background:rgba(245,158,11,0.12);color:#fde68a;font-size:13px;line-height:1.45;font-weight:600;"></div>
     <div id="ownerStatsGrid" class="owner-stats-grid"></div>
     <div class="owner-tabs">
         <button type="button" class="btn-secondary owner-tab-btn is-active" data-owner-tab="logs" onclick="switchOwnerTab('logs')">Activity Log</button>
@@ -1209,12 +1226,43 @@
         return line;
     }
 
+    var COINFLIP_PRE_TOSS_WAIT_MS = 0;
+    var COINFLIP_TOSS_ANIM_MS = 4200;
+    var latestMatchById = {};
+    var spectatingCfMatchId = null;
+
+    function spectateLiveCoinflipMatch(match) {
+        if (!match) return;
+        var fresh = latestMatchById[match.id] || match;
+        if (fresh.status === "flipping") {
+            var startedAt = Number(fresh.flipStartedAt) || Date.now();
+            var elapsedMs = Math.max(0, Date.now() - startedAt);
+            if (elapsedMs < COINFLIP_TOSS_ANIM_MS - 150) {
+                openCoinflipMatchModal(fresh, {
+                    spinning: true,
+                    waitRemainingMs: 0,
+                    animOffsetMs: elapsedMs,
+                    onSpinEnd: function() {
+                        var newest = latestMatchById[fresh.id] || fresh;
+                        openCoinflipMatchModal(newest, { spinning: false, morphInPlace: true });
+                    }
+                });
+                return;
+            }
+            openCoinflipMatchModal(fresh, { spinning: false });
+            return;
+        }
+        openCoinflipMatchModal(fresh);
+    }
+
     function upsertMatchRow(match) {
         if (!match || typeof match.id !== "number") return;
+        latestMatchById[match.id] = match;
         var rowId = "game" + match.id;
         $("#" + rowId).remove();
 
-        var isCompleted = match.status === 'completed';
+        var isFlipping = match.status === "flipping";
+        var isCompleted = match.status === "completed";
         var myUserId = currentUser ? currentUser.userId : 0;
         var isMine = Boolean(myUserId && (Number(match.starterId) === Number(myUserId) || Number(match.playerId) === Number(myUserId)));
         var starterIsBlue = match.starterSide === 1;
@@ -1282,6 +1330,70 @@
             return;
         }
 
+        if (isFlipping) {
+            row.addClass("is-flipping");
+            var liveLeftWrap = $('<div class="match-left-wrap"></div>');
+            var liveLeftCol = $('<div class="match-left-col"></div>');
+
+            var liveTopSlot = $('<div class="match-slot"></div>');
+            liveTopSlot.append(
+                $('<span class="coin-badge"></span>')
+                    .addClass(starterIsBlue ? "coin-heads" : "coin-tails")
+                    .attr("title", starterIsBlue ? "Heads" : "Tails")
+            );
+            if (isSafeAvatarUrl(match.starterAvatarUrl)) {
+                var liveStarterInit = String(match.starterUsername || "P").trim().charAt(0).toUpperCase() || "P";
+                liveTopSlot.append(createAvatarImg("match-avatar", match.starterAvatarUrl, "Avatar", liveStarterInit));
+            }
+            liveTopSlot.append($('<div class="match-username"></div>').text(match.starterUsername || "Player"));
+            liveLeftCol.append(liveTopSlot);
+
+            var liveBotSlot = $('<div class="match-slot"></div>');
+            liveBotSlot.append(
+                $('<span class="coin-badge"></span>')
+                    .addClass(starterIsBlue ? "coin-tails" : "coin-heads")
+                    .attr("title", starterIsBlue ? "Tails" : "Heads")
+            );
+            if (isSafeAvatarUrl(match.playerAvatarUrl)) {
+                var liveJoinerInit = String(match.playerUsername || "P").trim().charAt(0).toUpperCase() || "P";
+                liveBotSlot.append(createAvatarImg("match-avatar", match.playerAvatarUrl, "Avatar", liveJoinerInit));
+            } else if (Number(match.playerId) === -1 || !isSafeAvatarUrl(match.playerAvatarUrl)) {
+                var botInitial = String(match.playerUsername || "B").trim().charAt(0).toUpperCase() || "B";
+                liveBotSlot.append($('<span class="match-bot-avatar" aria-hidden="true"></span>').text(botInitial));
+            }
+            liveBotSlot.append($('<div class="match-username"></div>').text(match.playerUsername || "Player"));
+            liveBotSlot.append(
+                $('<button type="button" class="btn-primary match-spectate-btn">Spectate</button>').on("click", function() {
+                    spectateLiveCoinflipMatch(match);
+                })
+            );
+            liveLeftCol.append(liveBotSlot);
+
+            var liveItemsWrap = $('<div class="match-items"></div>');
+            [].concat(match.starterItems || []).concat(match.playerItems || []).forEach(function(item) {
+                if (item) {
+                    var shortLivePet = formatShortPetName(item.name || "Pet");
+                    liveItemsWrap.append(
+                        createPetImg("match-pet-img", item.imageUrl, shortLivePet, shortLivePet + " (" + formatValue(item.value) + ")", item.name || shortLivePet)
+                    );
+                }
+            });
+            liveLeftWrap.append(liveLeftCol).append(liveItemsWrap);
+
+            var totalPot = Number(match.potValue) || ((Number(match.starterValue) || 0) + (Number(match.playerValue) || 0));
+            var liveValBox = $('<div class="match-val-box"></div>');
+            liveValBox.append($('<div class="match-live-badge"><span class="match-live-dot" aria-hidden="true"></span><span>LIVE</span></div>'));
+            liveValBox.append($('<div class="match-val-label">Pot Value</div>'));
+            liveValBox.append($('<div class="match-val-num"></div>').text(formatValue(totalPot)));
+            liveValBox.append($('<div class="match-val-range">Flipping now...</div>'));
+
+            row.append(liveLeftWrap).append(liveValBox);
+            row.insertAfter("#gamesheader");
+            applyMatchVisibility();
+            updateCfLimitBadge();
+            return;
+        }
+
         var leftWrap = $('<div class="match-left-wrap"></div>');
         var leftCol = $('<div class="match-left-col"></div>');
 
@@ -1311,7 +1423,6 @@
         var maxStr = formatValue(match.maxJoinValue);
         var rawMaxJoin = Number(match.maxJoinItems);
         var maxJoinPets = isFinite(rawMaxJoin) && rawMaxJoin > 0 ? Math.floor(rawMaxJoin) : 0;
-        var isOwnerView = Boolean(currentUser && currentUser.isOwner);
         if (isMine) {
             var actions = $('<div class="match-actions-inline"></div>');
             actions.append(
@@ -1362,12 +1473,15 @@
         valBox.append($('<div class="match-join-limit-tag"></div>').text(maxJoinPets > 0 ? ("Max " + maxJoinPets + (maxJoinPets === 1 ? " Pet" : " Pets")) : "No Pet Limit"));
 
         row.append(leftWrap).append(valBox);
-        row.insertAfter("#gamesheader");
+        var lastLive = $(".match-row.is-flipping").last();
+        if (lastLive.length) {
+            row.insertAfter(lastLive);
+        } else {
+            row.insertAfter("#gamesheader");
+        }
         applyMatchVisibility();
         updateCfLimitBadge();
     }
-
-    var spectatingCfMatchId = null;
 
     function buildCfmConfetti() {
         var colors = ["#22c55e", "#38bdf8", "#f59e0b", "#f43f5e", "#e2e8f0", "#3b82f6"];
@@ -1391,6 +1505,80 @@
         return box;
     }
 
+    function buildCfmWinnerCheck() {
+        return $(
+            '<span class="cfm-winner-check" aria-label="Winner" title="Winner">' +
+                '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                    '<polyline points="20 6 9 17 4 12"></polyline>' +
+                '</svg>' +
+            '</span>'
+        );
+    }
+
+    function buildCoinTossStage(winnerHeads, animOffsetMs) {
+        var offsetMs = Math.max(0, Number(animOffsetMs) || 0);
+        var delayCss = offsetMs > 0 ? ("-" + Math.round(offsetMs) + "ms") : "";
+        var stage = $('<div class="coin-stage toss-stage"></div>');
+        var paw = $(
+            '<div class="toss-paw" aria-hidden="true">' +
+                '<img class="toss-paw-img" src="/assets/aistudio/90d6ef40-619d-4969-ad95-63282a4b48bd_f3d4b512.png" alt="" draggable="false">' +
+            '</div>'
+        );
+        var flight = $('<div class="toss-coin-flight"></div>');
+        var coin = $('<div class="coin toss-coin"></div>')
+            .addClass(winnerHeads ? "toss-heads" : "toss-tails")
+            .append('<div class="coin-rim coin-rim-a" aria-hidden="true"></div>')
+            .append('<div class="coin-rim coin-rim-b" aria-hidden="true"></div>')
+            .append('<div class="coin-rim" aria-hidden="true"></div>')
+            .append('<div class="coin-rim coin-rim-c" aria-hidden="true"></div>')
+            .append('<div class="coin-rim coin-rim-d" aria-hidden="true"></div>')
+            .append('<div class="blue" aria-label="Heads"></div>')
+            .append('<div class="red" aria-label="Tails"></div>');
+        if (delayCss) {
+            paw.css("animation-delay", delayCss);
+            flight.css("animation-delay", delayCss);
+            coin.css("animation-delay", delayCss);
+        }
+        flight.append(coin);
+        stage.append(paw).append(flight);
+        return stage;
+    }
+
+    function buildCoinTossCountdown(secondsLeft, waitRemainingMs, waitTotalMs) {
+        var secs = Math.max(1, Number(secondsLeft) || 3);
+        var totalMs = Math.max(500, Number(waitTotalMs) || COINFLIP_PRE_TOSS_WAIT_MS);
+        var remainMs = Math.max(0, Math.min(totalMs, Number(waitRemainingMs) || totalMs));
+        var elapsedMs = Math.max(0, totalMs - remainMs);
+        var delayCss = elapsedMs > 0 ? ("-" + Math.round(elapsedMs) + "ms") : "0ms";
+
+        var wrap = $('<div class="toss-countdown" aria-live="polite" aria-label="Starting coinflip"></div>');
+        var svg = $(
+            '<svg class="toss-countdown-ring" viewBox="0 0 90 90" aria-hidden="true">' +
+                '<defs>' +
+                    '<linearGradient id="admCountdownGrad" x1="0%" y1="0%" x2="100%" y2="100%">' +
+                        '<stop offset="0%" stop-color="#7dd3fc"/>' +
+                        '<stop offset="55%" stop-color="#2684ff"/>' +
+                        '<stop offset="100%" stop-color="#f59e0b"/>' +
+                    '</linearGradient>' +
+                '</defs>' +
+                '<circle cx="45" cy="45" r="43" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>' +
+                '<circle class="toss-countdown-ticks" cx="45" cy="45" r="34" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="1.5" stroke-dasharray="2 6.9"/>' +
+                '<circle cx="45" cy="45" r="39" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="4.5"/>' +
+                '<circle class="toss-countdown-progress" cx="45" cy="45" r="39" fill="none" stroke="url(#admCountdownGrad)" stroke-width="4.5" stroke-linecap="round"/>' +
+            '</svg>'
+        );
+        svg.find(".toss-countdown-progress")
+            .css("--wait-dur", Math.round(totalMs) + "ms")
+            .css("animation-delay", delayCss);
+
+        var inner = $('<div class="toss-countdown-inner"></div>')
+            .append($('<span class="toss-countdown-num is-tick"></span>').text(String(secs)))
+            .append($('<span class="toss-countdown-sub">FLIP</span>'));
+
+        wrap.append(svg).append(inner);
+        return wrap;
+    }
+
     function buildCfmPlayerCol(isHeads, username, avatarUrl, stateClass, isWaiting, showConfetti) {
         var col = $('<div class="cfm-player"></div>');
         if (stateClass) col.addClass(stateClass);
@@ -1408,6 +1596,9 @@
                 .addClass(isHeads ? "coin-heads" : "coin-tails")
                 .attr("title", isHeads ? "Heads" : "Tails")
         );
+        if (stateClass === "is-winner") {
+            avWrap.append(buildCfmWinnerCheck());
+        }
         if (showConfetti) {
             avWrap.append(buildCfmConfetti());
         }
@@ -1416,13 +1607,26 @@
         return col;
     }
 
-    function buildCfmContent(match, spinning) {
+    function sha256HexBrowser(text) {
+        if (!window.crypto || !window.crypto.subtle || typeof TextEncoder === "undefined") {
+            return Promise.resolve("");
+        }
+        var data = new TextEncoder().encode(text);
+        return window.crypto.subtle.digest("SHA-256", data).then(function(buf) {
+            var arr = Array.from(new Uint8Array(buf));
+            return arr.map(function(b) { return b.toString(16).padStart(2, "0"); }).join("");
+        }).catch(function() { return ""; });
+    }
+
+    function buildCfmContent(match, spinning, opts) {
+        opts = opts || {};
         var isCompleted = match.status === "completed" && !spinning;
+        var hasLandedResult = !spinning && (match.status === "completed" || (match.status === "flipping" && (match.winnerSide === 0 || match.winnerSide === 1)));
         var starterIsHeads = Number(match.starterSide) === 1;
         var winnerHeads = Number(match.winnerSide) === 1;
-        var hasOpponent = Boolean(match.playerUsername) || spinning || match.status === "completed";
-        var starterWon = isCompleted && (Number(match.winnerSide) === Number(match.starterSide));
-        var joinerWon = isCompleted && !starterWon;
+        var hasOpponent = Boolean(match.playerUsername) || spinning || match.status === "flipping" || match.status === "completed";
+        var starterWon = hasLandedResult && (Number(match.winnerSide) === Number(match.starterSide));
+        var joinerWon = hasLandedResult && !starterWon;
 
         var leftVal = Number(match.starterValue) || 0;
         var rightVal = hasOpponent ? (Number(match.playerValue) || 0) : 0;
@@ -1438,24 +1642,23 @@
                 starterIsHeads,
                 match.starterUsername || "Player",
                 match.starterAvatarUrl || "",
-                isCompleted ? (starterWon ? "is-winner" : "is-loser") : "",
+                hasLandedResult ? (starterWon ? "is-winner" : "is-loser") : "",
                 false,
                 starterWon
             )
         );
 
         var center = $('<div class="cfm-center"></div>');
+        var waitRemainingMs = Math.max(0, Number(opts.waitRemainingMs) || 0);
         if (spinning) {
-            center.append(
-                $('<div class="coin-stage"></div>').append(
-                    $('<div class="coin"></div>')
-                        .addClass(winnerHeads ? "flipblue" : "flipred")
-                        .append('<div class="blue" aria-label="Heads"></div>')
-                        .append('<div class="red" aria-label="Tails"></div>')
-                )
-            );
+            if (waitRemainingMs > 0) {
+                var waitTotalMs = Math.max(waitRemainingMs, Number(match.flipWaitMs) || COINFLIP_PRE_TOSS_WAIT_MS);
+                center.append(buildCoinTossCountdown(Math.max(1, Math.ceil(waitRemainingMs / 1000)), waitRemainingMs, waitTotalMs));
+            } else {
+                center.append(buildCoinTossStage(winnerHeads, opts.animOffsetMs || 0));
+            }
         } else {
-            var centerHeads = isCompleted ? winnerHeads : starterIsHeads;
+            var centerHeads = hasLandedResult ? winnerHeads : starterIsHeads;
             center.append(
                 $('<span class="coin-badge cfm-center-coin"></span>')
                     .addClass(centerHeads ? "coin-heads" : "coin-tails")
@@ -1469,14 +1672,14 @@
                 !starterIsHeads,
                 match.playerUsername || "Opponent",
                 match.playerAvatarUrl || "",
-                isCompleted ? (joinerWon ? "is-winner" : "is-loser") : "",
+                hasLandedResult ? (joinerWon ? "is-winner" : "is-loser") : "",
                 !hasOpponent,
                 joinerWon
             )
         );
         card.append(top);
 
-        var hashDisplay = match.outcomeHash || match.serverSeed || ("match-" + match.id);
+        var hashDisplay = match.outcomeHash || match.serverSeedHash || match.serverSeed || ("match-" + match.id);
         var hashBar = $('<div class="cfm-hash-bar"></div>');
         hashBar.append($('<span class="cfm-hash-tag">#</span>'));
         hashBar.append($('<span class="cfm-hash-text"></span>').attr("title", hashDisplay).text(hashDisplay));
@@ -1511,63 +1714,316 @@
         var footer = $('<div class="cfm-footer"></div>');
         var statusTxt = "Waiting for opponent...";
         if (spinning) {
-            statusTxt = "Flipping...";
-        } else if (isCompleted) {
-            statusTxt = match.completedAt ? ("Ended " + formatChatTimeAgo(match.completedAt)) : "Match Ended";
+            statusTxt = waitRemainingMs > 0
+                ? ("Starting in " + Math.max(1, Math.ceil(waitRemainingMs / 1000)) + "s...")
+                : "Flipping...";
+        } else if (hasLandedResult) {
+            statusTxt = match.isPreview
+                ? "Ended just now"
+                : (match.completedAt ? ("Ended " + formatChatTimeAgo(match.completedAt)) : "Ended just now");
         }
         footer.append($('<div class="cfm-status-text"></div>').text(statusTxt));
-        footer.append(
+
+        var footerActions = $('<div class="cfm-footer-actions"></div>');
+        if (opts.isPreview && !spinning) {
+            footerActions.append(
+                $('<button type="button" class="cfm-replay-btn">Flip Again</button>').on("click", function() {
+                    previewCoinflipAnimation();
+                })
+            );
+        }
+        footerActions.append(
             $('<button type="button" class="cfm-pf-btn">PROVABLY FAIR</button>').on("click", function() {
+                var currentMatch = latestMatchById[match.id] || match;
+                var pfCompleted = currentMatch.status === "completed";
+                var pfWinnerHeads = Number(currentMatch.winnerSide) === 1;
+                var rollLine = typeof currentMatch.rollTicket === "number"
+                    ? ('<div><strong style="color:#94a3b8;">Fair Roll:</strong> ' + currentMatch.rollTicket.toFixed(4) + '% (Starter needs &lt; ' + (Number(currentMatch.starterChancePct) || 50).toFixed(2) + '%)</div>')
+                    : "";
                 Swal.fire({
-                    title: "Provably Fair • #" + match.id,
+                    title: "Provably Fair • #" + currentMatch.id,
                     html:
                         '<div style="text-align:left;font-family:monospace;font-size:12px;color:#cbd5e1;word-break:break-all;display:flex;flex-direction:column;gap:8px;">' +
-                            '<div><strong style="color:#94a3b8;">Outcome:</strong> ' + (isCompleted ? (winnerHeads ? "Heads" : "Tails") : "Pending") + '</div>' +
-                            '<div><strong style="color:#94a3b8;">Hash:</strong> ' + escapeHtml(String(match.outcomeHash || "Generated when match fills")) + '</div>' +
-                            '<div><strong style="color:#94a3b8;">Server Seed:</strong> ' + escapeHtml(String(match.serverSeed || "Hidden until played")) + '</div>' +
-                            '<div><strong style="color:#94a3b8;">Client Seed:</strong> ' + escapeHtml(String(match.clientSeed || "Generated when match fills")) + '</div>' +
+                            '<div><strong style="color:#94a3b8;">Outcome:</strong> ' + (pfCompleted ? (pfWinnerHeads ? "Heads" : "Tails") : "Pending") + '</div>' +
+                            '<div><strong style="color:#94a3b8;">Server Seed Hash:</strong> ' + escapeHtml(String(currentMatch.serverSeedHash || "Pending")) + '</div>' +
+                            '<div><strong style="color:#94a3b8;">Server Seed:</strong> ' + escapeHtml(String(currentMatch.serverSeed || "Hidden until flip completes")) + '</div>' +
+                            '<div><strong style="color:#94a3b8;">Client Seed:</strong> ' + escapeHtml(String(currentMatch.clientSeed || "Generated when match fills")) + '</div>' +
+                            '<div><strong style="color:#94a3b8;">Outcome Hash:</strong> ' + escapeHtml(String(currentMatch.outcomeHash || "Generated when match fills")) + '</div>' +
+                            rollLine +
+                            '<div id="cfmPfVerifyBadge" style="margin-top:4px;color:#94a3b8;">' + (pfCompleted && currentMatch.serverSeed ? "Checking SHA-256 commitment..." : "Server Seed is pre-committed via SHA-256 before joining.") + '</div>' +
                         '</div>',
                     confirmButtonText: "Back",
-                    customClass: { popup: "cfm-popup" }
+                    customClass: { popup: "cfm-popup" },
+                    didOpen: function() {
+                        if (pfCompleted && currentMatch.serverSeed && currentMatch.outcomeHash && !currentMatch.isPreview) {
+                            Promise.all([
+                                sha256HexBrowser(currentMatch.serverSeed),
+                                sha256HexBrowser(currentMatch.serverSeed + ":" + (currentMatch.clientSeed || "") + ":" + currentMatch.id)
+                            ]).then(function(hashes) {
+                                var badge = document.getElementById("cfmPfVerifyBadge");
+                                if (!badge) return;
+                                var seedMatch = !currentMatch.serverSeedHash || hashes[0] === currentMatch.serverSeedHash;
+                                var outMatch = hashes[1] === currentMatch.outcomeHash;
+                                if (seedMatch && outMatch) {
+                                    badge.style.color = "#4ade80";
+                                    badge.textContent = "Verified Fair: SHA-256 seed commitment and roll match.";
+                                } else {
+                                    badge.style.color = "#f87171";
+                                    badge.textContent = "Verification mismatch.";
+                                }
+                            });
+                        }
+                    }
                 }).then(function() {
-                    openCoinflipMatchModal(match, { spinning: false });
+                    openCoinflipMatchModal(latestMatchById[currentMatch.id] || currentMatch, { spinning: false, isPreview: Boolean(opts.isPreview) });
                 });
             })
         );
+        footer.append(footerActions);
         card.append(footer);
         return card;
+    }
+
+    var activeTossTimer = null;
+    var activeWaitTimer = null;
+    var activeWaitInterval = null;
+    var isModalFlipping = false;
+
+    function clearModalFlipTimers() {
+        if (activeTossTimer) {
+            clearTimeout(activeTossTimer);
+            activeTossTimer = null;
+        }
+        if (activeWaitTimer) {
+            clearTimeout(activeWaitTimer);
+            activeWaitTimer = null;
+        }
+        if (activeWaitInterval) {
+            clearInterval(activeWaitInterval);
+            activeWaitInterval = null;
+        }
     }
 
     function openCoinflipMatchModal(match, opts) {
         if (!match) return;
         opts = opts || {};
+        latestMatchById[match.id] = match;
         var isSpinning = Boolean(opts.spinning);
+        var isPreview = Boolean(opts.isPreview || match.isPreview);
         var isCompleted = match.status === "completed" && !isSpinning;
+        var activeUid = currentUser ? Number(currentUser.userId) : 0;
+        var isParticipantInModal = Boolean(activeUid && (activeUid === Number(match.starterId) || activeUid === Number(match.playerId)));
+        var waitRemainingMs = isSpinning ? Math.max(0, Number(opts.waitRemainingMs) || 0) : 0;
+        var animOffsetMs = isSpinning && waitRemainingMs <= 0 ? Math.max(0, Number(opts.animOffsetMs) || 0) : 0;
         spectatingCfMatchId = isCompleted ? null : Number(match.id);
+        isModalFlipping = isSpinning && !isPreview && isParticipantInModal;
 
-        var card = buildCfmContent(match, isSpinning);
+        clearModalFlipTimers();
+
+        // Seamless DOM-level completion inside the live modal so avatars/pets never blink or reload
+        if (opts.morphInPlace && !isSpinning && Swal.isVisible()) {
+            var existingPopup = Swal.getPopup();
+            var existingCard = existingPopup ? existingPopup.querySelector(".cfm-card") : null;
+            if (existingCard && Number(existingCard.getAttribute("data-match-id")) === Number(match.id)) {
+                var winnerHeads = Number(match.winnerSide) === 1;
+                var starterWon = Number(match.winnerSide) === Number(match.starterSide);
+
+                var centerEl = existingCard.querySelector(".cfm-center");
+                if (centerEl) {
+                    $(centerEl).empty().append(
+                        $('<span class="coin-badge cfm-center-coin"></span>')
+                            .addClass(winnerHeads ? "coin-heads" : "coin-tails")
+                            .attr("title", winnerHeads ? "Heads" : "Tails")
+                    );
+                }
+
+                var playerCols = existingCard.querySelectorAll(".cfm-top .cfm-player");
+                if (playerCols.length === 2) {
+                    var winIdx = starterWon ? 0 : 1;
+                    var loseIdx = starterWon ? 1 : 0;
+                    $(playerCols[winIdx]).removeClass("is-loser").addClass("is-winner");
+                    $(playerCols[loseIdx]).removeClass("is-winner").addClass("is-loser");
+                    var winAvWrap = playerCols[winIdx].querySelector(".cfm-av-wrap");
+                    if (winAvWrap) {
+                        if (!winAvWrap.querySelector(".cfm-winner-check")) {
+                            $(winAvWrap).append(buildCfmWinnerCheck());
+                        }
+                        if (!winAvWrap.querySelector(".cfm-confetti")) {
+                            $(winAvWrap).append(buildCfmConfetti());
+                        }
+                    }
+                }
+
+                var hashTextEl = existingCard.querySelector(".cfm-hash-text");
+                if (hashTextEl && (match.outcomeHash || match.serverSeedHash)) {
+                    var hDisp = match.outcomeHash || match.serverSeedHash;
+                    hashTextEl.textContent = hDisp;
+                    hashTextEl.setAttribute("title", hDisp);
+                }
+
+                var statusEl = existingCard.querySelector(".cfm-status-text");
+                if (statusEl) {
+                    statusEl.textContent = isPreview
+                        ? "Ended just now"
+                        : (match.completedAt ? ("Ended " + formatChatTimeAgo(match.completedAt)) : "Ended just now");
+                }
+
+                var actionsEl = existingCard.querySelector(".cfm-footer-actions");
+                if (actionsEl && isPreview && !actionsEl.querySelector(".cfm-replay-btn")) {
+                    $(actionsEl).prepend(
+                        $('<button type="button" class="cfm-replay-btn">Flip Again</button>').on("click", function() {
+                            previewCoinflipAnimation();
+                        })
+                    );
+                }
+
+                var closeBtn = existingPopup.querySelector(".swal2-close");
+                if (closeBtn) {
+                    closeBtn.style.display = "flex";
+                }
+                return;
+            }
+        }
+
+        var card = buildCfmContent(match, isSpinning, {
+            isPreview: isPreview,
+            waitRemainingMs: waitRemainingMs,
+            animOffsetMs: animOffsetMs
+        });
+        card.attr("data-match-id", String(match.id));
         Swal.fire({
             html: card[0],
             showConfirmButton: false,
             showCancelButton: false,
-            showCloseButton: !isSpinning,
-            allowOutsideClick: !isSpinning,
-            allowEscapeKey: !isSpinning,
+            showCloseButton: !isSpinning || isPreview || !isModalFlipping,
+            allowOutsideClick: function() { return !isModalFlipping; },
+            allowEscapeKey: function() { return !isModalFlipping; },
             customClass: { popup: "cfm-popup" },
             didOpen: function(popup) {
-                if (isSpinning) {
-                    var coinEl = popup.querySelector(".coin");
-                    if (coinEl && typeof opts.onSpinEnd === "function") {
-                        coinEl.addEventListener("animationend", function() {
-                            setTimeout(opts.onSpinEnd, 180);
-                        }, { once: true });
+                if (isSpinning && typeof opts.onSpinEnd === "function") {
+                    var fired = false;
+                    var finishOnce = function() {
+                        if (fired) return;
+                        fired = true;
+                        isModalFlipping = false;
+                        clearModalFlipTimers();
+                        opts.onSpinEnd();
+                    };
+
+                    var startTossPhase = function(offsetMs) {
+                        var flightEl = popup.querySelector(".toss-coin-flight") || popup.querySelector(".coin");
+                        if (flightEl) {
+                            flightEl.addEventListener("animationend", function(ev) {
+                                if (ev && ev.target !== flightEl) return;
+                                setTimeout(finishOnce, 40);
+                            }, { once: true });
+                        }
+                        var remainingMs = Math.max(250, (COINFLIP_TOSS_ANIM_MS + 150) - (Number(offsetMs) || 0));
+                        activeTossTimer = setTimeout(finishOnce, remainingMs);
+                    };
+
+                    if (waitRemainingMs > 0) {
+                        var waitEndAt = Date.now() + waitRemainingMs;
+                        var lastShownSec = null;
+                        var syncCountdownText = function() {
+                            var msLeft = Math.max(0, waitEndAt - Date.now());
+                            var secsLeft = Math.max(1, Math.ceil(msLeft / 1000));
+                            var numEl = popup.querySelector(".toss-countdown-num");
+                            if (numEl && lastShownSec !== secsLeft) {
+                                numEl.textContent = String(secsLeft);
+                                if (lastShownSec !== null) {
+                                    numEl.classList.remove("is-tick");
+                                    void numEl.offsetWidth;
+                                    numEl.classList.add("is-tick");
+                                }
+                                lastShownSec = secsLeft;
+                            }
+                            var statusEl = popup.querySelector(".cfm-status-text");
+                            if (statusEl) statusEl.textContent = "Starting in " + secsLeft + "s...";
+                        };
+                        syncCountdownText();
+                        activeWaitInterval = setInterval(syncCountdownText, 100);
+                        activeWaitTimer = setTimeout(function() {
+                            if (activeWaitInterval) {
+                                clearInterval(activeWaitInterval);
+                                activeWaitInterval = null;
+                            }
+                            activeWaitTimer = null;
+                            var centerEl = popup.querySelector(".cfm-center");
+                            if (centerEl) {
+                                $(centerEl).empty().append(buildCoinTossStage(Number(match.winnerSide) === 1, 0));
+                            }
+                            var statusEl = popup.querySelector(".cfm-status-text");
+                            if (statusEl) {
+                                statusEl.textContent = "Flipping...";
+                            }
+                            startTossPhase(0);
+                        }, waitRemainingMs);
+                    } else {
+                        startTossPhase(animOffsetMs);
                     }
                 }
             },
             didClose: function() {
+                isModalFlipping = false;
+                clearModalFlipTimers();
                 if (spectatingCfMatchId === Number(match.id)) {
                     spectatingCfMatchId = null;
                 }
+            }
+        });
+    }
+
+    var previewFlipCounter = 0;
+
+    function previewCoinflipAnimation() {
+        previewFlipCounter += 1;
+        var winnerSide = Math.random() < 0.5 ? 1 : 0;
+        var previewMatch = {
+            id: 9000 + previewFlipCounter,
+            isPreview: true,
+            status: "completed",
+            starterId: 1,
+            starterUsername: "HeadsPlayer",
+            starterAvatarUrl: "",
+            starterSide: 1,
+            starterValue: 100,
+            starterItems: [
+                {
+                    name: "Ride Dog",
+                    value: 100,
+                    imageUrl: "img/dog.png"
+                }
+            ],
+            playerId: 2,
+            playerUsername: "TailsPlayer",
+            playerAvatarUrl: "",
+            playerValue: 100,
+            playerItems: [
+                {
+                    name: "Diamond Gem",
+                    value: 100,
+                    imageUrl: "img/gem.png"
+                }
+            ],
+            winnerSide: winnerSide,
+            outcomeHash: "admluck-preview-" + Math.random().toString(16).slice(2, 14),
+            serverSeed: "demo-server-seed-" + previewFlipCounter,
+            clientSeed: "demo-client-seed",
+            completedAt: Date.now()
+        };
+
+        openCoinflipMatchModal(previewMatch, {
+            spinning: true,
+            isPreview: true,
+            waitRemainingMs: 0,
+            onSpinEnd: function() {
+                previewMatch.completedAt = Date.now();
+                openCoinflipMatchModal(previewMatch, {
+                    spinning: false,
+                    isPreview: true,
+                    morphInPlace: true
+                });
             }
         });
     }
@@ -2118,7 +2574,9 @@
                     confirmButtonText: "OK"
                 });
             } else if (data.user) {
-                pendingMatchResultUser = data.user;
+                currentUser = data.user;
+                $("#profitValue").text(formatValue(data.user.profit));
+                renderInventory(data.user);
             }
         })
         .catch(function() {
@@ -4491,8 +4949,18 @@
     var allValuesPets = [];
     var valuesLoadedOnce = false;
     var valuesDisplayLimit = 60;
+    var globalValueCategory = "all";
     var globalValueFilter = { tier: "base", f: false, r: false };
     var perPetOverride = {};
+
+    function setGlobalValueCategory(cat) {
+        globalValueCategory = (cat === "pet" || cat === "petwear") ? cat : "all";
+        valuesDisplayLimit = 60;
+        $('.variant-chip[data-cat]').removeClass("is-active");
+        $('.variant-chip[data-cat="' + globalValueCategory + '"]').addClass("is-active");
+        $("#valuesPetFilterControls").toggle(globalValueCategory !== "petwear");
+        renderValuesGrid();
+    }
 
     function computeVariantCode(state) {
         var prefix = state.tier === "n" ? "n" : state.tier === "m" ? "m" : "";
@@ -4505,6 +4973,13 @@
 
     function getVariantValueInfo(pet, state) {
         if (!pet || !pet.variants) return null;
+        if (pet.category === "petwear" || pet.category === "potion") {
+            var single = pet.variants.np || pet.variants.fr;
+            if (single && typeof single.value === "number") {
+                return { code: "np", value: single.value };
+            }
+            return null;
+        }
         var code = computeVariantCode(state);
         if (pet.variants[code] && typeof pet.variants[code].value === "number") {
             return { code: code, value: pet.variants[code].value };
@@ -4556,15 +5031,20 @@
 
     function renderValuesGrid() {
         var q = String($("#valuesSearchInput").val() || "").trim().toLowerCase();
-        var filtered = q
-            ? allValuesPets.filter(function(p) { return String(p.name || "").toLowerCase().includes(q); })
-            : allValuesPets;
+        var filtered = allValuesPets.filter(function(p) {
+            var cat = p.category || "pet";
+            if (globalValueCategory === "pet" && cat !== "pet") return false;
+            if (globalValueCategory === "petwear" && cat !== "petwear") return false;
+            if (q && !String(p.name || "").toLowerCase().includes(q)) return false;
+            return true;
+        });
 
-        $("#valuesCountPill").text(filtered.length + " pets");
+        var countLabel = globalValueCategory === "petwear" ? "pet wears" : (globalValueCategory === "pet" ? "pets" : "items");
+        $("#valuesCountPill").text(filtered.length + " " + countLabel);
 
         var grid = $("#valuesGrid").empty();
         if (filtered.length === 0) {
-            grid.append($('<div class="inv-empty-state"></div>').text(allValuesPets.length === 0 ? "Pet values are syncing, please try again shortly." : "No pets matched your search."));
+            grid.append($('<div class="inv-empty-state"></div>').text(allValuesPets.length === 0 ? "Values are syncing, please try again shortly." : "No items matched your search."));
             $("#valuesLoadMoreBtn").addClass("hidden");
             return;
         }
@@ -4572,6 +5052,8 @@
         var visible = filtered.slice(0, valuesDisplayLimit);
         visible.forEach(function(pet) {
             var baseId = String(pet.baseId || pet.name || "");
+            var cat = pet.category || "pet";
+            var isSingleVariant = cat === "petwear" || cat === "potion";
             var state = perPetOverride[baseId] || {
                 tier: globalValueFilter.tier,
                 f: globalValueFilter.f,
@@ -4581,13 +5063,12 @@
             var card = $('<div class="values-card"></div>');
             var imgWrap = $('<div class="values-card-img-wrap"></div>');
             if (isSafeItemImageUrl(pet.imageUrl) || isSafeAvatarUrl(pet.imageUrl)) {
-                var imgEl = createPetImg("values-card-img", pet.imageUrl, pet.name || "Pet", undefined, pet.name || "Pet");
+                var imgEl = createPetImg("values-card-img", pet.imageUrl, pet.name || "Item", undefined, pet.name || "Item");
                 imgWrap.append(imgEl);
             }
             card.append(imgWrap);
-            card.append($('<div class="values-card-name"></div>').text(pet.name || "Pet"));
+            card.append($('<div class="values-card-name"></div>').text(pet.name || "Item"));
 
-            var valInfo = getVariantValueInfo(pet, state);
             var valEl = $('<div class="values-card-val"></div>');
             function updateCardDisplay(curState) {
                 var info = getVariantValueInfo(pet, curState);
@@ -4600,36 +5081,44 @@
             updateCardDisplay(state);
             card.append(valEl);
 
-            var toggles = $('<div class="values-mini-toggles"></div>');
-            ["n", "m", "f", "r"].forEach(function(code) {
-                var b = $('<button type="button" class="mini-v-btn"></button>')
-                    .attr("data-mv", code)
-                    .text(code.toUpperCase());
-                var isOn = (code === "n" || code === "m") ? state.tier === code : Boolean(state[code]);
-                if (isOn) b.addClass("is-active");
-                b.on("click", function() {
-                    var next = {
-                        tier: state.tier,
-                        f: state.f,
-                        r: state.r
-                    };
-                    if (code === "n" || code === "m") {
-                        next.tier = next.tier === code ? "base" : code;
-                    } else {
-                        next[code] = !next[code];
-                    }
-                    state = next;
-                    perPetOverride[baseId] = next;
-                    toggles.find(".mini-v-btn").each(function() {
-                        var mv = $(this).attr("data-mv");
-                        var active = (mv === "n" || mv === "m") ? next.tier === mv : Boolean(next[mv]);
-                        $(this).toggleClass("is-active", active);
+            if (isSingleVariant) {
+                card.append(
+                    $('<div class="values-cat-tag"></div>')
+                        .addClass(cat === "petwear" ? "is-petwear" : "is-potion")
+                        .text(cat === "petwear" ? "PET WEAR" : "POTION")
+                );
+            } else {
+                var toggles = $('<div class="values-mini-toggles"></div>');
+                ["n", "m", "f", "r"].forEach(function(code) {
+                    var b = $('<button type="button" class="mini-v-btn"></button>')
+                        .attr("data-mv", code)
+                        .text(code.toUpperCase());
+                    var isOn = (code === "n" || code === "m") ? state.tier === code : Boolean(state[code]);
+                    if (isOn) b.addClass("is-active");
+                    b.on("click", function() {
+                        var next = {
+                            tier: state.tier,
+                            f: state.f,
+                            r: state.r
+                        };
+                        if (code === "n" || code === "m") {
+                            next.tier = next.tier === code ? "base" : code;
+                        } else {
+                            next[code] = !next[code];
+                        }
+                        state = next;
+                        perPetOverride[baseId] = next;
+                        toggles.find(".mini-v-btn").each(function() {
+                            var mv = $(this).attr("data-mv");
+                            var active = (mv === "n" || mv === "m") ? next.tier === mv : Boolean(next[mv]);
+                            $(this).toggleClass("is-active", active);
+                        });
+                        updateCardDisplay(next);
                     });
-                    updateCardDisplay(next);
+                    toggles.append(b);
                 });
-                toggles.append(b);
-            });
-            card.append(toggles);
+                card.append(toggles);
+            }
             grid.append(card);
         });
 
@@ -4707,6 +5196,19 @@
                 };
                 $("#ownerBotUsernameInput").val(currentBotSettings.botUsername);
                 $("#ownerBotJoinUrlInput").val(currentBotSettings.botJoinUrl);
+            }
+            if (res.data.storage) {
+                var st = res.data.storage;
+                var badge = $("#ownerStorageBadge");
+                var banner = $("#ownerStorageBanner");
+                badge.text("Storage: " + (st.label || st.mode || "Unknown"));
+                if (st.isPersistent) {
+                    badge.css({ color: "#6ee7b7", borderColor: "rgba(16,185,129,0.45)", background: "rgba(16,185,129,0.10)" });
+                    banner.addClass("hidden").text("");
+                } else {
+                    badge.css({ color: "#fcd34d", borderColor: "rgba(245,158,11,0.55)", background: "rgba(245,158,11,0.14)" });
+                    banner.removeClass("hidden").text(st.warning || "Temporary storage is active. Redeploys will reset users and inventories.");
+                }
             }
             renderOwnerStats();
             renderOwnerLogs();
@@ -5316,6 +5818,99 @@
             }
             loadOwnerOverview();
         });
+    }
+
+    function exportOwnerBackup() {
+        fetch("/api/admin/backup/export", { credentials: "same-origin" })
+            .then(function(res) {
+                if (!res.ok) {
+                    return res.json().then(function(d) {
+                        throw new Error((d && d.error) || "Could not export backup.");
+                    });
+                }
+                var disp = res.headers.get("Content-Disposition") || "";
+                var match = disp.match(/filename="([^"]+)"/);
+                var filename = (match && match[1]) || ("admluck-backup-" + new Date().toISOString().slice(0, 10) + ".json");
+                return res.blob().then(function(blob) { return { blob: blob, filename: filename }; });
+            })
+            .then(function(result) {
+                var url = URL.createObjectURL(result.blob);
+                var a = document.createElement("a");
+                a.href = url;
+                a.download = result.filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+                Swal.fire({ title: "Backup Saved", text: "Downloaded " + result.filename, icon: "success", timer: 2000, showConfirmButton: false });
+            })
+            .catch(function(err) {
+                Swal.fire({ title: "Error", text: (err && err.message) || "Could not export backup.", icon: "error" });
+            });
+    }
+
+    function triggerImportOwnerBackup() {
+        var input = document.getElementById("ownerBackupFileInput");
+        if (input) {
+            input.value = "";
+            input.click();
+        }
+    }
+
+    function handleImportOwnerBackup(event) {
+        var input = event && event.target;
+        var file = input && input.files && input.files[0];
+        if (!file) return;
+        if (file.size > 10 * 1024 * 1024) {
+            Swal.fire({ title: "File Too Large", text: "Backup file must be under 10 MB.", icon: "error" });
+            return;
+        }
+        var reader = new FileReader();
+        reader.onload = function() {
+            var parsed;
+            try {
+                parsed = JSON.parse(String(reader.result || ""));
+            } catch (e) {
+                Swal.fire({ title: "Invalid File", text: "Please select a valid JSON backup exported from this panel.", icon: "error" });
+                return;
+            }
+            if (!parsed || parsed.format !== "admluck-backup" || !parsed.stores) {
+                Swal.fire({ title: "Invalid Backup", text: "This file is not a valid AdmLuck backup.", icon: "error" });
+                return;
+            }
+            var userCount = parsed.stores.users && typeof parsed.stores.users === "object" ? Object.keys(parsed.stores.users).length : 0;
+            Swal.fire({
+                title: "Restore Backup?",
+                text: "This will replace current users, inventories, matches, and giveaways with " + userCount + " backed-up account(s).",
+                icon: "warning",
+                showCancelButton: true,
+                confirmButtonText: "Restore Backup",
+                cancelButtonText: "Cancel"
+            }).then(function(choice) {
+                if (!choice || !choice.isConfirmed) return;
+                ownerFetch("/api/admin/backup/import", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(parsed)
+                }).then(function(res) {
+                    if (!res.ok || !res.data || res.data.error) {
+                        Swal.fire({ title: "Restore Failed", text: (res.data && res.data.error) || "Could not restore backup.", icon: "error" });
+                        return;
+                    }
+                    var r = res.data.restored || {};
+                    Swal.fire({
+                        title: "Backup Restored",
+                        text: "Restored " + (r.users || 0) + " users, " + (r.matches || 0) + " matches, and " + (r.giveaways || 0) + " giveaways.",
+                        icon: "success"
+                    });
+                    loadOwnerOverview();
+                });
+            });
+        };
+        reader.onerror = function() {
+            Swal.fire({ title: "Read Error", text: "Could not read the selected file.", icon: "error" });
+        };
+        reader.readAsText(file);
     }
 
     function renderInventory(user) {
@@ -6458,6 +7053,33 @@
         }
     });
 
+    socket.on("game flipping", function(data) {
+        if (!data || !data.match) return;
+        var m = data.match;
+        latestMatchById[m.id] = m;
+        upsertMatchRow(m);
+
+        var activeUserId = currentUser ? currentUser.userId : false;
+        var isParticipant = Boolean(
+            activeUserId && (Number(activeUserId) === Number(m.starterId) || Number(activeUserId) === Number(m.playerId))
+        );
+        var isSpectatingThis = Boolean(spectatingCfMatchId && Number(spectatingCfMatchId) === Number(m.id));
+        if (isParticipant || isSpectatingThis) {
+            var startedAt = Number(m.flipStartedAt) || Date.now();
+            var elapsedMs = isParticipant ? 0 : Math.max(0, Date.now() - startedAt);
+            var tossOffsetMs = Math.min(elapsedMs, COINFLIP_TOSS_ANIM_MS - 300);
+            openCoinflipMatchModal(m, {
+                spinning: true,
+                waitRemainingMs: 0,
+                animOffsetMs: tossOffsetMs,
+                onSpinEnd: function() {
+                    var newest = latestMatchById[m.id] || m;
+                    openCoinflipMatchModal(newest, { spinning: false, morphInPlace: true });
+                }
+            });
+        }
+    });
+
     socket.on("game played", function(data) {
         if (!data) return;
         var activeUserId = currentUser ? currentUser.userId : false;
@@ -6468,48 +7090,30 @@
         $("#game" + data["game_id"]).remove();
         updateCfLimitBadge();
         if (data.match) {
+            latestMatchById[data.match.id] = data.match;
             cfHistoryCache = [data.match].concat(cfHistoryCache.filter(function(x) { return x && x.id !== data.match.id; }));
             renderRecentFlipsBar();
             if (!$("#homeView").hasClass("hidden") && !$("#homeTabHistory").hasClass("hidden")) {
                 renderCfHistoryList();
             }
-            if (!isParticipant && spectatingCfMatchId && Number(spectatingCfMatchId) === Number(data.match.id)) {
-                openCoinflipMatchModal(data.match);
-            }
-        }
 
-        if (isParticipant) {
-            var spinHandled = false;
-            var fallbackTimer = null;
+            var isViewingThisModal = Boolean(
+                Swal.isVisible() &&
+                Swal.getPopup() &&
+                Swal.getPopup().querySelector('.cfm-card[data-match-id="' + Number(data.match.id) + '"]')
+            );
 
-            function finishMatchSpin() {
-                if (spinHandled) return;
-                spinHandled = true;
-                if (fallbackTimer) {
-                    clearTimeout(fallbackTimer);
-                    fallbackTimer = null;
-                }
-                if (pendingMatchResultUser && Number(pendingMatchResultUser.userId) === Number(activeUserId)) {
-                    currentUser = pendingMatchResultUser;
-                    $("#profitValue").text(formatValue(pendingMatchResultUser.profit));
-                    renderInventory(pendingMatchResultUser);
-                    pendingMatchResultUser = null;
-                } else {
-                    restoreSession(true);
-                }
-                if (data.match) {
-                    upsertMatchRow(data.match);
-                    openCoinflipMatchModal(data.match, { spinning: false });
-                }
+            if (isParticipant) {
+                pendingMatchResultUser = null;
+                restoreSession(true);
+                upsertMatchRow(data.match);
             }
 
-            if (data.match) {
-                openCoinflipMatchModal(data.match, {
-                    spinning: true,
-                    onSpinEnd: finishMatchSpin
-                });
+            if (isViewingThisModal && !isModalFlipping) {
+                openCoinflipMatchModal(data.match, { spinning: false, morphInPlace: true });
+            } else if (!isViewingThisModal && isParticipant) {
+                openCoinflipMatchModal(data.match, { spinning: false });
             }
-            fallbackTimer = setTimeout(finishMatchSpin, 10500);
         }
     });
 
@@ -6531,60 +7135,229 @@
         if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
         var canvas = document.getElementById("bgParticles");
         if (!canvas || !canvas.getContext) return;
-        var ctx = canvas.getContext("2d");
-        var w = 0, h = 0;
+        var ctx = null;
+        try {
+            ctx = canvas.getContext("2d", { alpha: true, desynchronized: true });
+        } catch (e) {}
+        if (!ctx) ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        var w = 0, h = 0, dpr = 1;
         var flakes = [];
         var lastTs = 0;
-        function desiredCount() {
-            return w < 700 ? 18 : 34;
+
+        // Pre-render crisp snowflake sprites onto offscreen canvases for silky performance
+        function createCrystalSprite(size, branches) {
+            var pad = 6;
+            var s = Math.ceil(size * 2 + pad * 2);
+            var c = document.createElement("canvas");
+            c.width = s;
+            c.height = s;
+            var g = c.getContext("2d");
+            var cx = s / 2;
+            var cy = s / 2;
+            g.translate(cx, cy);
+            g.strokeStyle = "#ffffff";
+            g.lineCap = "round";
+            g.shadowColor = "rgba(186, 230, 253, 0.7)";
+            g.shadowBlur = 4;
+
+            for (var i = 0; i < 6; i++) {
+                g.save();
+                g.rotate((Math.PI / 3) * i);
+                g.lineWidth = Math.max(1, size * 0.14);
+                g.beginPath();
+                g.moveTo(0, 0);
+                g.lineTo(0, -size);
+                g.stroke();
+
+                if (branches) {
+                    var b1 = size * 0.48;
+                    var b1Len = size * 0.34;
+                    g.lineWidth = Math.max(0.85, size * 0.1);
+                    g.beginPath();
+                    g.moveTo(0, -b1);
+                    g.lineTo(-b1Len * 0.72, -(b1 + b1Len * 0.68));
+                    g.moveTo(0, -b1);
+                    g.lineTo(b1Len * 0.72, -(b1 + b1Len * 0.68));
+                    g.stroke();
+
+                    var b2 = size * 0.74;
+                    var b2Len = size * 0.22;
+                    g.beginPath();
+                    g.moveTo(0, -b2);
+                    g.lineTo(-b2Len * 0.72, -(b2 + b2Len * 0.68));
+                    g.moveTo(0, -b2);
+                    g.lineTo(b2Len * 0.72, -(b2 + b2Len * 0.68));
+                    g.stroke();
+                }
+                g.restore();
+            }
+
+            g.fillStyle = "#ffffff";
+            g.beginPath();
+            g.arc(0, 0, Math.max(1, size * 0.14), 0, Math.PI * 2);
+            g.fill();
+            return c;
         }
+
+        function createPuffSprite(radius) {
+            var s = Math.ceil(radius * 2 + 8);
+            var c = document.createElement("canvas");
+            c.width = s;
+            c.height = s;
+            var g = c.getContext("2d");
+            var cx = s / 2;
+            var grad = g.createRadialGradient(cx, cx, 0, cx, cx, radius + 2);
+            grad.addColorStop(0, "rgba(255, 255, 255, 1)");
+            grad.addColorStop(0.45, "rgba(224, 242, 254, 0.75)");
+            grad.addColorStop(1, "rgba(186, 230, 253, 0)");
+            g.fillStyle = grad;
+            g.beginPath();
+            g.arc(cx, cx, radius + 2, 0, Math.PI * 2);
+            g.fill();
+            return c;
+        }
+
+        var sprites = [
+            createCrystalSprite(9, true),
+            createCrystalSprite(7, true),
+            createCrystalSprite(5.5, false),
+            createPuffSprite(4.5),
+            createPuffSprite(2.8)
+        ];
+
+        function desiredCount() {
+            return w < 700 ? 48 : 95;
+        }
+
         function makeFlake(randomY) {
             var depth = Math.random();
+            var isCrystal = depth > 0.56 ? (Math.random() < 0.7) : (Math.random() < 0.28);
+            var spriteIdx;
+            if (isCrystal) {
+                spriteIdx = depth > 0.8 ? 0 : (depth > 0.5 ? 1 : 2);
+            } else {
+                spriteIdx = depth > 0.55 ? 3 : 4;
+            }
+            var sp = sprites[spriteIdx];
+            var baseScale = isCrystal ? (0.55 + depth * 0.62) : (0.5 + depth * 0.65);
+            var drawSize = sp.width * baseScale;
             return {
                 x: Math.random() * (w || 1200),
-                y: randomY ? Math.random() * (h || 800) : -6 - Math.random() * 24,
-                size: Math.max(1.5, Math.round(1.4 + depth * 2)),
-                vy: 0.55 + depth * 1.15,
-                drift: 0.25 + depth * 0.4,
+                y: randomY ? Math.random() * (h || 800) : -24 - Math.random() * 60,
+                spriteIdx: spriteIdx,
+                isCrystal: isCrystal,
+                sprite: sp,
+                scale: baseScale,
+                drawSize: drawSize,
+                halfSize: drawSize * 0.5,
+                vy: 0.48 + depth * 1.12,
+                vxBase: -0.16 + Math.random() * 0.38,
+                drift: 0.35 + depth * 0.55,
                 phase: Math.random() * Math.PI * 2,
-                swaySpeed: 0.012 + Math.random() * 0.018,
-                alpha: (0.3 + depth * 0.45).toFixed(2)
+                swaySpeed: 0.008 + Math.random() * 0.014,
+                rot: Math.random() * Math.PI * 2,
+                rotSpeed: (Math.random() < 0.5 ? -1 : 1) * (0.004 + Math.random() * 0.013),
+                alpha: 0.3 + depth * 0.56
             };
         }
+
         function resize() {
             w = window.innerWidth;
             h = window.innerHeight;
-            canvas.width = w;
-            canvas.height = h;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.round(w * dpr);
+            canvas.height = Math.round(h * dpr);
             canvas.style.width = w + "px";
             canvas.style.height = h + "px";
+            ctx.imageSmoothingEnabled = true;
             var target = desiredCount();
             while (flakes.length < target) flakes.push(makeFlake(true));
             if (flakes.length > target) flakes.length = target;
+            // Sort puffs first, crystals second so transform mode only switches once
+            flakes.sort(function(a, b) {
+                return (a.isCrystal ? 1 : 0) - (b.isCrystal ? 1 : 0);
+            });
         }
+
         resize();
-        window.addEventListener("resize", resize);
+        window.addEventListener("resize", resize, { passive: true });
+        document.addEventListener("visibilitychange", function() {
+            if (!document.hidden) lastTs = 0;
+        });
+
         function step(ts) {
             requestAnimationFrame(step);
-            if (document.hidden) return;
-            if (typeof Swal !== "undefined" && Swal.isVisible && Swal.isVisible()) return;
-            if (ts - lastTs < 33) return;
-            lastTs = ts;
-            ctx.clearRect(0, 0, w, h);
-            for (var i = 0; i < flakes.length; i++) {
-                var f = flakes[i];
-                f.phase += f.swaySpeed;
-                f.y += f.vy;
-                f.x += Math.sin(f.phase) * f.drift;
-                if (f.y > h + 8) {
-                    f.y = -6 - Math.random() * 14;
-                    f.x = Math.random() * w;
-                }
-                if (f.x < -8) f.x = w + 8;
-                if (f.x > w + 8) f.x = -8;
-                ctx.fillStyle = "rgba(255, 255, 255, " + f.alpha + ")";
-                ctx.fillRect(f.x | 0, f.y | 0, f.size, f.size);
+            if (document.hidden) {
+                lastTs = 0;
+                return;
             }
+            var dt = lastTs ? ((ts - lastTs) * 0.06) : 1;
+            if (dt > 3) dt = 3;
+            lastTs = ts;
+
+            var cw = canvas.width;
+            var ch = canvas.height;
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.clearRect(0, 0, cw, ch);
+
+            var len = flakes.length;
+            var i = 0;
+            var f, x, y, drawSize, halfSize, cos, sin, sc;
+            var maxW = w + 26;
+            var maxH = h + 26;
+
+            // Pass 1: Soft snow puffs (no rotation transform overhead)
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            for (; i < len; i++) {
+                f = flakes[i];
+                if (f.isCrystal) break;
+                f.phase += f.swaySpeed * dt;
+                y = f.y + f.vy * dt;
+                x = f.x + (f.vxBase + Math.sin(f.phase) * f.drift) * dt;
+                if (y > maxH) {
+                    y = -20 - Math.random() * 40;
+                    x = Math.random() * w;
+                } else if (x < -26) {
+                    x = maxW;
+                } else if (x > maxW) {
+                    x = -26;
+                }
+                f.x = x;
+                f.y = y;
+                halfSize = f.halfSize;
+                drawSize = f.drawSize;
+                ctx.globalAlpha = f.alpha;
+                ctx.drawImage(f.sprite, x - halfSize, y - halfSize, drawSize, drawSize);
+            }
+
+            // Pass 2: Crystalline snowflakes with zero save/restore overhead via direct setTransform
+            for (; i < len; i++) {
+                f = flakes[i];
+                f.phase += f.swaySpeed * dt;
+                f.rot += f.rotSpeed * dt;
+                y = f.y + f.vy * dt;
+                x = f.x + (f.vxBase + Math.sin(f.phase) * f.drift) * dt;
+                if (y > maxH) {
+                    y = -20 - Math.random() * 40;
+                    x = Math.random() * w;
+                } else if (x < -26) {
+                    x = maxW;
+                } else if (x > maxW) {
+                    x = -26;
+                }
+                f.x = x;
+                f.y = y;
+                sc = f.scale * dpr;
+                cos = Math.cos(f.rot) * sc;
+                sin = Math.sin(f.rot) * sc;
+                ctx.setTransform(cos, sin, -sin, cos, x * dpr, y * dpr);
+                ctx.globalAlpha = f.alpha;
+                var sp = f.sprite;
+                var spW = sp.width;
+                ctx.drawImage(sp, -spW * 0.5, -spW * 0.5);
+            }
+            ctx.globalAlpha = 1;
         }
         requestAnimationFrame(step);
     })();

@@ -4,6 +4,7 @@ import express, { NextFunction, Request, Response } from 'express';
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
+import { Pool } from 'pg';
 import { Server as SocketIOServer } from 'socket.io';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
@@ -11,7 +12,27 @@ import { createServer as createViteServer } from 'vite';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
+function resolveListenPort(): number {
+  const idx = process.argv.indexOf('--port');
+  if (idx !== -1 && process.argv[idx + 1]) {
+    const cliPort = Number(process.argv[idx + 1]);
+    if (Number.isInteger(cliPort) && cliPort > 0) return cliPort;
+  }
+  for (const arg of process.argv) {
+    if (arg.startsWith('--port=')) {
+      const cliPort = Number(arg.slice('--port='.length));
+      if (Number.isInteger(cliPort) && cliPort > 0) return cliPort;
+    }
+  }
+  const envPort = Number(process.env.PORT);
+  const nginxPort = Number(process.env.NGINX_PORT);
+  if (Number.isInteger(envPort) && envPort > 0 && (!nginxPort || envPort !== nginxPort)) {
+    return envPort;
+  }
+  return Number(process.env.DEFAULT_APP_PORT) || 3000;
+}
+
+const PORT = resolveListenPort();
 const isProd = process.env.NODE_ENV === 'production';
 
 const WORD_LIST = [
@@ -50,7 +71,9 @@ const RATE_MAX_REQUESTS = 30;
 const ALLOWED_AVATAR_HOST_REGEX = /^https:\/\/(tr|[tc][0-7])\.rbxcdn\.com\//;
 const ALLOWED_ITEM_IMAGE_REGEX = /^https:\/\/static\.amvgg\.com\/items\/[a-zA-Z0-9%_.~()-]+\.webp$/i;
 const AMVGG_SYNC_TTL_MS = 6 * 60 * 60 * 1000;
-const AMVGG_VALUES_UNIT = 'ridePotionStraightV3';
+const AMVGG_VALUES_UNIT = 'ridePotionX10V4';
+const VALUE_SCALE_MULTIPLIER = 10;
+const PET_WEAR_MIN_RAW_VALUE = 1;
 const DEFAULT_RIDE_POTION_MULTIPLIER = 143;
 const DEFAULT_GIVEAWAY_DURATION_MS = 2 * 60 * 1000;
 const MIN_GIVEAWAY_DURATION_MS = 60 * 1000;
@@ -96,9 +119,236 @@ const BLACKJACK_FILE = path.join(DATA_DIR, 'blackjack.json');
 const AUDIT_FILE = path.join(DATA_DIR, 'audit.json');
 const STATS_FILE = path.join(DATA_DIR, 'stats.json');
 const BOT_SETTINGS_FILE = path.join(DATA_DIR, 'bot-settings.json');
+const REMOTE_STORE_FILES = {
+  users: USERS_FILE,
+  sessions: SESSIONS_FILE,
+  chat: CHAT_FILE,
+  matches: MATCHES_FILE,
+  giveaways: GIVEAWAYS_FILE,
+  jackpot: JACKPOT_FILE,
+  blackjack: BLACKJACK_FILE,
+  audit: AUDIT_FILE,
+  stats: STATS_FILE,
+  botSettings: BOT_SETTINGS_FILE,
+} as const;
+type RemoteStoreKey = keyof typeof REMOTE_STORE_FILES;
+const REMOTE_STORE_KEYS = Object.keys(REMOTE_STORE_FILES) as RemoteStoreKey[];
+
+let dbPool: Pool | null = null;
+let isPostgresReady = false;
+let isHydratingFromRemote = false;
+const pendingRemoteSaves = new Map<RemoteStoreKey, string>();
+let remoteFlushTimer: NodeJS.Timeout | null = null;
+let remoteFlushPromise: Promise<void> | null = null;
+
+function shouldUsePgSsl(connectionString: string): boolean | { rejectUnauthorized: boolean } {
+  if (String(process.env.PGSSLMODE || '').toLowerCase() === 'disable') {
+    return false;
+  }
+  try {
+    const parsed = new URL(connectionString);
+    const sslMode = String(parsed.searchParams.get('sslmode') || '').toLowerCase();
+    if (sslMode === 'disable') {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1' || host === '::1') {
+      return false;
+    }
+  } catch {
+    // Fallback to SSL for hosted cloud URLs
+  }
+  return { rejectUnauthorized: false };
+}
+
+function getStorageStatus(): {
+  mode: 'postgres' | 'disk' | 'ephemeral';
+  isPersistent: boolean;
+  label: string;
+  warning: string | null;
+} {
+  if (isPostgresReady && dbPool) {
+    return {
+      mode: 'postgres',
+      isPersistent: true,
+      label: 'PostgreSQL Database',
+      warning: null,
+    };
+  }
+  const hasExplicitDisk = Boolean(
+    (process.env.DATA_DIR || '').trim() ||
+    (process.env.RENDER_DISK_PATH || '').trim() ||
+    fs.existsSync('/var/data')
+  );
+  if (process.env.RENDER === 'true' && !hasExplicitDisk) {
+    return {
+      mode: 'ephemeral',
+      isPersistent: false,
+      label: 'Temporary Storage (Resets on Deploy)',
+      warning: 'Render is using temporary storage that wipes users and inventories on every deploy. Add a free Postgres DATABASE_URL environment variable (or attach a Persistent Disk at /var/data) to keep all data permanently.',
+    };
+  }
+  return {
+    mode: 'disk',
+    isPersistent: true,
+    label: hasExplicitDisk ? 'Persistent Disk' : 'Local Disk',
+    warning: null,
+  };
+}
+
+function scheduleRemoteFlush(delayMs = 120) {
+  if (!isPostgresReady || !dbPool || remoteFlushTimer) return;
+  remoteFlushTimer = setTimeout(() => {
+    remoteFlushTimer = null;
+    void flushRemoteSaves();
+  }, delayMs);
+  remoteFlushTimer.unref?.();
+}
+
+function queueRemoteSave(key: RemoteStoreKey, data: unknown) {
+  if (!isPostgresReady || !dbPool || isHydratingFromRemote) return;
+  try {
+    pendingRemoteSaves.set(key, JSON.stringify(data));
+    scheduleRemoteFlush();
+  } catch (err) {
+    console.error(`[postgres] Failed to serialize store "${key}":`, err);
+  }
+}
+
+async function flushRemoteSaves(): Promise<void> {
+  if (remoteFlushTimer) {
+    clearTimeout(remoteFlushTimer);
+    remoteFlushTimer = null;
+  }
+  if (!isPostgresReady || !dbPool) return;
+  if (remoteFlushPromise) {
+    await remoteFlushPromise;
+    if (pendingRemoteSaves.size === 0) return;
+  }
+  if (pendingRemoteSaves.size === 0) return;
+
+  const batch = Array.from(pendingRemoteSaves.entries());
+  pendingRemoteSaves.clear();
+
+  const pool = dbPool;
+  const run = (async () => {
+    const now = Date.now();
+    for (const [key, payload] of batch) {
+      try {
+        await pool.query(
+          `INSERT INTO app_state (store_key, payload, updated_at)
+           VALUES ($1, $2::jsonb, $3)
+           ON CONFLICT (store_key)
+           DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at`,
+          [key, payload, now]
+        );
+      } catch (err) {
+        if (!pendingRemoteSaves.has(key)) {
+          pendingRemoteSaves.set(key, payload);
+        }
+        console.error(`[postgres] Failed to save store "${key}":`, err instanceof Error ? err.message : err);
+      }
+    }
+  })();
+
+  remoteFlushPromise = run;
+  try {
+    await run;
+  } finally {
+    if (remoteFlushPromise === run) {
+      remoteFlushPromise = null;
+    }
+  }
+}
+
+async function initPostgresPersistence(): Promise<void> {
+  const databaseUrl = (process.env.DATABASE_URL || '').trim();
+  if (!databaseUrl) return;
+
+  const candidatePool = new Pool({
+    connectionString: databaseUrl,
+    ssl: shouldUsePgSsl(databaseUrl),
+    max: 5,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000,
+  });
+
+  try {
+    await candidatePool.query(
+      `CREATE TABLE IF NOT EXISTS app_state (
+         store_key TEXT PRIMARY KEY,
+         payload JSONB NOT NULL,
+         updated_at BIGINT NOT NULL
+       )`
+    );
+
+    const { rows } = await candidatePool.query<{ store_key: string; payload: unknown }>(
+      `SELECT store_key, payload FROM app_state`
+    );
+
+    dbPool = candidatePool;
+    isPostgresReady = true;
+
+    if (rows.length > 0) {
+      isHydratingFromRemote = true;
+      let hydratedCount = 0;
+      try {
+        for (const row of rows) {
+          const key = row.store_key as RemoteStoreKey;
+          const filePath = REMOTE_STORE_FILES[key];
+          if (!filePath || row.payload === undefined || row.payload === null) continue;
+          writeJsonAtomic(filePath, row.payload);
+          hydratedCount += 1;
+        }
+        loadPersistentStores();
+        loadBotSettings();
+      } finally {
+        isHydratingFromRemote = false;
+      }
+      console.log(`[postgres] Restored ${hydratedCount} state store(s) from PostgreSQL.`);
+      // Persist any startup migrations/pruning back to PostgreSQL cleanly
+      queueRemoteSave('users', Object.fromEntries(usersStore.entries()));
+      queueRemoteSave('sessions', Object.fromEntries(sessionsStore.entries()));
+      queueRemoteSave('stats', siteStats);
+      await flushRemoteSaves();
+    } else {
+      console.log('[postgres] Connected to empty database; seeding current local state.');
+      queueRemoteSave('users', Object.fromEntries(usersStore.entries()));
+      queueRemoteSave('sessions', Object.fromEntries(sessionsStore.entries()));
+      queueRemoteSave('chat', chatHistory.slice(-CHAT_HISTORY_LIMIT));
+      queueRemoteSave('matches', Array.from(matchesStore.values()));
+      queueRemoteSave('giveaways', Array.from(giveawaysStore.values()));
+      queueRemoteSave('jackpot', {
+        nextJackpotRoundId,
+        current: currentJackpotRound,
+        history: jackpotHistory.slice(0, JACKPOT_HISTORY_LIMIT),
+      });
+      queueRemoteSave('blackjack', {
+        nextBlackjackId,
+        matches: Array.from(blackjackStore.values()).sort((a, b) => b.id - a.id).slice(0, 120),
+      });
+      queueRemoteSave('audit', auditLogs.slice(0, AUDIT_HISTORY_LIMIT));
+      queueRemoteSave('stats', siteStats);
+      queueRemoteSave('botSettings', botSettings);
+      await flushRemoteSaves();
+    }
+  } catch (err) {
+    console.error('[postgres] Connection failed; falling back to local disk storage:', err instanceof Error ? err.message : err);
+    isPostgresReady = false;
+    dbPool = null;
+    try {
+      await candidatePool.end();
+    } catch {
+      // ignore cleanup error
+    }
+  }
+}
+
 const JACKPOT_COUNTDOWN_MS = 30 * 1000;
 const JACKPOT_SPIN_DURATION_MS = 6000;
 const JACKPOT_HISTORY_LIMIT = 50;
+const COINFLIP_PRE_TOSS_WAIT_MS = 0;
+const COINFLIP_FLIP_DURATION_MS = 4800;
 const BLACKJACK_TURN_MS = 25 * 1000;
 const BLACKJACK_START_DELAY_MS = 5 * 1000;
 const BLACKJACK_MIN_PLAYERS = 2;
@@ -112,11 +362,14 @@ const CHAT_COOLDOWN_MS = 700;
 
 type PetVariantCode = 'np' | 'r' | 'f' | 'fr' | 'n' | 'nr' | 'nf' | 'nfr' | 'm' | 'mr' | 'mf' | 'mfr';
 
+type ItemCategory = 'pet' | 'petwear' | 'potion';
+
 interface AmvggPetValue {
   catalogId: string;
   baseId?: string;
   baseName?: string;
   variant?: PetVariantCode;
+  category?: ItemCategory;
   name: string;
   value: number;
   imageUrl: string;
@@ -125,6 +378,7 @@ interface AmvggPetValue {
 interface AmvggPetGroup {
   baseId: string;
   name: string;
+  category?: ItemCategory;
   imageUrl: string;
   maxValue: number;
   variants: Partial<Record<PetVariantCode, { catalogId: string; name: string; value: number }>>;
@@ -149,7 +403,7 @@ interface StoredMatch {
   minJoinValue: number;
   maxJoinValue: number;
   maxJoinItems?: number;
-  status: 'open' | 'completed';
+  status: 'open' | 'flipping' | 'completed';
   playerId?: number;
   playerUsername?: string;
   playerAvatarUrl?: string;
@@ -159,7 +413,12 @@ interface StoredMatch {
   winnerId?: number;
   outcomeHash?: string;
   serverSeed?: string;
+  serverSeedHash?: string;
   clientSeed?: string;
+  rollTicket?: number;
+  starterChancePct?: number;
+  flipStartedAt?: number;
+  flipEndsAt?: number;
   createdAt: number;
   completedAt?: number;
 }
@@ -345,6 +604,7 @@ interface SiteStats {
   totalMatches: number;
   totalValueFlipped: number;
   leaderboardRewardsEndsAt?: number;
+  valueUnit?: string;
 }
 
 const LEADERBOARD_REWARD_PERIOD_MS = 14 * 24 * 60 * 60 * 1000;
@@ -382,6 +642,7 @@ const petBaseGroupsById = new Map<string, AmvggPetGroup>();
 let lastValuesSyncedAt = 0;
 const matchesStore = new Map<number, StoredMatch>();
 let nextMatchId = 1;
+const coinflipFinalizeTimers = new Map<number, NodeJS.Timeout>();
 const giveawaysStore = new Map<number, StoredGiveaway>();
 let nextGiveawayId = 1;
 const JACKPOT_COLORS = [
@@ -493,15 +754,17 @@ function sanitizeJackpotRoundForClient(round: JackpotRound) {
 }
 
 function persistJackpot() {
+  const payload = {
+    nextJackpotRoundId,
+    current: currentJackpotRound,
+    history: jackpotHistory.slice(0, JACKPOT_HISTORY_LIMIT),
+  };
   try {
-    writeJsonAtomic(JACKPOT_FILE, {
-      nextJackpotRoundId,
-      current: currentJackpotRound,
-      history: jackpotHistory.slice(0, JACKPOT_HISTORY_LIMIT),
-    });
+    writeJsonAtomic(JACKPOT_FILE, payload);
   } catch (err) {
     console.error('Failed to persist jackpot store:', err);
   }
+  queueRemoteSave('jackpot', payload);
 }
 
 const blackjackStore = new Map<number, BlackjackMatch>();
@@ -744,17 +1007,19 @@ function listBlackjackForClient() {
 }
 
 function persistBlackjack() {
+  const keep = Array.from(blackjackStore.values())
+    .sort((a, b) => b.id - a.id)
+    .slice(0, 120);
+  const payload = {
+    nextBlackjackId,
+    matches: keep,
+  };
   try {
-    const keep = Array.from(blackjackStore.values())
-      .sort((a, b) => b.id - a.id)
-      .slice(0, 120);
-    writeJsonAtomic(BLACKJACK_FILE, {
-      nextBlackjackId,
-      matches: keep,
-    });
+    writeJsonAtomic(BLACKJACK_FILE, payload);
   } catch (err) {
     console.error('Failed to persist blackjack store:', err);
   }
+  queueRemoteSave('blackjack', payload);
 }
 
 function clearBlackjackTurnTimers() {
@@ -776,6 +1041,7 @@ const siteStats: SiteStats = {
   totalMatches: 0,
   totalValueFlipped: 0,
   leaderboardRewardsEndsAt: Date.now() + LEADERBOARD_REWARD_PERIOD_MS,
+  valueUnit: AMVGG_VALUES_UNIT,
 };
 const rateLimits = new Map<string, { count: number; resetAt: number }>();
 const lastTipAtByUser = new Map<number, number>();
@@ -882,22 +1148,40 @@ function writeJsonAtomic(filePath: string, data: unknown) {
 }
 
 function persistUsers() {
+  const payload = Object.fromEntries(usersStore.entries());
   try {
-    writeJsonAtomic(USERS_FILE, Object.fromEntries(usersStore.entries()));
+    writeJsonAtomic(USERS_FILE, payload);
   } catch (err) {
     console.error('Failed to persist users store:', err);
   }
+  queueRemoteSave('users', payload);
 }
 
 function persistSessions() {
+  const payload = Object.fromEntries(sessionsStore.entries());
   try {
-    writeJsonAtomic(SESSIONS_FILE, Object.fromEntries(sessionsStore.entries()));
+    writeJsonAtomic(SESSIONS_FILE, payload);
   } catch (err) {
     console.error('Failed to persist sessions store:', err);
   }
+  queueRemoteSave('sessions', payload);
 }
 
 function loadPersistentStores() {
+  usersStore.clear();
+  sessionsStore.clear();
+  chatHistory.length = 0;
+  matchesStore.clear();
+  giveawaysStore.clear();
+  nextMatchId = 1;
+  nextGiveawayId = 1;
+  nextJackpotRoundId = 1;
+  jackpotHistory.length = 0;
+  currentJackpotRound = null;
+  nextBlackjackId = 1;
+  blackjackStore.clear();
+  auditLogs.length = 0;
+
   try {
     if (fs.existsSync(USERS_FILE)) {
       const raw = JSON.parse(fs.readFileSync(USERS_FILE, 'utf-8')) as Record<string, StoredUser>;
@@ -1101,6 +1385,34 @@ function loadPersistentStores() {
       if (typeof raw.totalValueFlipped === 'number' && Number.isFinite(raw.totalValueFlipped)) {
         siteStats.totalValueFlipped = Math.max(0, Math.floor(raw.totalValueFlipped));
       }
+      if (raw.valueUnit !== AMVGG_VALUES_UNIT) {
+        if (siteStats.totalValueFlipped > 0) {
+          siteStats.totalValueFlipped = roundValue(siteStats.totalValueFlipped * VALUE_SCALE_MULTIPLIER);
+        }
+        let migratedUsers = false;
+        for (const u of usersStore.values()) {
+          let changed = false;
+          if ((u.profit || 0) !== 0) {
+            u.profit = roundValue((u.profit || 0) * VALUE_SCALE_MULTIPLIER);
+            changed = true;
+          }
+          if ((u.totalWagered || 0) !== 0) {
+            u.totalWagered = roundValue((u.totalWagered || 0) * VALUE_SCALE_MULTIPLIER);
+            changed = true;
+          }
+          if (changed) {
+            usersStore.set(u.userId, u);
+            migratedUsers = true;
+          }
+        }
+        if (migratedUsers) {
+          persistUsers();
+        }
+        siteStats.valueUnit = AMVGG_VALUES_UNIT;
+        persistStats();
+      } else {
+        siteStats.valueUnit = AMVGG_VALUES_UNIT;
+      }
       if (
         typeof raw.leaderboardRewardsEndsAt === 'number' &&
         Number.isFinite(raw.leaderboardRewardsEndsAt) &&
@@ -1112,6 +1424,7 @@ function loadPersistentStores() {
         persistStats();
       }
     } else {
+      siteStats.valueUnit = AMVGG_VALUES_UNIT;
       siteStats.leaderboardRewardsEndsAt = Date.now() + LEADERBOARD_REWARD_PERIOD_MS;
       // Seed site stats & user leaderboard totals from currently persisted completed matches if stats.json doesn't exist yet
       let completedCount = 0;
@@ -1176,6 +1489,7 @@ function persistStats() {
   } catch (err) {
     console.error('Failed to persist site stats:', err);
   }
+  queueRemoteSave('stats', siteStats);
 }
 
 interface BotSettings {
@@ -1227,6 +1541,7 @@ function persistBotSettings() {
   } catch (err) {
     console.error('Failed to persist bot settings:', err);
   }
+  queueRemoteSave('botSettings', botSettings);
 }
 
 loadBotSettings();
@@ -1266,13 +1581,17 @@ function setPetValuesCache(items: AmvggPetValue[]) {
       const rawVar = (item.variant || parts[1] || 'fr') as PetVariantCode;
       const variantCode: PetVariantCode = VALID_VARIANT_CODES.has(rawVar) ? rawVar : 'fr';
       const baseName = (item.baseName || deriveBaseNameFromItemName(item.name)).trim();
+      const rawCat = item.category;
+      const category: ItemCategory =
+        rawCat === 'petwear' || rawCat === 'potion' ? rawCat : 'pet';
       const normalized: AmvggPetValue = {
         catalogId: item.catalogId,
         baseId: inferredBaseId,
         baseName,
         variant: variantCode,
+        category,
         name: item.name,
-        value: Math.floor(item.value),
+        value: Math.round(item.value),
         imageUrl: item.imageUrl,
       };
       petValuesList.push(normalized);
@@ -1284,6 +1603,7 @@ function setPetValuesCache(items: AmvggPetValue[]) {
         group = {
           baseId: inferredBaseId,
           name: baseName,
+          category,
           imageUrl: normalized.imageUrl,
           maxValue: normalized.value,
           variants: {},
@@ -1321,11 +1641,13 @@ function persistValues() {
 }
 
 function persistMatches() {
+  const payload = Array.from(matchesStore.values());
   try {
-    writeJsonAtomic(MATCHES_FILE, Array.from(matchesStore.values()));
+    writeJsonAtomic(MATCHES_FILE, payload);
   } catch (err) {
     console.error('Failed to persist matches store:', err);
   }
+  queueRemoteSave('matches', payload);
 }
 
 function countUserOpenMatches(userId: number): number {
@@ -1339,27 +1661,33 @@ function countUserOpenMatches(userId: number): number {
 }
 
 function persistGiveaways() {
+  const payload = Array.from(giveawaysStore.values());
   try {
-    writeJsonAtomic(GIVEAWAYS_FILE, Array.from(giveawaysStore.values()));
+    writeJsonAtomic(GIVEAWAYS_FILE, payload);
   } catch (err) {
     console.error('Failed to persist giveaways store:', err);
   }
+  queueRemoteSave('giveaways', payload);
 }
 
 function persistChatHistory() {
+  const payload = chatHistory.slice(-CHAT_HISTORY_LIMIT);
   try {
-    writeJsonAtomic(CHAT_FILE, chatHistory.slice(-CHAT_HISTORY_LIMIT));
+    writeJsonAtomic(CHAT_FILE, payload);
   } catch (err) {
     console.error('Failed to persist chat history:', err);
   }
+  queueRemoteSave('chat', payload);
 }
 
 function persistAuditLogs() {
+  const payload = auditLogs.slice(0, AUDIT_HISTORY_LIMIT);
   try {
-    writeJsonAtomic(AUDIT_FILE, auditLogs.slice(0, AUDIT_HISTORY_LIMIT));
+    writeJsonAtomic(AUDIT_FILE, payload);
   } catch (err) {
     console.error('Failed to persist audit logs:', err);
   }
+  queueRemoteSave('audit', payload);
 }
 
 function recordAudit(
@@ -1497,7 +1825,7 @@ function roundAmvggCoeff(value: number, maxDecimals: number): number {
 function toStraightRidePotValue(rawBaseless: number, ridePotMultiplier: number): number {
   if (!Number.isFinite(rawBaseless) || rawBaseless <= 0) return 0;
   const amvggRidePot = Math.round(20 * (ridePotMultiplier * rawBaseless)) / 20;
-  return Math.floor(amvggRidePot);
+  return Math.round(amvggRidePot * VALUE_SCALE_MULTIPLIER);
 }
 
 function extractNextJsArrayFromHtml(html: string, keyName: string): Array<Record<string, unknown>> {
@@ -1651,12 +1979,13 @@ async function syncAmvggValues(force = false): Promise<AmvggPetValue[]> {
 
       for (const def of variantDefs) {
         const val = toStraightRidePotValue(variantBaseless[def.code] ?? 0, ridePotMultiplier);
-        if (val >= 1) {
+        if (val >= VALUE_SCALE_MULTIPLIER) {
           synced.push({
             catalogId: `${pet.id}:${def.code}`,
             baseId: pet.id,
             baseName,
             variant: def.code,
+            category: 'pet',
             name: def.label,
             value: val,
             imageUrl,
@@ -1703,19 +2032,65 @@ async function syncAmvggValues(force = false): Promise<AmvggPetValue[]> {
 
     for (const pDef of potionDefaults) {
       const amvggPot = Math.round(20 * (ridePotMultiplier * pDef.rawValue)) / 20;
-      const straightVal = amvggPot >= 1 ? Math.round(amvggPot) : 0;
+      const scaledVal = amvggPot >= 1 ? Math.round(amvggPot * VALUE_SCALE_MULTIPLIER) : 0;
       const imgUrl = buildAmvggImageUrl(pDef.name);
-      if (straightVal >= 1 && ALLOWED_ITEM_IMAGE_REGEX.test(imgUrl)) {
+      if (scaledVal >= VALUE_SCALE_MULTIPLIER && ALLOWED_ITEM_IMAGE_REGEX.test(imgUrl)) {
         synced.push({
           catalogId: `${pDef.id}:np`,
           baseId: pDef.id,
           baseName: pDef.name,
           variant: 'np',
+          category: 'potion',
           name: pDef.name,
-          value: straightVal,
+          value: scaledVal,
           imageUrl: imgUrl,
         });
       }
+    }
+
+    // Sync Pet Wears strictly worth > 1 raw value (Elvebredd / Ride Pot scale, so > 10 scaled on site)
+    try {
+      const pwRes = await fetch('https://amvgg.com/values/petwear', {
+        method: 'GET',
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+          Accept: 'text/html',
+        },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (pwRes.ok) {
+        const pwHtml = await pwRes.text();
+        const pwItems = extractNextJsArrayFromHtml(pwHtml, 'items') as Array<{
+          id?: string;
+          name?: string;
+          value?: string | number;
+        }>;
+        for (const pw of pwItems) {
+          if (!pw || typeof pw.id !== 'string' || typeof pw.name !== 'string') continue;
+          const pwName = pw.name.trim();
+          if (!pwName) continue;
+          const rawVal = Number(pw.value) || 0;
+          if (!Number.isFinite(rawVal) || rawVal <= 0) continue;
+          const amvggRidePot = Math.round(20 * (ridePotMultiplier * rawVal)) / 20;
+          if (amvggRidePot <= PET_WEAR_MIN_RAW_VALUE) continue;
+          const scaledVal = Math.round(amvggRidePot * VALUE_SCALE_MULTIPLIER);
+          if (scaledVal <= VALUE_SCALE_MULTIPLIER) continue;
+          const imgUrl = buildAmvggImageUrl(pwName);
+          if (!ALLOWED_ITEM_IMAGE_REGEX.test(imgUrl)) continue;
+          synced.push({
+            catalogId: `${pw.id}:np`,
+            baseId: pw.id,
+            baseName: pwName,
+            variant: 'np',
+            category: 'petwear',
+            name: pwName,
+            value: scaledVal,
+            imageUrl: imgUrl,
+          });
+        }
+      }
+    } catch (pwErr) {
+      console.error('Failed to sync AMVGG pet wear values:', pwErr);
     }
 
     if (synced.length > 0) {
@@ -2568,10 +2943,18 @@ function isOriginAllowedForRequest(originHeader: string, req?: http.IncomingMess
 }
 
 async function startServer() {
+  await initPostgresPersistence();
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '16kb' }));
+  const defaultJsonParser = express.json({ limit: '16kb' });
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.method === 'POST' && req.path === '/api/admin/backup/import') {
+      next();
+      return;
+    }
+    defaultJsonParser(req, res, next);
+  });
   app.use(express.urlencoded({ extended: false, limit: '16kb' }));
 
   app.get('/healthz', (_req: Request, res: Response) => {
@@ -3147,22 +3530,31 @@ async function startServer() {
       return;
     }
     const rawQ = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase().slice(0, 80) : '';
-    const filtered = rawQ
-      ? petBaseGroupsList.filter((g) => g.name.toLowerCase().includes(rawQ))
-      : petBaseGroupsList;
+    const rawCat = typeof req.query.category === 'string' ? req.query.category.trim().toLowerCase() : 'all';
+    const filtered = petBaseGroupsList.filter((g) => {
+      if (rawCat === 'pet' && (g.category || 'pet') !== 'pet') return false;
+      if (rawCat === 'petwear' && g.category !== 'petwear') return false;
+      if (rawCat === 'potion' && g.category !== 'potion') return false;
+      if (rawQ && !g.name.toLowerCase().includes(rawQ)) return false;
+      return true;
+    });
     const pets = filtered
       .slice()
       .sort((a, b) => b.maxValue - a.maxValue)
       .map((g) => ({
         baseId: g.baseId,
         name: g.name,
+        category: g.category || 'pet',
         imageUrl: g.imageUrl,
         maxValue: g.maxValue,
         variants: g.variants,
       }));
+    const totalPetWears = petBaseGroupsList.filter((g) => g.category === 'petwear').length;
     res.status(200).json({
       pets,
       totalPets: petBaseGroupsList.length,
+      totalPetWears,
+      valueScale: VALUE_SCALE_MULTIPLIER,
       syncedAt: lastValuesSyncedAt,
     });
   });
@@ -3266,10 +3658,13 @@ async function startServer() {
   }
 
   function sanitizeMatchForClient(m: StoredMatch) {
+    const isFlipping = m.status === 'flipping';
+    const isCompleted = m.status === 'completed';
+    const hasPlayers = isFlipping || isCompleted;
     let winnerUsername: string | undefined;
     let winnerAvatarUrl: string | undefined;
     let winnerSideLabel: 'Heads' | 'Tails' | undefined;
-    if (m.status === 'completed' && (m.winnerSide === 0 || m.winnerSide === 1)) {
+    if (hasPlayers && (m.winnerSide === 0 || m.winnerSide === 1)) {
       winnerSideLabel = m.winnerSide === 1 ? 'Heads' : 'Tails';
       const starterWon = m.winnerId === m.starterId || (m.winnerId === undefined && m.winnerSide === m.starterSide);
       winnerUsername = starterWon ? m.starterUsername : (m.playerUsername || 'Player');
@@ -3277,6 +3672,16 @@ async function startServer() {
       winnerAvatarUrl = ALLOWED_AVATAR_HOST_REGEX.test(rawWinnerAv) ? rawWinnerAv : '';
     }
     const potValue = roundValue((Number(m.starterValue) || 0) + (Number(m.playerValue) || 0));
+    const serverSeedHash =
+      m.serverSeedHash ||
+      (m.serverSeed ? crypto.createHash('sha256').update(m.serverSeed).digest('hex') : undefined);
+    const starterChancePct =
+      typeof m.starterChancePct === 'number'
+        ? m.starterChancePct
+        : potValue > 0 && hasPlayers
+          ? Number((((Number(m.starterValue) || 0) / potValue) * 100).toFixed(2))
+          : 50;
+
     return {
       id: m.id,
       starterId: m.starterId,
@@ -3291,19 +3696,26 @@ async function startServer() {
         ? Math.min(MAX_COINFLIP_HARD_CAP, Math.floor(Number(m.maxJoinItems)))
         : 0,
       status: m.status,
-      playerId: m.playerId,
-      playerUsername: m.playerUsername,
-      playerAvatarUrl: m.playerAvatarUrl,
-      playerItems: m.playerItems,
-      playerValue: m.playerValue,
-      winnerSide: m.winnerSide,
-      winnerSideLabel,
-      winnerId: m.winnerId,
-      winnerUsername,
-      winnerAvatarUrl,
-      outcomeHash: m.outcomeHash,
-      serverSeed: m.serverSeed,
-      clientSeed: m.clientSeed,
+      playerId: hasPlayers ? m.playerId : undefined,
+      playerUsername: hasPlayers ? m.playerUsername : undefined,
+      playerAvatarUrl: hasPlayers ? m.playerAvatarUrl : undefined,
+      playerItems: hasPlayers ? m.playerItems : undefined,
+      playerValue: hasPlayers ? m.playerValue : undefined,
+      winnerSide: hasPlayers ? m.winnerSide : undefined,
+      winnerSideLabel: hasPlayers ? winnerSideLabel : undefined,
+      winnerId: isCompleted ? m.winnerId : undefined,
+      winnerUsername: isCompleted ? winnerUsername : undefined,
+      winnerAvatarUrl: isCompleted ? winnerAvatarUrl : undefined,
+      serverSeedHash,
+      outcomeHash: isCompleted ? m.outcomeHash : undefined,
+      serverSeed: isCompleted ? m.serverSeed : undefined,
+      clientSeed: hasPlayers ? m.clientSeed : undefined,
+      rollTicket: isCompleted ? m.rollTicket : undefined,
+      starterChancePct,
+      flipStartedAt: hasPlayers ? m.flipStartedAt : undefined,
+      flipEndsAt: hasPlayers ? m.flipEndsAt : undefined,
+      flipWaitMs: COINFLIP_PRE_TOSS_WAIT_MS,
+      flipDurationMs: COINFLIP_FLIP_DURATION_MS,
       potValue,
       createdAt: m.createdAt,
       completedAt: m.completedAt,
@@ -3312,9 +3724,12 @@ async function startServer() {
 
   app.get('/api/matches', (req: Request, res: Response) => {
     const authUser = getAuthenticatedUserFromRequest(req);
-    const openMatches = Array.from(matchesStore.values())
-      .filter((m) => m.status === 'open')
-      .sort((a, b) => b.createdAt - a.createdAt);
+    const activeMatches = Array.from(matchesStore.values())
+      .filter((m) => m.status === 'open' || m.status === 'flipping')
+      .sort((a, b) => {
+        if (a.status !== b.status) return a.status === 'flipping' ? -1 : 1;
+        return b.createdAt - a.createdAt;
+      });
 
     const completedMatches = authUser
       ? Array.from(matchesStore.values())
@@ -3327,7 +3742,7 @@ async function startServer() {
       : [];
 
     res.status(200).json({
-      matches: [...openMatches, ...completedMatches].map(sanitizeMatchForClient),
+      matches: [...activeMatches, ...completedMatches].map(sanitizeMatchForClient),
       maxOpenMatches: MAX_OPEN_MATCHES_PER_USER,
       myOpenMatchesCount: authUser ? countUserOpenMatches(authUser.userId) : 0,
     });
@@ -3436,6 +3851,8 @@ async function startServer() {
 
       const { minJoinValue, maxJoinValue } = computeFairJoinRange(starterValue);
       const now = Date.now();
+      const serverSeed = crypto.randomBytes(32).toString('hex');
+      const serverSeedHash = crypto.createHash('sha256').update(serverSeed).digest('hex');
       const match: StoredMatch = {
         id: nextMatchId++,
         starterId: freshUser.userId,
@@ -3448,6 +3865,8 @@ async function startServer() {
         maxJoinValue,
         maxJoinItems,
         status: 'open',
+        serverSeed,
+        serverSeedHash,
         createdAt: now,
       };
 
@@ -3612,6 +4031,183 @@ async function startServer() {
     usersStore.set(PRIMARY_OWNER_ID, ownerUser);
   }
 
+  function computeFairCoinflipRoll(
+    match: StoredMatch,
+    playerValue: number,
+    joinerSeedTag: string
+  ) {
+    const serverSeed = match.serverSeed || crypto.randomBytes(32).toString('hex');
+    const serverSeedHash = match.serverSeedHash || crypto.createHash('sha256').update(serverSeed).digest('hex');
+    const clientSeed = `${joinerSeedTag}:${crypto.randomBytes(12).toString('hex')}`;
+    const outcomeHash = crypto
+      .createHash('sha256')
+      .update(`${serverSeed}:${clientSeed}:${match.id}`)
+      .digest();
+    const rawUint = outcomeHash.readUInt32BE(0);
+    const rollTicket = Number(((rawUint / 0x100000000) * 100).toFixed(4));
+    const totalPot = Math.max(0, roundValue(match.starterValue) + roundValue(playerValue));
+    const starterChancePct = totalPot > 0
+      ? Number(((roundValue(match.starterValue) / totalPot) * 100).toFixed(4))
+      : 50;
+    const starterWon = rollTicket < starterChancePct;
+    const winnerSide = (starterWon ? match.starterSide : (1 - match.starterSide)) as 0 | 1;
+    return {
+      serverSeed,
+      serverSeedHash,
+      clientSeed,
+      outcomeHashHex: outcomeHash.toString('hex'),
+      rollTicket,
+      starterChancePct: Number(starterChancePct.toFixed(2)),
+      starterWon,
+      winnerSide,
+    };
+  }
+
+  async function finalizeCoinflipMatch(matchId: number) {
+    const existingTimer = coinflipFinalizeTimers.get(matchId);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      coinflipFinalizeTimers.delete(matchId);
+    }
+
+    const preview = matchesStore.get(matchId);
+    if (!preview || preview.status !== 'flipping') return;
+    const lockKeys = [
+      `user:${preview.starterId}`,
+      ...(typeof preview.playerId === 'number' && preview.playerId > 0 ? [`user:${preview.playerId}`] : []),
+      `user:${PRIMARY_OWNER_ID}`,
+      `match:${matchId}`,
+    ];
+
+    const settled = await withLocks(lockKeys, () => {
+      const match = matchesStore.get(matchId);
+      if (!match || match.status !== 'flipping') return null;
+
+      const starter = usersStore.get(match.starterId);
+      if (!starter) return null;
+
+      const isBot = match.playerId === -1;
+      const joiner = !isBot && typeof match.playerId === 'number' ? usersStore.get(match.playerId) : undefined;
+      if (!isBot && !joiner) return null;
+
+      const now = Date.now();
+      const playerItems = Array.isArray(match.playerItems) ? match.playerItems : [];
+      const playerValue = Math.max(0, roundValue(Number(match.playerValue) || 0));
+      const winnerSide = (match.winnerSide === 0 || match.winnerSide === 1 ? match.winnerSide : match.starterSide) as 0 | 1;
+      const starterWon = winnerSide === match.starterSide;
+      const winnerId = starterWon ? starter.userId : (isBot ? -1 : joiner!.userId);
+      const winnerBetValue = starterWon ? match.starterValue : playerValue;
+      const lostValue = starterWon ? playerValue : match.starterValue;
+      const opponentName = isBot ? 'AdmBot' : joiner!.username;
+
+      const allPotItems = [...match.starterItems, ...playerItems];
+      const { winnerItems, taxedItem } = applyFlipTax(allPotItems, winnerId);
+      if (taxedItem && winnerId > 0) {
+        creditTaxToOwner(taxedItem, now);
+      }
+      const winnerPayoutValue = roundValue(winnerItems.reduce((sum, item) => sum + item.value, 0));
+      const wonValue = Math.max(0, roundValue(winnerPayoutValue - winnerBetValue));
+
+      const timeLabel = new Date(now).toISOString().slice(0, 16).replace('T', ' ');
+      if (isBot) {
+        if (starterWon) {
+          starter.inventory = dedupeInventoryItems([...starter.inventory, ...winnerItems]);
+          starter.profit = roundValue(starter.profit + wonValue);
+          starter.wins = (starter.wins || 0) + 1;
+          starter.history.unshift({
+            timestamp: timeLabel,
+            text: `Won coinflip (+${wonValue} Value vs AdmBot)`,
+          });
+        } else {
+          starter.profit = roundValue(starter.profit - lostValue);
+          starter.history.unshift({
+            timestamp: timeLabel,
+            text: `Lost coinflip (-${lostValue} Value vs AdmBot)`,
+          });
+        }
+        starter.totalWagered = roundValue((starter.totalWagered || 0) + match.starterValue);
+        starter.matchesPlayed = (starter.matchesPlayed || 0) + 1;
+        starter.history = starter.history.slice(0, 50);
+        starter.updatedAt = now;
+        usersStore.set(starter.userId, starter);
+      } else if (joiner) {
+        const winnerUser = starterWon ? starter : joiner;
+        const loserUser = starterWon ? joiner : starter;
+        winnerUser.inventory = dedupeInventoryItems([...winnerUser.inventory, ...winnerItems]);
+        winnerUser.profit = roundValue(winnerUser.profit + wonValue);
+        loserUser.profit = roundValue(loserUser.profit - lostValue);
+        starter.totalWagered = roundValue((starter.totalWagered || 0) + match.starterValue);
+        starter.matchesPlayed = (starter.matchesPlayed || 0) + 1;
+        joiner.totalWagered = roundValue((joiner.totalWagered || 0) + playerValue);
+        joiner.matchesPlayed = (joiner.matchesPlayed || 0) + 1;
+        winnerUser.wins = (winnerUser.wins || 0) + 1;
+
+        winnerUser.history.unshift({
+          timestamp: timeLabel,
+          text: `Won coinflip (+${wonValue} Value vs ${loserUser.username})`,
+        });
+        loserUser.history.unshift({
+          timestamp: timeLabel,
+          text: `Lost coinflip (-${lostValue} Value vs ${winnerUser.username})`,
+        });
+        winnerUser.history = winnerUser.history.slice(0, 50);
+        loserUser.history = loserUser.history.slice(0, 50);
+        winnerUser.updatedAt = now;
+        loserUser.updatedAt = now;
+        usersStore.set(starter.userId, starter);
+        usersStore.set(joiner.userId, joiner);
+      }
+
+      match.status = 'completed';
+      match.winnerSide = winnerSide;
+      match.winnerId = winnerId;
+      match.completedAt = now;
+
+      siteStats.totalMatches += 1;
+      siteStats.totalValueFlipped = roundValue(siteStats.totalValueFlipped + match.starterValue + playerValue);
+      matchesStore.set(match.id, match);
+      persistUsers();
+      persistMatches();
+      persistStats();
+
+      const winnerLabel = starterWon ? starter.username : opponentName;
+      const loserLabel = starterWon ? opponentName : starter.username;
+      recordAudit(
+        'match',
+        isBot ? starter.userId : joiner!.userId,
+        isBot ? starter.username : joiner!.username,
+        isBot ? `Bot flip finished #${match.id}` : `Match finished #${match.id}`,
+        `${winnerLabel} beat ${loserLabel} (pot ${match.starterValue + playerValue} Value, ${winnerSide === 1 ? 'Heads' : 'Tails'}, roll ${match.rollTicket ?? '?'}%)`
+      );
+
+      return match;
+    });
+
+    if (settled) {
+      const safeMatch = sanitizeMatchForClient(settled);
+      emitMatchSocket('game played', {
+        game_id: settled.id,
+        starter_id: settled.starterId,
+        player_id: settled.playerId,
+        starter_side: settled.starterSide,
+        winner_side: settled.winnerSide,
+        starter_username: settled.starterUsername,
+        player_username: settled.playerUsername || 'Player',
+        match: safeMatch,
+      });
+    }
+  }
+
+  function scheduleCoinflipFinalize(match: StoredMatch) {
+    const existing = coinflipFinalizeTimers.get(match.id);
+    if (existing) clearTimeout(existing);
+    const delayMs = Math.max(80, (Number(match.flipEndsAt) || Date.now()) - Date.now());
+    const timer = setTimeout(() => {
+      void finalizeCoinflipMatch(match.id);
+    }, delayMs);
+    coinflipFinalizeTimers.set(match.id, timer);
+  }
+
   app.post('/api/matches/join', async (req: Request, res: Response) => {
     const user = getAuthenticatedUserFromRequest(req);
     if (!user) {
@@ -3662,7 +4258,7 @@ async function startServer() {
     const playerAvatar = await ensureUserAvatar(user);
 
     const outcome = await withLocks(
-      [`user:${user.userId}`, `user:${previewMatch.starterId}`, `user:${PRIMARY_OWNER_ID}`, `match:${gameId}`],
+      [`user:${user.userId}`, `user:${previewMatch.starterId}`, `match:${gameId}`],
       () => {
         const match = matchesStore.get(gameId);
         if (!match || match.status !== 'open') {
@@ -3715,78 +4311,39 @@ async function startServer() {
         }
 
         const now = Date.now();
-        const serverSeed = crypto.randomBytes(32).toString('hex');
-        const clientSeed = crypto.randomBytes(16).toString('hex');
-        const outcomeHash = crypto
-          .createHash('sha256')
-          .update(`${serverSeed}:${clientSeed}:${match.id}`)
-          .digest();
-        const winnerSide = (outcomeHash.readUInt32BE(0) & 1) as 0 | 1;
-        const starterWon = winnerSide === match.starterSide;
-        const winnerUser = starterWon ? starter : joiner;
-        const loserUser = starterWon ? joiner : starter;
-        const winnerBetValue = starterWon ? match.starterValue : playerValue;
-        const lostValue = starterWon ? playerValue : match.starterValue;
+        const fairRoll = computeFairCoinflipRoll(match, playerValue, `u${joiner.userId}`);
+        const winnerId = fairRoll.starterWon ? starter.userId : joiner.userId;
 
         joiner.inventory = remainingItems;
-        const allPotItems = [...match.starterItems, ...selectedItems];
-        const { winnerItems, taxedItem } = applyFlipTax(allPotItems, winnerUser.userId);
-        if (taxedItem) {
-          creditTaxToOwner(taxedItem, now);
-        }
-        const winnerPayoutValue = roundValue(winnerItems.reduce((sum, item) => sum + item.value, 0));
-        const wonValue = Math.max(0, roundValue(winnerPayoutValue - winnerBetValue));
+        joiner.updatedAt = now;
 
-        winnerUser.inventory = dedupeInventoryItems([...winnerUser.inventory, ...winnerItems]);
-        winnerUser.profit = roundValue(winnerUser.profit + wonValue);
-        loserUser.profit = roundValue(loserUser.profit - lostValue);
-        starter.totalWagered = roundValue((starter.totalWagered || 0) + match.starterValue);
-        starter.matchesPlayed = (starter.matchesPlayed || 0) + 1;
-        joiner.totalWagered = roundValue((joiner.totalWagered || 0) + playerValue);
-        joiner.matchesPlayed = (joiner.matchesPlayed || 0) + 1;
-        winnerUser.wins = (winnerUser.wins || 0) + 1;
-
-        const timeLabel = new Date(now).toISOString().slice(0, 16).replace('T', ' ');
-        winnerUser.history.unshift({
-          timestamp: timeLabel,
-          text: `Won coinflip (+${wonValue} Value vs ${loserUser.username})`,
-        });
-        loserUser.history.unshift({
-          timestamp: timeLabel,
-          text: `Lost coinflip (-${lostValue} Value vs ${winnerUser.username})`,
-        });
-        winnerUser.history = winnerUser.history.slice(0, 50);
-        loserUser.history = loserUser.history.slice(0, 50);
-        winnerUser.updatedAt = now;
-        loserUser.updatedAt = now;
-
-        match.status = 'completed';
+        match.status = 'flipping';
         match.playerId = joiner.userId;
         match.playerUsername = joiner.username;
         match.playerAvatarUrl = ALLOWED_AVATAR_HOST_REGEX.test(playerAvatar) ? playerAvatar : '';
         match.playerItems = selectedItems;
         match.playerValue = playerValue;
-        match.winnerSide = winnerSide;
-        match.winnerId = winnerUser.userId;
-        match.outcomeHash = outcomeHash.toString('hex');
-        match.serverSeed = serverSeed;
-        match.clientSeed = clientSeed;
-        match.completedAt = now;
+        match.winnerSide = fairRoll.winnerSide;
+        match.winnerId = winnerId;
+        match.serverSeed = fairRoll.serverSeed;
+        match.serverSeedHash = fairRoll.serverSeedHash;
+        match.clientSeed = fairRoll.clientSeed;
+        match.outcomeHash = fairRoll.outcomeHashHex;
+        match.rollTicket = fairRoll.rollTicket;
+        match.starterChancePct = fairRoll.starterChancePct;
+        match.flipStartedAt = now;
+        match.flipEndsAt = now + COINFLIP_FLIP_DURATION_MS;
 
-        siteStats.totalMatches += 1;
-        siteStats.totalValueFlipped = roundValue(siteStats.totalValueFlipped + match.starterValue + playerValue);
-        usersStore.set(starter.userId, starter);
         usersStore.set(joiner.userId, joiner);
         matchesStore.set(match.id, match);
         persistUsers();
         persistMatches();
-        persistStats();
         recordAudit(
           'match',
           joiner.userId,
           joiner.username,
           `Joined match #${match.id}`,
-          `${winnerUser.username} beat ${loserUser.username} (pot ${match.starterValue + playerValue} Value, ${winnerSide === 1 ? 'Heads' : 'Tails'})`
+          `${joiner.username} joined ${starter.username} (pot ${match.starterValue + playerValue} Value, flipping live)`
         );
         return { match, user: joiner };
       }
@@ -3797,15 +4354,13 @@ async function startServer() {
       return;
     }
 
+    scheduleCoinflipFinalize(outcome.match);
+
     const safeMatch = sanitizeMatchForClient(outcome.match);
-    emitMatchSocket('game played', {
+    emitMatchSocket('game flipping', {
       game_id: outcome.match.id,
       starter_id: outcome.match.starterId,
       player_id: outcome.match.playerId,
-      starter_side: outcome.match.starterSide,
-      winner_side: outcome.match.winnerSide,
-      starter_username: outcome.match.starterUsername,
-      player_username: outcome.match.playerUsername,
       match: safeMatch,
     });
 
@@ -3842,7 +4397,7 @@ async function startServer() {
     }
 
     const outcome = await withLocks(
-      [`user:${previewMatch.starterId}`, `user:${PRIMARY_OWNER_ID}`, `match:${gameId}`],
+      [`user:${previewMatch.starterId}`, `match:${gameId}`],
       () => {
         const match = matchesStore.get(gameId);
         if (!match || match.status !== 'open') {
@@ -3865,75 +4420,34 @@ async function startServer() {
         const playerValue = Math.max(0, roundValue(botItem.value));
 
         const now = Date.now();
-        const serverSeed = crypto.randomBytes(32).toString('hex');
-        const clientSeed = crypto.randomBytes(16).toString('hex');
-        const outcomeHash = crypto
-          .createHash('sha256')
-          .update(`${serverSeed}:${clientSeed}:${match.id}`)
-          .digest();
-        const winnerSide = (outcomeHash.readUInt32BE(0) & 1) as 0 | 1;
-        const starterWon = winnerSide === match.starterSide;
-        const winnerId = starterWon ? starter.userId : -1;
-        const winnerName = starterWon ? starter.username : 'AdmBot';
-        const loserName = starterWon ? 'AdmBot' : starter.username;
-        const winnerBetValue = starterWon ? match.starterValue : playerValue;
-        const lostValue = starterWon ? playerValue : match.starterValue;
+        const fairRoll = computeFairCoinflipRoll(match, playerValue, 'bot');
+        const winnerId = fairRoll.starterWon ? starter.userId : -1;
 
-        const allPotItems = [...match.starterItems, ...selectedItems];
-        const { winnerItems, taxedItem } = applyFlipTax(allPotItems, winnerId);
-        if (taxedItem && winnerId > 0) {
-          creditTaxToOwner(taxedItem, now);
-        }
-        const winnerPayoutValue = roundValue(winnerItems.reduce((sum, item) => sum + item.value, 0));
-        const wonValue = Math.max(0, roundValue(winnerPayoutValue - winnerBetValue));
-
-        const timeLabel = new Date(now).toISOString().slice(0, 16).replace('T', ' ');
-        if (starterWon) {
-          starter.inventory = dedupeInventoryItems([...starter.inventory, ...winnerItems]);
-          starter.profit = roundValue(starter.profit + wonValue);
-          starter.wins = (starter.wins || 0) + 1;
-          starter.history.unshift({
-            timestamp: timeLabel,
-            text: `Won coinflip (+${wonValue} Value vs AdmBot)`,
-          });
-        } else {
-          starter.profit = roundValue(starter.profit - lostValue);
-          starter.history.unshift({
-            timestamp: timeLabel,
-            text: `Lost coinflip (-${lostValue} Value vs AdmBot)`,
-          });
-        }
-        starter.totalWagered = roundValue((starter.totalWagered || 0) + match.starterValue);
-        starter.matchesPlayed = (starter.matchesPlayed || 0) + 1;
-        starter.history = starter.history.slice(0, 50);
-        starter.updatedAt = now;
-
-        match.status = 'completed';
+        match.status = 'flipping';
         match.playerId = -1;
         match.playerUsername = 'AdmBot';
         match.playerAvatarUrl = '';
         match.playerItems = selectedItems;
         match.playerValue = playerValue;
-        match.winnerSide = winnerSide;
+        match.winnerSide = fairRoll.winnerSide;
         match.winnerId = winnerId;
-        match.outcomeHash = outcomeHash.toString('hex');
-        match.serverSeed = serverSeed;
-        match.clientSeed = clientSeed;
-        match.completedAt = now;
+        match.serverSeed = fairRoll.serverSeed;
+        match.serverSeedHash = fairRoll.serverSeedHash;
+        match.clientSeed = fairRoll.clientSeed;
+        match.outcomeHash = fairRoll.outcomeHashHex;
+        match.rollTicket = fairRoll.rollTicket;
+        match.starterChancePct = fairRoll.starterChancePct;
+        match.flipStartedAt = now;
+        match.flipEndsAt = now + COINFLIP_FLIP_DURATION_MS;
 
-        siteStats.totalMatches += 1;
-        siteStats.totalValueFlipped = roundValue(siteStats.totalValueFlipped + match.starterValue + playerValue);
-        usersStore.set(starter.userId, starter);
         matchesStore.set(match.id, match);
-        persistUsers();
         persistMatches();
-        persistStats();
         recordAudit(
           'match',
           user.userId,
           user.username,
           `Called bot on match #${match.id}`,
-          `${winnerName} beat ${loserName} (${winnerSide === 1 ? 'Heads' : 'Tails'})`
+          `AdmBot joined ${starter.username} (pot ${match.starterValue + playerValue} Value, flipping live)`
         );
         return { match, starter };
       }
@@ -3944,15 +4458,13 @@ async function startServer() {
       return;
     }
 
+    scheduleCoinflipFinalize(outcome.match);
+
     const safeMatch = sanitizeMatchForClient(outcome.match);
-    emitMatchSocket('game played', {
+    emitMatchSocket('game flipping', {
       game_id: outcome.match.id,
       starter_id: outcome.match.starterId,
       player_id: -1,
-      starter_side: outcome.match.starterSide,
-      winner_side: outcome.match.winnerSide,
-      starter_username: outcome.match.starterUsername,
-      player_username: 'AdmBot',
       match: safeMatch,
     });
 
@@ -5851,6 +6363,7 @@ async function startServer() {
       openGiveaways,
       chatHistory: chatHistory.slice(-50),
       botSettings,
+      storage: getStorageStatus(),
       stats: {
         totalUsers: usersStore.size,
         bannedUsers: users.filter((u) => u.banned).length,
@@ -6428,9 +6941,183 @@ async function startServer() {
     res.status(200).json({ status: 'ok' });
   });
 
+  app.get('/api/admin/backup/export', (req: Request, res: Response) => {
+    const owner = requireOwner(req, res);
+    if (!owner) return;
+
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    const snapshot = {
+      format: 'admluck-backup',
+      version: 1,
+      exportedAt: Date.now(),
+      stores: {
+        users: Object.fromEntries(usersStore.entries()),
+        matches: Array.from(matchesStore.values()),
+        giveaways: Array.from(giveawaysStore.values()),
+        jackpot: {
+          nextJackpotRoundId,
+          current: currentJackpotRound,
+          history: jackpotHistory.slice(0, JACKPOT_HISTORY_LIMIT),
+        },
+        blackjack: {
+          nextBlackjackId,
+          matches: Array.from(blackjackStore.values()).sort((a, b) => b.id - a.id).slice(0, 120),
+        },
+        chat: chatHistory.slice(-CHAT_HISTORY_LIMIT),
+        audit: auditLogs.slice(0, AUDIT_HISTORY_LIMIT),
+        stats: siteStats,
+        botSettings,
+      },
+    };
+    recordAudit('admin', owner.userId, owner.username, 'Exported site backup', `${usersStore.size} users, ${matchesStore.size} matches`);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="admluck-backup-${dateStamp}.json"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).send(JSON.stringify(snapshot, null, 2));
+  });
+
+  app.post(
+    '/api/admin/backup/import',
+    (req: Request, res: Response, next: NextFunction) => {
+      const owner = requireOwner(req, res);
+      if (!owner) return;
+      (req as Request & { __ownerUser?: StoredUser }).__ownerUser = owner;
+      next();
+    },
+    express.json({ limit: '10mb' }),
+    async (req: Request, res: Response) => {
+      const owner = (req as Request & { __ownerUser?: StoredUser }).__ownerUser || requireOwner(req, res);
+      if (!owner) return;
+
+      const body = req.body as {
+        format?: unknown;
+        version?: unknown;
+        stores?: Record<string, unknown>;
+      };
+      if (!body || body.format !== 'admluck-backup' || !body.stores || typeof body.stores !== 'object' || Array.isArray(body.stores)) {
+        res.status(400).json({ error: 'Invalid backup file. Export a backup from the Owner Panel first.' });
+        return;
+      }
+
+      const stores = body.stores;
+      const rawUsers = stores.users;
+      if (!rawUsers || typeof rawUsers !== 'object' || Array.isArray(rawUsers)) {
+        res.status(400).json({ error: 'Backup is missing valid user data.' });
+        return;
+      }
+      const userEntries = Object.entries(rawUsers as Record<string, unknown>);
+      if (userEntries.length > 50000) {
+        res.status(400).json({ error: 'Backup contains too many users.' });
+        return;
+      }
+
+      const sanitizedUsers: Record<string, StoredUser> = {};
+      for (const [key, val] of userEntries) {
+        if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
+        const u = val as Partial<StoredUser>;
+        if (typeof u.userId !== 'number' || !Number.isInteger(u.userId) || u.userId <= 0) continue;
+        if (typeof u.username !== 'string' || !u.username.trim()) continue;
+        sanitizedUsers[String(u.userId || key)] = {
+          ...(u as StoredUser),
+          userId: u.userId,
+          username: u.username.trim().slice(0, 40),
+          displayName: typeof u.displayName === 'string' && u.displayName.trim() ? u.displayName.trim().slice(0, 40) : u.username.trim().slice(0, 40),
+          role: isOwnerUser(u.userId) ? 'owner' : u.role === 'mod' ? 'mod' : 'user',
+          banned: Boolean(u.banned) && !isOwnerUser(u.userId),
+          mutedUntil: !isOwnerUser(u.userId) && typeof u.mutedUntil === 'number' ? u.mutedUntil : 0,
+          inventory: dedupeInventoryItems(Array.isArray(u.inventory) ? u.inventory : []),
+          history: Array.isArray(u.history) ? u.history : [],
+        };
+      }
+      // Keep the importing owner's account present so they stay signed in
+      if (!sanitizedUsers[String(owner.userId)]) {
+        sanitizedUsers[String(owner.userId)] = { ...owner, role: 'owner', banned: false, mutedUntil: 0 };
+      }
+
+      const preservedSessions = Object.fromEntries(sessionsStore.entries());
+      const validMatches = Array.isArray(stores.matches) ? stores.matches.slice(-5000) : Array.from(matchesStore.values());
+      const validGiveaways = Array.isArray(stores.giveaways) ? stores.giveaways.slice(-2000) : Array.from(giveawaysStore.values());
+      const validChat = Array.isArray(stores.chat) ? stores.chat.slice(-CHAT_HISTORY_LIMIT) : chatHistory.slice(-CHAT_HISTORY_LIMIT);
+      const validAudit = Array.isArray(stores.audit) ? stores.audit.slice(0, AUDIT_HISTORY_LIMIT) : auditLogs.slice(0, AUDIT_HISTORY_LIMIT);
+      const validJackpot =
+        stores.jackpot && typeof stores.jackpot === 'object' && !Array.isArray(stores.jackpot)
+          ? stores.jackpot
+          : { nextJackpotRoundId, current: currentJackpotRound, history: jackpotHistory.slice(0, JACKPOT_HISTORY_LIMIT) };
+      const validBlackjack =
+        stores.blackjack && typeof stores.blackjack === 'object' && !Array.isArray(stores.blackjack)
+          ? stores.blackjack
+          : { nextBlackjackId, matches: Array.from(blackjackStore.values()).slice(0, 120) };
+      const validStats =
+        stores.stats && typeof stores.stats === 'object' && !Array.isArray(stores.stats)
+          ? stores.stats
+          : siteStats;
+      const validBotSettings =
+        stores.botSettings && typeof stores.botSettings === 'object' && !Array.isArray(stores.botSettings)
+          ? stores.botSettings
+          : botSettings;
+
+      try {
+        clearJackpotTimers();
+        clearBlackjackTurnTimers();
+        for (const t of coinflipFinalizeTimers.values()) {
+          clearTimeout(t);
+        }
+        coinflipFinalizeTimers.clear();
+
+        writeJsonAtomic(USERS_FILE, sanitizedUsers);
+        writeJsonAtomic(SESSIONS_FILE, preservedSessions);
+        writeJsonAtomic(MATCHES_FILE, validMatches);
+        writeJsonAtomic(GIVEAWAYS_FILE, validGiveaways);
+        writeJsonAtomic(JACKPOT_FILE, validJackpot);
+        writeJsonAtomic(BLACKJACK_FILE, validBlackjack);
+        writeJsonAtomic(CHAT_FILE, validChat);
+        writeJsonAtomic(AUDIT_FILE, validAudit);
+        writeJsonAtomic(STATS_FILE, validStats);
+        writeJsonAtomic(BOT_SETTINGS_FILE, validBotSettings);
+
+        loadPersistentStores();
+        loadBotSettings();
+        syncUserInventoryValues();
+
+        for (const key of REMOTE_STORE_KEYS) {
+          const filePath = REMOTE_STORE_FILES[key];
+          if (fs.existsSync(filePath)) {
+            queueRemoteSave(key, JSON.parse(fs.readFileSync(filePath, 'utf-8')));
+          }
+        }
+        await flushRemoteSaves();
+
+        recordAudit(
+          'admin',
+          owner.userId,
+          owner.username,
+          'Imported site backup',
+          `Restored ${usersStore.size} users and ${matchesStore.size} matches`
+        );
+        res.status(200).json({
+          status: 'ok',
+          restored: {
+            users: usersStore.size,
+            matches: matchesStore.size,
+            giveaways: giveawaysStore.size,
+          },
+        });
+      } catch (err) {
+        console.error('[backup] Import failed:', err);
+        res.status(500).json({ error: 'Could not apply backup file.' });
+      }
+    }
+  );
+
   // Always return clean JSON for unknown /api routes
   app.use('/api', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'Not found.' });
+  });
+
+  const httpServer = http.createServer(app);
+  httpServer.on('error', (err) => {
+    console.error(`[server] HTTP server error on port ${PORT}:`, err);
+    process.exit(1);
   });
 
   if (isProd) {
@@ -6447,8 +7134,13 @@ async function startServer() {
       }
     });
   } else {
+    const hmrDisabled = process.env.DISABLE_HMR === 'true';
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: hmrDisabled ? false : { server: httpServer },
+        ws: hmrDisabled ? false : undefined,
+      },
       appType: 'custom',
     });
     app.use(vite.middlewares);
@@ -6492,7 +7184,6 @@ async function startServer() {
     }
   });
 
-  const httpServer = http.createServer(app);
   const io = new SocketIOServer(httpServer, {
     cors: {
       origin: false,
@@ -6550,6 +7241,11 @@ async function startServer() {
         scheduleJackpotCountdown(currentJackpotRound);
       } else if (currentJackpotRound.status === 'spinning') {
         void finalizeJackpotRound(currentJackpotRound.id);
+      }
+    }
+    for (const m of matchesStore.values()) {
+      if (m.status === 'flipping') {
+        scheduleCoinflipFinalize(m);
       }
     }
     for (const m of blackjackStore.values()) {
@@ -6723,11 +7419,15 @@ async function startServer() {
     });
   });
 
-  if (process.env.RENDER === 'true' && !process.env.DATA_DIR && !process.env.RENDER_DISK_PATH && !fs.existsSync('/var/data')) {
-    console.warn('[storage] Running on Render without a persistent disk mounted at /var/data or DATA_DIR set. Data will reset on redeploy/restart.');
+  const storageStatus = getStorageStatus();
+  if (!storageStatus.isPersistent) {
+    console.warn(`[storage] ${storageStatus.warning}`);
   }
 
-  const shutdown = (signal: string) => {
+  let isShuttingDown = false;
+  const shutdown = async (signal: string) => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
     console.log(`[server] Received ${signal}, flushing state and shutting down...`);
     try {
       persistUsers();
@@ -6739,21 +7439,34 @@ async function startServer() {
       persistChatHistory();
       persistStats();
       persistAuditLogs();
+      persistBotSettings();
+      await flushRemoteSaves();
     } catch (err) {
       console.error('[server] Error flushing state on shutdown:', err);
     }
     clearJackpotTimers();
     clearBlackjackTurnTimers();
+    for (const t of coinflipFinalizeTimers.values()) {
+      clearTimeout(t);
+    }
+    coinflipFinalizeTimers.clear();
+    if (dbPool) {
+      try {
+        await dbPool.end();
+      } catch {
+        // ignore close error
+      }
+    }
     io.close(() => {
       httpServer.close(() => process.exit(0));
     });
     setTimeout(() => process.exit(0), 5000).unref();
   };
-  process.once('SIGTERM', () => shutdown('SIGTERM'));
-  process.once('SIGINT', () => shutdown('SIGINT'));
+  process.once('SIGTERM', () => { void shutdown('SIGTERM'); });
+  process.once('SIGINT', () => { void shutdown('SIGINT'); });
 
   httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server listening on http://localhost:${PORT} (data dir: ${DATA_DIR})`);
+    console.log(`Server listening on http://localhost:${PORT} (storage: ${storageStatus.label}, data dir: ${DATA_DIR})`);
   });
 }
 

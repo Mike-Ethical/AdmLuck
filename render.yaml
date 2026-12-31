@@ -10,7 +10,12 @@ services:
         value: production
       - key: NODE_VERSION
         value: 20
-      # Optional: if you attach a Render Persistent Disk mounted at /var/data,
-      # the server automatically saves accounts, inventory, matches, and chat there.
+      # Recommended (works on Render Free tier): set DATABASE_URL to a PostgreSQL
+      # connection string (Render Postgres, Neon, or Supabase) so users, inventories,
+      # matches, giveaways, and chat survive every redeploy.
+      # - key: DATABASE_URL
+      #   sync: false
+      # Optional (paid Render plans): attach a Persistent Disk mounted at /var/data
+      # and uncomment DATA_DIR below.
       # - key: DATA_DIR
       #   value: /var/data

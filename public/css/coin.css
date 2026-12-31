@@ -1,17 +1,176 @@
 .coin-stage {
     perspective: 900px;
     -webkit-perspective: 900px;
-    width: 160px;
-    height: 160px;
+    width: 90px;
+    height: 90px;
     margin: 0 auto;
     display: flex;
     align-items: center;
     justify-content: center;
+    position: relative;
+    overflow: visible;
+}
+
+.coin-stage.toss-stage {
+    width: 90px;
+    height: 90px;
+    perspective: 900px;
+    -webkit-perspective: 900px;
+}
+
+.toss-countdown {
+    width: 86px;
+    height: 86px;
+    border-radius: 50%;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 35% 30%, #1e293b 0%, #0f172a 68%, #090f1d 100%);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 0 18px rgba(38, 132, 255, 0.14);
+}
+
+.toss-countdown-ring {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.toss-countdown-ticks {
+    transform-box: view-box;
+    transform-origin: center;
+    animation: tossTicksSpin 6s linear infinite;
+}
+
+.toss-countdown-progress {
+    transform: rotate(-90deg);
+    transform-box: view-box;
+    transform-origin: center;
+    stroke-dasharray: 245.044;
+    stroke-dashoffset: 0;
+    filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.65));
+    animation: tossCountdownSweep var(--wait-dur, 3000ms) linear forwards;
+}
+
+.toss-countdown-inner {
+    position: relative;
+    z-index: 2;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 34% 28%, rgba(30, 41, 59, 0.92) 0%, rgba(11, 18, 32, 0.98) 100%);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.toss-countdown-num {
+    font-size: 27px;
+    font-weight: 800;
+    line-height: 1;
+    color: #f8fafc;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 2px 10px rgba(56, 189, 248, 0.45);
+    display: inline-block;
+}
+
+.toss-countdown-num.is-tick {
+    animation: tossCountdownPop 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.toss-countdown-sub {
+    margin-top: 2px;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(148, 163, 184, 0.85);
+    line-height: 1;
+}
+
+@keyframes tossCountdownSweep {
+    0% {
+        stroke-dashoffset: 0;
+    }
+    100% {
+        stroke-dashoffset: 245.044;
+    }
+}
+
+@keyframes tossTicksSpin {
+    0% {
+        transform: rotate(0deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes tossCountdownPop {
+    0% {
+        transform: scale(1.28);
+        opacity: 0.55;
+    }
+    55% {
+        transform: scale(0.95);
+        opacity: 1;
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+/* Pixel-art cat paw holds small Heads coin on its palm, winds up, flicks upward, and retracts cleanly */
+.toss-paw {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 112px;
+    height: 112px;
+    margin-left: -56px;
+    margin-top: -56px;
+    z-index: 2;
+    pointer-events: none;
+    transform-origin: 50% 78%;
+    will-change: transform, opacity;
+    filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.48));
+    animation: tossPawReach 4.2s linear forwards;
+}
+
+.toss-paw img,
+.toss-paw-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+/* Never animate opacity on toss-coin-flight so preserve-3d is never flattened */
+.toss-coin-flight {
+    width: 82px;
+    height: 82px;
+    position: relative;
+    z-index: 4;
+    transform-style: preserve-3d;
+    -webkit-transform-style: preserve-3d;
+    will-change: transform;
+    animation: tossCoinVideoArc 4.2s linear forwards;
 }
 
 .coin {
-    width: 160px;
-    height: 160px;
+    width: 82px;
+    height: 82px;
     border-radius: 50%;
     position: relative;
     transform-style: preserve-3d;
@@ -35,16 +194,57 @@
 
 .coin > .blue {
     background-image: url("/img/coin-heads.png");
-    transform: rotateY(0deg);
-    -webkit-transform: rotateY(0deg);
-    z-index: 2;
+    transform: rotateY(0deg) translateZ(2.6px);
+    -webkit-transform: rotateY(0deg) translateZ(2.6px);
+    z-index: 3;
 }
 
 .coin > .red {
     background-image: url("/img/coin-tails.png");
-    transform: rotateY(180deg);
-    -webkit-transform: rotateY(180deg);
-    z-index: 1;
+    transform: rotateY(180deg) translateZ(2.6px);
+    -webkit-transform: rotateY(180deg) translateZ(2.6px);
+    z-index: 2;
+}
+
+/* Straight end-over-end X-axis flip */
+.coin.toss-coin > .blue {
+    transform: rotateX(0deg) translateZ(2.6px);
+    -webkit-transform: rotateX(0deg) translateZ(2.6px);
+}
+
+.coin.toss-coin > .red {
+    transform: rotateX(180deg) translateZ(2.6px);
+    -webkit-transform: rotateX(180deg) translateZ(2.6px);
+}
+
+/* Solid 5-layer metallic 3D coin thickness visible when edge-on */
+.coin-rim {
+    position: absolute;
+    inset: 1px;
+    border-radius: 50%;
+    background: linear-gradient(180deg, #e2e8f0 0%, #94a3b8 50%, #64748b 100%);
+    transform: translateZ(0px);
+    -webkit-transform: translateZ(0px);
+}
+
+.coin-rim-a {
+    transform: translateZ(-2px);
+    -webkit-transform: translateZ(-2px);
+}
+
+.coin-rim-b {
+    transform: translateZ(-1px);
+    -webkit-transform: translateZ(-1px);
+}
+
+.coin-rim-c {
+    transform: translateZ(1px);
+    -webkit-transform: translateZ(1px);
+}
+
+.coin-rim-d {
+    transform: translateZ(2px);
+    -webkit-transform: translateZ(2px);
 }
 
 .coin.red {
@@ -52,52 +252,220 @@
     -webkit-transform: rotateY(180deg);
 }
 
+.coin.toss-coin.toss-heads {
+    animation: tossSpinHeads 4.2s linear forwards;
+}
+
+.coin.toss-coin.toss-tails {
+    animation: tossSpinTails 4.2s linear forwards;
+}
+
+/* Legacy class aliases */
 .coin.flipblue {
-    -webkit-animation: flipBlue 9s cubic-bezier(0.2, 0.65, 0.35, 1) forwards;
-    animation: flipBlue 9s cubic-bezier(0.2, 0.65, 0.35, 1) forwards;
+    animation: tossSpinHeads 4.2s linear forwards;
 }
 
 .coin.flipred {
-    -webkit-animation: flipRed 5.2s cubic-bezier(0.15, 0.78, 0.28, 1) forwards;
-    animation: flipRed 5.2s cubic-bezier(0.15, 0.78, 0.28, 1) forwards;
+    animation: tossSpinTails 4.2s linear forwards;
 }
 
-@-webkit-keyframes flipBlue {
-    from {
-        -webkit-transform: rotateY(0deg);
-        transform: rotateY(0deg);
+/* Paw enters holding small Heads coin (0-9%), holds & bobs gently (9-21%), winds up (21-26%), flicks up (26-31%), retracts (31-46%) */
+@keyframes tossPawReach {
+    0% {
+        transform: translate(8px, 68px) rotate(8deg) scale(0.92);
+        opacity: 0;
     }
-    to {
-        -webkit-transform: rotateY(2880deg);
-        transform: rotateY(2880deg);
+    5% {
+        opacity: 1;
+    }
+    9% {
+        transform: translate(0px, 14px) rotate(0deg) scale(1);
+        opacity: 1;
+    }
+    15% {
+        transform: translate(-1px, 11px) rotate(-2.5deg) scale(1);
+        opacity: 1;
+    }
+    21% {
+        transform: translate(1px, 15px) rotate(2deg) scale(1);
+        opacity: 1;
+    }
+    26% {
+        transform: translate(0px, 21px) rotate(4deg) scale(0.97);
+        opacity: 1;
+    }
+    31% {
+        transform: translate(-1px, -2px) rotate(-5deg) scale(1.06);
+        opacity: 1;
+    }
+    36% {
+        transform: translate(1px, 18px) rotate(2deg) scale(0.96);
+        opacity: 0.96;
+    }
+    46%, 100% {
+        transform: translate(10px, 76px) rotate(10deg) scale(0.84);
+        opacity: 0;
     }
 }
 
-@keyframes flipBlue {
-    from {
-        transform: rotateY(0deg);
+/* Coin travels small on the paw's center pink pad (0-26%), launches (26-31%), floats smoothly across peak (~62%), and spins back down to land */
+@keyframes tossCoinVideoArc {
+    0% {
+        transform: translate(8px, 68px) scale(0.42);
     }
-    to {
-        transform: rotateY(2880deg);
+    9% {
+        transform: translate(0px, 14px) scale(0.44);
+    }
+    15% {
+        transform: translate(-1px, 11px) scale(0.44);
+    }
+    21% {
+        transform: translate(1px, 15px) scale(0.44);
+    }
+    26% {
+        transform: translate(0px, 21px) scale(0.43);
+    }
+    31% {
+        transform: translate(0px, -2px) scale(0.56);
+    }
+    40% {
+        transform: translate(0px, -9px) scale(0.98);
+    }
+    52% {
+        transform: translate(0px, -13px) scale(1.22);
+    }
+    62% {
+        transform: translate(0px, -15px) scale(1.26);
+    }
+    71% {
+        transform: translate(0px, -11px) scale(1.20);
+    }
+    82% {
+        transform: translate(0px, -4.5px) scale(1.09);
+    }
+    93% {
+        transform: translate(0px, 0px) scale(0.98);
+    }
+    97% {
+        transform: translate(0px, 0px) scale(1.03);
+    }
+    100% {
+        transform: translate(0px, 0px) scale(1);
     }
 }
 
-@-webkit-keyframes flipRed {
-    from {
-        -webkit-transform: rotateY(0deg);
-        transform: rotateY(0deg);
+/* Stays on Heads while held in the paw (0-26%), flips up, floats smoothly through Heads at peak (58-66%), then spins down onto Heads */
+@keyframes tossSpinHeads {
+    0%, 9% {
+        transform: rotateX(0deg);
     }
-    to {
-        -webkit-transform: rotateY(3420deg);
-        transform: rotateY(3420deg);
+    15% {
+        transform: rotateX(-5deg);
+    }
+    21% {
+        transform: rotateX(4deg);
+    }
+    26% {
+        transform: rotateX(0deg);
+    }
+    31% {
+        transform: rotateX(120deg);
+    }
+    37% {
+        transform: rotateX(420deg);
+    }
+    43% {
+        transform: rotateX(780deg);
+    }
+    49% {
+        transform: rotateX(1115deg);
+    }
+    54% {
+        transform: rotateX(1350deg);
+    }
+    58% {
+        transform: rotateX(1412deg);
+    }
+    62% {
+        transform: rotateX(1440deg);
+    }
+    66% {
+        transform: rotateX(1468deg);
+    }
+    71% {
+        transform: rotateX(1545deg);
+    }
+    79% {
+        transform: rotateX(1760deg);
+    }
+    87% {
+        transform: rotateX(2010deg);
+    }
+    93% {
+        transform: rotateX(2160deg);
+    }
+    97% {
+        transform: rotateX(2166deg);
+    }
+    100% {
+        transform: rotateX(2160deg);
     }
 }
 
-@keyframes flipRed {
-    from {
-        transform: rotateY(0deg);
+/* Stays on Heads while held in the paw (0-26%), flips up, floats smoothly through Tails at peak (58-66%), then spins down onto Tails */
+@keyframes tossSpinTails {
+    0%, 9% {
+        transform: rotateX(0deg);
     }
-    to {
-        transform: rotateY(3420deg);
+    15% {
+        transform: rotateX(-5deg);
+    }
+    21% {
+        transform: rotateX(4deg);
+    }
+    26% {
+        transform: rotateX(0deg);
+    }
+    31% {
+        transform: rotateX(110deg);
+    }
+    37% {
+        transform: rotateX(380deg);
+    }
+    43% {
+        transform: rotateX(700deg);
+    }
+    49% {
+        transform: rotateX(985deg);
+    }
+    54% {
+        transform: rotateX(1175deg);
+    }
+    58% {
+        transform: rotateX(1232deg);
+    }
+    62% {
+        transform: rotateX(1260deg);
+    }
+    66% {
+        transform: rotateX(1288deg);
+    }
+    71% {
+        transform: rotateX(1365deg);
+    }
+    79% {
+        transform: rotateX(1580deg);
+    }
+    87% {
+        transform: rotateX(1830deg);
+    }
+    93% {
+        transform: rotateX(1980deg);
+    }
+    97% {
+        transform: rotateX(1986deg);
+    }
+    100% {
+        transform: rotateX(1980deg);
     }
 }
