@@ -78,10 +78,17 @@
                 <span>Sign in</span>
             </button>
             <!-- Logged In Only -->
-            <button type="button" id="inventoryBagBtn" class="header-inv-pill hidden" onclick="toggleInventory()" aria-label="Inventory" title="Inventory &amp; Lucknotes">
+            <button type="button" id="inventoryBagBtn" class="header-inv-pill hidden" onclick="toggleInventory()" aria-label="Inventory" title="Inventory">
                 <span class="header-inv-val-wrap">
-                    <img src="/img/lucknotes.png" class="header-inv-gem ln-icon-sm" alt="" aria-hidden="true">
-                    <span id="headerLucknotesValue" class="header-inv-val">0</span>
+                    <svg class="header-inv-gem" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                        <path fill="#0038ff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z" transform="translate(1 1)"/>
+                        <path fill="#087bff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z"/>
+                        <path fill="#38bdf8" d="M4 3h8v2H3V4h1V3zm1 2h6v2h-1v1H9v1H7V8H6V7H5V5z"/>
+                        <rect x="4" y="3" width="3" height="2" fill="#ffffff"/>
+                        <rect x="7" y="4" width="2" height="1" fill="#ffffff"/>
+                        <rect x="6" y="6" width="1" height="1" fill="#ffffff"/>
+                    </svg>
+                    <span id="headerInvValue" class="header-inv-val">0</span>
                 </span>
                 <span class="header-inv-bag-wrap">
                     <svg class="header-inv-bag-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -242,20 +249,6 @@
                     <path fill="#0b101c" d="M7 4h2v5H7V4zm2 3h3v2H9V7z"/>
                 </svg>
                 <span class="fullscreen-nav-label">CF History</span>
-            </button>
-            <button type="button" class="fullscreen-nav-item" onclick="openHomeSection('marketplace')" role="menuitem">
-                <svg class="fs-nav-icon fs-nav-px" width="28" height="28" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-                    <path fill="#0038ff" d="M2 2h12v2h1v3h-1v7H2V7H1V4h1V2z" transform="translate(1 1)"/>
-                    <rect x="2" y="2" width="12" height="2" fill="#38bdf8"/>
-                    <rect x="1" y="4" width="14" height="3" fill="#087bff"/>
-                    <rect x="2" y="4" width="2" height="3" fill="#ffffff"/>
-                    <rect x="7" y="4" width="2" height="3" fill="#ffffff"/>
-                    <rect x="12" y="4" width="2" height="3" fill="#ffffff"/>
-                    <rect x="2" y="7" width="12" height="7" fill="#087bff"/>
-                    <rect x="4" y="9" width="3" height="5" fill="#0b101c"/>
-                    <rect x="9" y="9" width="3" height="3" fill="#ffffff"/>
-                </svg>
-                <span class="fullscreen-nav-label">Marketplace</span>
             </button>
         </div>
     </div>
@@ -957,64 +950,6 @@
         </div>
     </div>
 </div>
-<div id="marketplaceView" class="market-wrapper hidden">
-    <div class="market-top-sort-wrap">
-        <svg class="market-sort-funnel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
-        </svg>
-        <select id="marketSortSelect" class="market-sort-pill" onchange="renderMarketplace()" aria-label="Sort listings">
-            <option value="price_desc">Price: High to Low</option>
-            <option value="price_asc">Price: Low to High</option>
-            <option value="best_deal">Best Deals</option>
-            <option value="newest">Newest First</option>
-            <option value="val_desc">Highest Value</option>
-        </select>
-        <svg class="market-sort-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="6 9 12 15 18 9"></polyline>
-        </svg>
-    </div>
-
-    <div class="market-meta-bar">
-        <span id="marketShowingText" class="market-showing-txt">Showing <strong>0</strong> items</span>
-        <div class="market-meta-actions">
-            <div class="market-tabs">
-                <button type="button" class="market-tab-btn is-active" data-mtab="browse" onclick="switchMarketTab('browse')">Browse</button>
-                <button type="button" class="market-tab-btn" data-mtab="mine" onclick="switchMarketTab('mine')">Mine</button>
-                <button type="button" class="market-tab-btn" data-mtab="sales" onclick="switchMarketTab('sales')">Sales</button>
-            </div>
-            <button type="button" class="market-sell-btn" onclick="openSellPetModal()">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                <span>Sell</span>
-            </button>
-        </div>
-    </div>
-
-    <div id="marketFilterBar" class="market-filters-row">
-        <div class="market-search-wrap">
-            <svg class="market-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="8"></circle>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            <input id="marketSearchInput" type="text" class="market-search" placeholder="Search pets, sellers..." oninput="renderMarketplace()">
-        </div>
-        <select id="marketCatSelect" class="market-select" onchange="renderMarketplace()" aria-label="Category filter">
-            <option value="all">All Types</option>
-            <option value="pet">Pets</option>
-            <option value="petwear">Pet Wear</option>
-            <option value="other">Other</option>
-        </select>
-        <select id="marketVariantSelect" class="market-select" onchange="renderMarketplace()" aria-label="Variant filter">
-            <option value="all">Variants</option>
-            <option value="mega">Mega</option>
-            <option value="neon">Neon</option>
-            <option value="fly">Fly</option>
-            <option value="ride">Ride</option>
-        </select>
-    </div>
-
-    <div id="marketGrid" class="market-grid"></div>
-    <div id="marketSalesList" class="market-sales-list hidden"></div>
-</div>
 <div id="inventoryView" class="inventory-wrapper hidden">
     <div class="inventory-col">
         <div class="inventory-header-row">
@@ -1055,7 +990,6 @@
         <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="users" onclick="switchOwnerTab('users')">Players &amp; Inventories</button>
         <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="roles" onclick="switchOwnerTab('roles')">Roles</button>
         <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="live" onclick="switchOwnerTab('live')">Open Matches &amp; Chat</button>
-        <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="market" onclick="switchOwnerTab('market')">Marketplace</button>
         <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="bot" onclick="switchOwnerTab('bot')">Deposit Bot</button>
     </div>
 
@@ -1107,18 +1041,6 @@
         <div id="ownerChatList" class="owner-list" style="max-height:260px;"></div>
     </div>
 
-    <div id="ownerTabMarket" class="owner-card hidden">
-        <div id="ownerMarketSummary" class="owner-market-summary"></div>
-        <div class="owner-toolbar" style="flex-wrap:wrap;">
-            <input id="ownerMarketSearch" type="text" class="owner-input" placeholder="Search listings by pet or seller..." oninput="renderOwnerMarket()" style="flex:1;min-width:180px;">
-            <button type="button" onclick="loadOwnerOverview()" class="btn-secondary" style="padding:7px 12px;font-size:12.5px;">Refresh</button>
-        </div>
-        <h3 style="margin:6px 0 0;font-size:15px;color:#fff;">Active Listings</h3>
-        <div id="ownerMarketListingsList" class="owner-list" style="max-height:300px;"></div>
-        <h3 style="margin:10px 0 0;font-size:15px;color:#fff;">Recent Sales</h3>
-        <div id="ownerMarketSalesList" class="owner-list" style="max-height:220px;"></div>
-    </div>
-
     <div id="ownerTabBot" class="owner-card hidden">
         <h3 style="margin:0 0 6px;font-size:16px;color:#fff;">Deposit Bot Settings</h3>
         <div class="owner-bot-form">
@@ -1128,24 +1050,6 @@
             <input id="ownerBotJoinUrlInput" type="url" maxlength="500" class="owner-input" placeholder="https://www.roblox.com/...">
             <div class="owner-toolbar" style="margin-top:8px;">
                 <button type="button" id="ownerSaveBotBtn" onclick="saveOwnerBotSettings()" class="btn-primary" style="padding:8px 16px;font-size:13px;">Save Bot Settings</button>
-            </div>
-        </div>
-        <div style="margin-top:20px;">
-            <h3 style="margin:0 0 6px;font-size:16px;color:#fff;">Lucknotes Tax Settings</h3>
-            <div style="font-size:12.5px;color:#94a3b8;margin-bottom:8px;">Automatically sent to the Owner account (0% to 25%).</div>
-            <div class="owner-tax-grid">
-                <div>
-                    <label class="owner-bot-label" for="ownerMarketTaxInput">Marketplace Sale Tax (%)</label>
-                    <input id="ownerMarketTaxInput" type="number" min="0" max="25" step="1" class="owner-input" value="5" style="width:100%;margin-top:4px;">
-                </div>
-                <div>
-                    <label class="owner-bot-label" for="ownerGameTaxInput">Games Profit Tax (%)</label>
-                    <input id="ownerGameTaxInput" type="number" min="0" max="25" step="1" class="owner-input" value="5" style="width:100%;margin-top:4px;">
-                </div>
-            </div>
-            <div class="owner-toolbar" style="margin-top:10px;justify-content:space-between;align-items:center;">
-                <button type="button" id="ownerSaveTaxBtn" onclick="saveOwnerTaxSettings()" class="btn-primary" style="padding:8px 16px;font-size:13px;">Save Tax Rates</button>
-                <span id="ownerTotalTaxedLbl" style="font-size:12.5px;color:#7dd3fc;font-weight:700;">Total taxed: 0 LN</span>
             </div>
         </div>
     </div>
@@ -1290,13 +1194,6 @@
 
     function buildMatchItemNode(item, cls) {
         if (!item) return null;
-        var isLn = item.catalogId === "lucknotes" || String(item.name || "").toLowerCase().indexOf("lucknote") !== -1;
-        if (isLn) {
-            return $('<span class="match-ln-pill"></span>')
-                .attr("title", formatValue(item.value) + " Lucknotes")
-                .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">'))
-                .append($('<span></span>').text(formatValue(item.value)));
-        }
         var shortMatchPet = formatShortPetName(item.name || "Pet");
         return createPetImg(cls || "match-pet-img", item.imageUrl, shortMatchPet, shortMatchPet + " (" + formatValue(item.value) + ")", item.name || shortMatchPet);
     }
@@ -1795,21 +1692,12 @@
             .concat(hasOpponent && Array.isArray(match.playerItems) ? match.playerItems : []);
         allPets.forEach(function(item) {
             if (!item) return;
-            var isLn = item.catalogId === "lucknotes" || String(item.name || "").toLowerCase().indexOf("lucknote") !== -1;
             var row = $('<div class="cfm-pet-row"></div>');
-            if (isLn) {
-                row.append($('<img src="/img/lucknotes.png" class="ln-icon-lg" alt="" aria-hidden="true" style="height:18px;width:auto;">'));
-                row.append($('<div class="cfm-pet-name"></div>').text(formatValue(item.value || 0) + " Lucknotes"));
-                row.append($('<div class="cfm-pet-val"></div>')
-                    .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">'))
-                    .append($('<span></span>').text(formatValue(item.value || 0))));
-            } else {
-                if (isSafeItemImageUrl(item.imageUrl)) {
-                    row.append(createPetImg("cfm-pet-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
-                }
-                row.append($('<div class="cfm-pet-name"></div>').text(formatShortPetName(item.name || "Pet")));
-                row.append($('<div class="cfm-pet-val"></div>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(item.value || 0))) + '</span>'));
+            if (isSafeItemImageUrl(item.imageUrl)) {
+                row.append(createPetImg("cfm-pet-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
             }
+            row.append($('<div class="cfm-pet-name"></div>').text(formatShortPetName(item.name || "Pet")));
+            row.append($('<div class="cfm-pet-val"></div>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(item.value || 0))) + '</span>'));
             petsWrap.append(row);
         });
         card.append(petsWrap);
@@ -2600,10 +2488,9 @@
         });
     }
 
-    function createMatchOK(side, selectedItems, maxJoinItems, lucknotesAmount) {
+    function createMatchOK(side, selectedItems, maxJoinItems) {
         var rawLim = maxJoinItems !== undefined ? Number(maxJoinItems) : Number(createMatchJoinLimit);
         var safeLimit = isFinite(rawLim) && rawLim > 0 ? Math.floor(rawLim) : 0;
-        var lnAmt = Math.max(0, Math.floor(Number(lucknotesAmount) || 0));
         Swal.fire({
             allowOutsideClick: false,
             allowEscapeKey: false,
@@ -2617,8 +2504,7 @@
             body: JSON.stringify({
                 side: side,
                 itemIds: Array.isArray(selectedItems) ? selectedItems : [],
-                maxJoinItems: safeLimit,
-                lucknotesAmount: lnAmt
+                maxJoinItems: safeLimit
             })
         })
         .then(function(res) { return res.json(); })
@@ -2652,8 +2538,7 @@
 
     var pendingMatchResultUser = null;
 
-    function joinMatchOK(game_id, selectedItems, lucknotesAmount) {
-        var lnAmt = Math.max(0, Math.floor(Number(lucknotesAmount) || 0));
+    function joinMatchOK(game_id, selectedItems) {
         Swal.fire({
             allowOutsideClick: false,
             allowEscapeKey: false,
@@ -2666,8 +2551,7 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 gameId: game_id,
-                itemIds: Array.isArray(selectedItems) ? selectedItems : [],
-                lucknotesAmount: lnAmt
+                itemIds: Array.isArray(selectedItems) ? selectedItems : []
             })
         })
         .then(function(res) { return res.json(); })
@@ -2720,87 +2604,26 @@
 
     var activeMaxJoinItems = 0;
     var createMatchJoinLimit = 0;
-    var cfLucknotesWager = 0;
-
-    function getUserLucknotes(user) {
-        var u = user || currentUser;
-        if (!u) return 0;
-        var n = Math.floor(Number(u.lucknotes) || 0);
-        return isFinite(n) && n > 0 ? n : 0;
-    }
-
-    function setCfLucknotesWager(raw, fromInput) {
-        var bal = getUserLucknotes();
-        var rawStr = String(raw == null ? "" : raw).trim();
-        var inputEl = $("#cfLucknotesInput");
-        if (rawStr === "") {
-            cfLucknotesWager = 0;
-            if (!fromInput) inputEl.val("");
-            updateSelItemFooter();
-            return;
-        }
-        var parsed = Math.floor(Number(rawStr));
-        var n = (!isFinite(parsed) || parsed < 0) ? 0 : parsed;
-        var clamped = n > bal;
-        if (clamped) n = bal;
-        cfLucknotesWager = n;
-        if (!fromInput || clamped || parsed < 0 || !isFinite(parsed)) {
-            inputEl.val(n > 0 ? String(n) : "");
-        }
-        updateSelItemFooter();
-    }
-
-    function addCfLucknotesWager(delta) {
-        setCfLucknotesWager(cfLucknotesWager + (Number(delta) || 0));
-    }
-
-    function setCfLucknotesMax() {
-        var bal = getUserLucknotes();
-        if (maxval > 0) {
-            var room = Math.max(0, Math.floor(maxval - value));
-            setCfLucknotesWager(Math.min(bal, room));
-        } else {
-            setCfLucknotesWager(bal);
-        }
-    }
-
-    function setCfLucknotesMatch() {
-        var bal = getUserLucknotes();
-        if (bal <= 0 || maxval <= 0) return;
-        var needMin = Math.max(0, Math.ceil(minval - value));
-        var roomMax = Math.max(0, Math.floor(maxval - value));
-        var targetMid = Math.round(((minval + maxval) / 2) - value);
-        var desired = Math.max(needMin, Math.min(roomMax, targetMid));
-        if (desired <= 0) {
-            setCfLucknotesWager(0);
-            return;
-        }
-        setCfLucknotesWager(Math.min(bal, desired));
-    }
 
     function updateSelItemFooter() {
-        var totalVal = formatValue(value + cfLucknotesWager);
+        var totalVal = formatValue(value);
         var limitText = activeMaxJoinItems > 0 ? (items.length + "/" + activeMaxJoinItems + " pets") : (items.length + " pets");
-        if (cfLucknotesWager > 0) limitText += " + " + formatValue(cfLucknotesWager) + " LN";
         $("#valdiv").text("Value: " + totalVal + " • " + limitText);
         var withinCap = activeMaxJoinItems <= 0 || items.length <= activeMaxJoinItems;
-        var valid = (items.length > 0 || cfLucknotesWager > 0) && withinCap && (totalVal >= minval || minval == 0) && (totalVal <= maxval || maxval == 0);
+        var valid = items.length > 0 && withinCap && (totalVal >= minval || minval == 0) && (totalVal <= maxval || maxval == 0);
         $("#okbtn").prop("disabled", !valid);
     }
 
     function clearSelectedItems() {
         items = [];
         value = 0;
-        cfLucknotesWager = 0;
-        $("#cfLucknotesInput").val("");
         $("#selitemList .selectionbtn").removeClass("btn-primary").addClass("btn-secondary").text("Select");
         updateSelItemFooter();
     }
 
     function fastSelectItems() {
         var inv = (currentUser && Array.isArray(currentUser.inventory)) ? currentUser.inventory : [];
-        var bal = getUserLucknotes();
-        if (inv.length === 0 && bal <= 0) return;
+        if (inv.length === 0) return;
         clearSelectedItems();
         var cap = activeMaxJoinItems > 0 ? Math.floor(activeMaxJoinItems) : inv.length;
         var sorted = inv.slice().map(function(it) {
@@ -2809,7 +2632,6 @@
 
         var picked = [];
         var petSum = 0;
-        var lnTopUp = 0;
 
         if (maxval > 0) {
             sorted.sort(function(a, b) { return b.val - a.val; });
@@ -2826,19 +2648,8 @@
                     }
                 }
                 if (petSum < minval) {
-                    var needMin = Math.ceil(minval - petSum);
-                    var roomMax = Math.floor(maxval - petSum);
-                    if (bal >= needMin && roomMax >= needMin) {
-                        var targetMid = Math.round(((minval + maxval) / 2) - petSum);
-                        lnTopUp = Math.min(bal, Math.max(needMin, Math.min(roomMax, targetMid)));
-                    } else {
-                        picked = [];
-                        petSum = 0;
-                        if (bal >= minval) {
-                            var pureMid = Math.round((minval + maxval) / 2);
-                            lnTopUp = Math.min(bal, Math.max(Math.ceil(minval), Math.min(Math.floor(maxval), pureMid)));
-                        }
-                    }
+                    picked = [];
+                    petSum = 0;
                 }
             }
         } else {
@@ -2853,19 +2664,19 @@
                     petSum += sorted[j].val;
                     if (petSum >= minval) break;
                 }
+                if (petSum < minval) {
+                    picked = [];
+                }
             }
         }
 
-        if (picked.length === 0 && lnTopUp <= 0) {
-            Swal.fire({ title: "No Matching Items", text: "Could not auto-select a valid pet or Lucknotes combo for this range.", icon: "info" });
+        if (picked.length === 0) {
+            Swal.fire({ title: "No Matching Items", text: "Could not auto-select pets for this range.", icon: "info" });
             return;
         }
         picked.forEach(function(it) {
             addItem(it.id, it.val);
         });
-        if (lnTopUp > 0) {
-            setCfLucknotesWager(lnTopUp);
-        }
     }
 
     function createMatch() {
@@ -2888,10 +2699,8 @@
         maxval = 0;
         activeMaxJoinItems = 0;
         createMatchJoinLimit = 0;
-        cfLucknotesWager = 0;
         items = [];
         populateSelItemList();
-        $("#cfLucknotesInput").val("");
         togglePopup('selitem');
         $("#valheader").text("(No pet limit • Open: " + myOpenMatchCount + "/" + MAX_OPEN_MATCHES_PER_USER + ")");
         updateSelItemFooter();
@@ -2914,18 +2723,16 @@
         maxval = formatValue(maxV);
         var parsedJoin = Number(maxJoin);
         activeMaxJoinItems = isFinite(parsedJoin) && parsedJoin > 0 ? Math.floor(parsedJoin) : 0;
-        cfLucknotesWager = 0;
         items = [];
         populateSelItemList();
-        $("#cfLucknotesInput").val("");
         togglePopup('selitem');
         var joinLimitLabel = activeMaxJoinItems > 0
             ? ("Max " + activeMaxJoinItems + (activeMaxJoinItems === 1 ? " pet)" : " pets)"))
             : "No pet limit)";
         $("#valheader").text("(Value: " + minval + " - " + maxval + " • " + joinLimitLabel);
         updateSelItemFooter();
-        var hasPetsOrLn = (currentUser.inventory && currentUser.inventory.length > 0) || getUserLucknotes() > 0;
-        $("#fastSelectBtn").removeClass("hidden").prop("disabled", !hasPetsOrLn);
+        var hasPets = Boolean(currentUser.inventory && currentUser.inventory.length > 0);
+        $("#fastSelectBtn").removeClass("hidden").prop("disabled", !hasPets);
         $("#okbtn").off("click").removeAttr("onclick").on("click", function() {
             joinMatchconf(game_id);
         });
@@ -2943,7 +2750,7 @@
             confirmButtonText: 'Yes, join it!'
         }).then((result) => {
             if (result.value) {
-                joinMatchOK(game_id, items, cfLucknotesWager);
+                joinMatchOK(game_id, items);
             }
         });
     }
@@ -3053,7 +2860,7 @@
         headsBtn.addEventListener("click", function() {
             var raw = Number(numInput.value);
             var lim = Number.isFinite(raw) && raw >= 1 ? Math.min(20, Math.floor(raw)) : createMatchJoinLimit;
-            createMatchOK(1, items, lim, cfLucknotesWager);
+            createMatchOK(1, items, lim);
         });
 
         var tailsBtn = document.createElement("button");
@@ -3064,7 +2871,7 @@
         tailsBtn.addEventListener("click", function() {
             var raw = Number(numInput.value);
             var lim = Number.isFinite(raw) && raw >= 1 ? Math.min(20, Math.floor(raw)) : createMatchJoinLimit;
-            createMatchOK(0, items, lim, cfLucknotesWager);
+            createMatchOK(0, items, lim);
         });
 
         sideRow.appendChild(headsBtn);
@@ -3087,19 +2894,6 @@
         <h2>Select Items</h2>
         <div id="valheader" class="selitem-sub">(Value must be greater than 0)</div>
     </div>
-    <div class="ln-wager-strip">
-        <div class="ln-wager-top">
-            <span>Lucknotes</span>
-        </div>
-        <div class="ln-wager-row">
-            <div class="ln-wager-input-wrap">
-                <img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">
-                <input id="cfLucknotesInput" type="number" min="0" step="1" inputmode="numeric" class="ln-wager-input" placeholder="0" oninput="setCfLucknotesWager(this.value, true)">
-            </div>
-            <button type="button" class="ln-preset-btn" onclick="setCfLucknotesMax()">Max</button>
-            <button type="button" class="ln-preset-btn" onclick="setCfLucknotesWager(0, false)">Clear</button>
-        </div>
-    </div>
     <div id="selitemList" class="selitem-list"></div>
     <div class="selitem-footer">
         <h2 id="valdiv">Value: 0</h2>
@@ -3110,20 +2904,7 @@
 <div id='tipitem' class="popup hidden">
     <div class="selitem-head">
         <h2 id="tipTitle">Tip</h2>
-        <div id="tipSub" class="selitem-sub">Select pets or enter Lucknotes to tip</div>
-    </div>
-    <div class="ln-wager-strip">
-        <div class="ln-wager-top">
-            <span>Lucknotes</span>
-        </div>
-        <div class="ln-wager-row">
-            <div class="ln-wager-input-wrap">
-                <img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">
-                <input id="tipLucknotesInput" type="number" min="0" step="1" inputmode="numeric" class="ln-wager-input" placeholder="0" oninput="setTipLucknotes(this.value, true)">
-            </div>
-            <button type="button" class="ln-preset-btn" onclick="setTipLucknotes(getUserLucknotes(), false)">Max</button>
-            <button type="button" class="ln-preset-btn" onclick="setTipLucknotes(0, false)">Clear</button>
-        </div>
+        <div id="tipSub" class="selitem-sub">Select pets to tip</div>
     </div>
     <div id="tipitemList" class="selitem-list"></div>
     <div class="selitem-footer">
@@ -3354,13 +3135,13 @@
     }
 
     function updateHeaderInventoryValue(user) {
-        var lnBal = formatValue(getUserLucknotes(user));
-        $("#headerLucknotesValue").text(lnBal);
-        $("#marketBalanceVal").text(lnBal);
+        var inv = (user && Array.isArray(user.inventory)) ? user.inventory : [];
+        var total = inv.reduce(function(acc, it) { return acc + (Number(it && it.value) || 0); }, 0);
+        $("#headerInvValue").text(formatValue(total));
     }
 
     function hideAllMainViews() {
-        $("#homeView, #coinflipView, #jackpotView, #blackjackView, #marketplaceView, #inventoryView, #statsView, #ownerView").addClass("hidden");
+        $("#homeView, #coinflipView, #jackpotView, #blackjackView, #inventoryView, #statsView, #ownerView").addClass("hidden");
         $("#inventoryBagBtn").removeClass("is-active");
     }
 
@@ -3392,10 +3173,6 @@
         closeInfoMenu();
         if (section === "stats") {
             showStatsView();
-            return;
-        }
-        if (section === "marketplace") {
-            showMarketplaceView();
             return;
         }
         showHomeView();
@@ -3874,868 +3651,6 @@
         setBottomNavActive("games");
         if (currentUser) syncUserAvatarElements();
         loadBlackjackView();
-    }
-
-    // --- Marketplace (Pets for Lucknotes) ---
-    var marketplaceData = { listings: [], recentSales: [], stats: { activeListings: 0, floorPrice: 0, totalVolume: 0, salesCount: 0 } };
-    var marketplaceTab = "browse";
-
-    function showMarketplaceView() {
-        closeAccountMenu();
-        closeGamesMenu();
-        closeHomeMenu();
-        closeInfoMenu();
-        closeMobileDrawers();
-        hideAllMainViews();
-        $("#marketplaceView").removeClass("hidden");
-        animateViewElement("#marketplaceView");
-        $(".leftsidebar").removeClass("inv-sidebar-hidden");
-        $(".main").removeClass("main-no-left");
-        setBottomNavActive("home");
-        if (currentUser) {
-            syncUserAvatarElements();
-            updateHeaderInventoryValue(currentUser);
-        }
-        renderMarketplace();
-        loadMarketplace();
-    }
-
-    function loadMarketplace() {
-        fetch("/api/marketplace", { credentials: "same-origin" })
-            .then(function(res) { return res.json(); })
-            .then(function(data) {
-                if (data && Array.isArray(data.listings)) {
-                    marketplaceData = data;
-                    renderMarketplace();
-                }
-            })
-            .catch(function() {});
-    }
-
-    function switchMarketTab(tab) {
-        marketplaceTab = (tab === "mine" || tab === "sales") ? tab : "browse";
-        $(".market-tab-btn").removeClass("is-active");
-        $('.market-tab-btn[data-mtab="' + marketplaceTab + '"]').addClass("is-active");
-        renderMarketplace();
-    }
-
-    function getMarketItemCategory(item, listing) {
-        var c = String((listing && listing.category) || (item && item.category) || "").toLowerCase();
-        var n = String((item && item.name) || "").toLowerCase();
-        if (c === "petwear" || c.indexOf("wear") !== -1 || n.indexOf("pet wear") !== -1) return "petwear";
-        if (!c || c === "pet" || c === "pets") return "pet";
-        return "other";
-    }
-
-    function getMarketDealInfo(price, itemVal) {
-        var p = Number(price) || 0;
-        var v = Number(itemVal) || 0;
-        if (v <= 0 || p <= 0) return { label: "Fair", cls: "is-fair", diffPct: 0 };
-        var diffPct = Math.round(((p - v) / v) * 100);
-        if (diffPct <= -5) return { label: Math.abs(diffPct) + "% Under", cls: "is-good", diffPct: diffPct };
-        if (diffPct >= 10) return { label: "+" + diffPct + "% Over", cls: "is-over", diffPct: diffPct };
-        return { label: diffPct === 0 ? "Exact Val" : ((diffPct > 0 ? "+" : "") + diffPct + "% Val"), cls: "is-fair", diffPct: diffPct };
-    }
-
-    function formatMarketTimeAgo(ts) {
-        var s = Math.max(1, Math.floor((Date.now() - (Number(ts) || Date.now())) / 1000));
-        if (s < 60) return s + "s ago";
-        var m = Math.floor(s / 60);
-        if (m < 60) return m + "m ago";
-        var h = Math.floor(m / 60);
-        if (h < 24) return h + "h ago";
-        return Math.floor(h / 24) + "d ago";
-    }
-
-    function createMarketRawImg(cls, url, altText) {
-        var safeUrl = (isSafeItemImageUrl(url) || isSafeAvatarUrl(url)) ? url : "img/dog.png";
-        return $("<img>")
-            .addClass(cls || "market-card-img")
-            .attr("src", safeUrl)
-            .attr("alt", altText || "Pet")
-            .attr("loading", "lazy")
-            .attr("decoding", "async")
-            .attr("referrerpolicy", "no-referrer")
-            .on("error", function() {
-                if (this.dataset.fallbackDone) return;
-                this.dataset.fallbackDone = "1";
-                this.src = "img/dog.png";
-            });
-    }
-
-    function buildMarketVarPills(fullPetName, variantCode) {
-        var b = parsePetBadges(fullPetName || "");
-        var v = String(variantCode || "").toLowerCase();
-        var mega = b.mega || v.indexOf("m") === 0;
-        var neon = !mega && (b.neon || v.indexOf("n") === 0);
-        var fly = b.fly || v.indexOf("f") !== -1;
-        var ride = b.ride || v.indexOf("r") !== -1;
-        if (!mega && !neon && !fly && !ride) return null;
-        var wrap = $('<div class="market-var-pills"></div>');
-        if (mega) wrap.append($('<span class="mk-var-pill is-m" title="Mega Neon">M</span>'));
-        else if (neon) wrap.append($('<span class="mk-var-pill is-n" title="Neon">N</span>'));
-        if (fly) wrap.append($('<span class="mk-var-pill is-f" title="Fly">F</span>'));
-        if (ride) wrap.append($('<span class="mk-var-pill is-r" title="Ride">R</span>'));
-        return wrap;
-    }
-
-    function formatMarketDisplayName(raw) {
-        var name = String(raw || "Pet").trim();
-        var shortMatch = name.match(/^(M|N)?(F)?(R)?\s+(.+)$/);
-        if (shortMatch && (shortMatch[1] || shortMatch[2] || shortMatch[3])) {
-            var parts = [];
-            if (shortMatch[1] === "M") parts.push("Mega Neon");
-            else if (shortMatch[1] === "N") parts.push("Neon");
-            if (shortMatch[2] === "F") parts.push("Fly");
-            if (shortMatch[3] === "R") parts.push("Ride");
-            parts.push(shortMatch[4]);
-            return parts.join(" ");
-        }
-        return name;
-    }
-
-    function copyMarketListingText(listing) {
-        var itemName = formatMarketDisplayName((listing.item && listing.item.name) || "Pet");
-        var text = itemName + " — " + formatValue(listing.price || 0) + " LN on AdmLuck Marketplace";
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(function() {
-                Swal.fire({ toast: true, position: "top-end", icon: "success", title: "Listing copied", showConfirmButton: false, timer: 1400 });
-            }).catch(function() {});
-        } else {
-            Swal.fire({ toast: true, position: "top-end", icon: "info", title: text, showConfirmButton: false, timer: 1800 });
-        }
-    }
-
-    function makeSvgIcon(pathMarkup, size) {
-        var s = size || 14;
-        var span = document.createElement("span");
-        span.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:" + s + "px;height:" + s + "px;";
-        span.innerHTML = '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + pathMarkup + '</svg>';
-        return $(span);
-    }
-
-    var MK_ICON_INFO = '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line>';
-    var MK_ICON_SHARE = '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line>';
-    var MK_ICON_TRASH = '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4h6v2"></path>';
-    var MK_ICON_BAG = '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path>';
-
-    function setMarketShowingCount(count, label) {
-        var el = $("#marketShowingText");
-        if (!el.length) return;
-        el.empty()
-            .append(document.createTextNode("Showing "))
-            .append($("<strong></strong>").text(formatValue(count || 0)))
-            .append(document.createTextNode(" " + (label || (count === 1 ? "item" : "items"))));
-    }
-
-    function openMarketDetailModal(listing) {
-        if (!listing) return;
-        var item = listing.item || {};
-        var myId = currentUser ? Number(currentUser.userId) : 0;
-        var isMine = myId > 0 && Number(listing.sellerId) === myId;
-        var isOwner = Boolean(currentUser && currentUser.isOwner);
-        var price = Number(listing.price) || 0;
-        var itemVal = Number(item.value) || 0;
-        var deal = getMarketDealInfo(price, itemVal);
-        var myLn = getUserLucknotes();
-        var displayName = formatMarketDisplayName(item.name || "Pet");
-
-        var root = $('<div class="mk-modal"></div>');
-        var head = $('<div class="mk-modal-head"></div>');
-        head.append($('<h3 class="mk-modal-title"></h3>').text(displayName));
-        head.append($('<button type="button" class="mk-modal-close" aria-label="Close">&times;</button>').on("click", function() { Swal.close(); }));
-        root.append(head);
-
-        var stage = $('<div class="mk-detail-stage"></div>');
-        stage.append(createMarketRawImg("", item.imageUrl, displayName));
-        var pills = buildMarketVarPills(item.name || "", listing.variant);
-        if (pills) stage.append(pills);
-        root.append(stage);
-
-        var grid = $('<div class="mk-detail-grid"></div>');
-        var statPrice = $('<div class="mk-detail-stat"></div>')
-            .append($('<div class="mk-detail-stat-lbl">Price</div>'))
-            .append($('<div class="mk-detail-stat-val"></div>')
-                .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">'))
-                .append($('<span></span>').text(formatValue(price))));
-        var statVal = $('<div class="mk-detail-stat"></div>')
-            .append($('<div class="mk-detail-stat-lbl">Market Value</div>'))
-            .append($('<div class="mk-detail-stat-val"></div>').text(formatValue(itemVal)));
-        var statDeal = $('<div class="mk-detail-stat"></div>')
-            .append($('<div class="mk-detail-stat-lbl">Deal</div>'))
-            .append($('<div class="mk-detail-stat-val"></div>')
-                .css("color", deal.cls === "is-good" ? "#4ade80" : (deal.cls === "is-over" ? "#fbbf24" : "#e2e8f0"))
-                .text(deal.label));
-        var statAge = $('<div class="mk-detail-stat"></div>')
-            .append($('<div class="mk-detail-stat-lbl">Listed</div>'))
-            .append($('<div class="mk-detail-stat-val"></div>').text(formatMarketTimeAgo(listing.createdAt)));
-        grid.append(statPrice, statVal, statDeal, statAge);
-        root.append(grid);
-
-        var seller = $('<div class="mk-detail-seller"></div>');
-        if (isSafeAvatarUrl(listing.sellerAvatarUrl)) {
-            seller.append(createAvatarImg("", listing.sellerAvatarUrl, listing.sellerUsername || "Seller"));
-        }
-        var sellerMeta = $('<div style="min-width:0;flex:1;"></div>');
-        sellerMeta.append($('<div style="font-size:13px;font-weight:700;color:#f8fafc;"></div>').text(isMine ? "Listed by you" : (listing.sellerUsername || "Player")));
-        if (listing.note) {
-            sellerMeta.append($('<div style="font-size:12px;color:#94a3b8;margin-top:2px;"></div>').text('"' + listing.note + '"'));
-        }
-        seller.append(sellerMeta);
-        root.append(seller);
-
-        var btns = $('<div class="mk-btn-row"></div>');
-        if (isMine) {
-            btns.append($('<button type="button" class="mk-btn-primary">Edit Price</button>').on("click", function() {
-                Swal.close();
-                editMarketListing(listing);
-            }));
-            btns.append($('<button type="button" class="mk-btn-secondary" style="color:#f87171;">Remove</button>').on("click", function() {
-                Swal.close();
-                cancelMarketListing(listing);
-            }));
-        } else {
-            var canAfford = !currentUser || myLn >= price;
-            var buyBtn = $('<button type="button" class="mk-btn-primary"></button>')
-                .text(!currentUser ? "Sign in to Buy" : (canAfford ? "Buy for " + formatValue(price) : "Need " + formatValue(price - myLn) + " more"))
-                .prop("disabled", Boolean(currentUser && !canAfford))
-                .on("click", function() {
-                    Swal.close();
-                    buyMarketListing(listing);
-                });
-            btns.append(buyBtn);
-            if (isOwner) {
-                btns.append($('<button type="button" class="mk-btn-secondary" style="color:#f87171;">Delete</button>').on("click", function() {
-                    Swal.close();
-                    cancelMarketListing(listing, true);
-                }));
-            }
-        }
-        root.append(btns);
-
-        Swal.fire({
-            html: root[0],
-            showConfirmButton: false,
-            showCancelButton: false,
-            customClass: { popup: "mk-swal-popup" }
-        });
-    }
-
-    function renderMarketplace() {
-        var grid = $("#marketGrid");
-        var salesEl = $("#marketSalesList");
-        var filterBar = $("#marketFilterBar");
-
-        if (marketplaceTab === "sales") {
-            grid.addClass("hidden");
-            filterBar.addClass("hidden");
-            salesEl.removeClass("hidden").empty();
-            var sales = Array.isArray(marketplaceData.recentSales) ? marketplaceData.recentSales : [];
-            setMarketShowingCount(sales.length, sales.length === 1 ? "sale" : "sales");
-            if (sales.length === 0) {
-                salesEl.append($('<div class="inv-empty-state" style="text-align:center;padding:28px;"></div>').text("No completed marketplace sales yet."));
-                return;
-            }
-            sales.forEach(function(s) {
-                var item = s.item || {};
-                var row = $('<div class="market-sale-row"></div>');
-                var left = $('<div class="market-sale-left"></div>');
-                left.append(createMarketRawImg("market-sale-img", item.imageUrl, item.name || "Pet"));
-                var info = $('<div style="min-width:0;"></div>');
-                info.append($('<div style="font-size:13.5px;font-weight:700;color:#fff;"></div>').text(formatMarketDisplayName(item.name || "Pet")));
-                info.append($('<div style="font-size:12px;color:#8c96ad;"></div>').text((s.sellerUsername || "Seller") + " -> " + (s.buyerUsername || "Buyer") + " • " + formatMarketTimeAgo(s.soldAt)));
-                left.append(info);
-                var right = $('<div class="market-price-main" style="font-size:15px;"></div>')
-                    .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">'))
-                    .append($('<span></span>').text(formatValue(s.price || 0)));
-                row.append(left, right);
-                salesEl.append(row);
-            });
-            return;
-        }
-
-        salesEl.addClass("hidden");
-        filterBar.removeClass("hidden");
-        grid.removeClass("hidden").empty();
-
-        var myId = currentUser ? Number(currentUser.userId) : 0;
-        var isOwner = Boolean(currentUser && currentUser.isOwner);
-        var myLn = getUserLucknotes();
-        var list = (Array.isArray(marketplaceData.listings) ? marketplaceData.listings : []).slice();
-        if (marketplaceTab === "mine") {
-            if (!currentUser) {
-                setMarketShowingCount(0, "items");
-                grid.append($('<div class="inv-empty-state" style="grid-column:1/-1;text-align:center;padding:30px;"></div>').text("Sign in to view your listings."));
-                return;
-            }
-            list = list.filter(function(l) { return Number(l.sellerId) === myId; });
-        }
-
-        var query = String($("#marketSearchInput").val() || "").trim().toLowerCase();
-        var cat = String($("#marketCatSelect").val() || "all");
-        var variant = String($("#marketVariantSelect").val() || "all");
-        var sort = String($("#marketSortSelect").val() || "price_desc");
-
-        if (query) {
-            list = list.filter(function(l) {
-                var n = String((l.item && l.item.name) || "").toLowerCase();
-                var s = String(l.sellerUsername || "").toLowerCase();
-                var note = String(l.note || "").toLowerCase();
-                return n.indexOf(query) !== -1 || s.indexOf(query) !== -1 || note.indexOf(query) !== -1;
-            });
-        }
-        if (cat !== "all") {
-            list = list.filter(function(l) { return getMarketItemCategory(l.item, l) === cat; });
-        }
-        if (variant !== "all") {
-            list = list.filter(function(l) {
-                var v = String(l.variant || "").toLowerCase();
-                var raw = String((l.item && l.item.name) || "").toLowerCase();
-                var shortN = formatShortPetName((l.item && l.item.name) || "").toLowerCase();
-                if (variant === "mega") return v.indexOf("m") === 0 || raw.indexOf("mega") !== -1 || /^m[fr]*\s/.test(shortN);
-                if (variant === "neon") return v.indexOf("n") === 0 || raw.indexOf("neon") !== -1 || /^n[fr]*\s/.test(shortN);
-                if (variant === "fly") return v.indexOf("f") !== -1 || raw.indexOf("fly") !== -1 || /^[mn]?f/.test(shortN);
-                if (variant === "ride") return v.indexOf("r") !== -1 || raw.indexOf("ride") !== -1 || /^[mn]?f?r\s/.test(shortN);
-                return true;
-            });
-        }
-
-        list.sort(function(a, b) {
-            if (sort === "price_asc") return (Number(a.price) || 0) - (Number(b.price) || 0);
-            if (sort === "price_desc") return (Number(b.price) || 0) - (Number(a.price) || 0);
-            if (sort === "val_desc") return (Number(b.item && b.item.value) || 0) - (Number(a.item && a.item.value) || 0);
-            if (sort === "best_deal") {
-                return getMarketDealInfo(a.price, a.item && a.item.value).diffPct - getMarketDealInfo(b.price, b.item && b.item.value).diffPct;
-            }
-            return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
-        });
-
-        setMarketShowingCount(list.length, list.length === 1 ? "item" : "items");
-
-        if (list.length === 0) {
-            grid.append($('<div class="inv-empty-state" style="grid-column:1/-1;text-align:center;padding:34px;"></div>').text(
-                marketplaceTab === "mine"
-                    ? "No active listings yet. Tap Sell to list a pet."
-                    : "No listings match your filters."
-            ));
-            return;
-        }
-
-        list.forEach(function(listing) {
-            var item = listing.item || {};
-            var isMine = myId > 0 && Number(listing.sellerId) === myId;
-            var price = Number(listing.price) || 0;
-            var itemVal = Number(item.value) || 0;
-            var deal = getMarketDealInfo(price, itemVal);
-            var displayName = formatMarketDisplayName(item.name || "Pet");
-
-            var card = $('<div class="market-card"></div>');
-            if (isMine) card.addClass("is-mine");
-
-            var stage = $('<div class="market-img-stage"></div>').on("click", function() {
-                openMarketDetailModal(listing);
-            });
-            stage.append(createMarketRawImg("market-card-img", item.imageUrl, displayName));
-
-            var stageActions = $('<div class="market-stage-actions"></div>');
-            stageActions.append(
-                $('<button type="button" class="market-stage-icon-btn" title="Details" aria-label="Details"></button>')
-                    .append(makeSvgIcon(MK_ICON_INFO, 14))
-                    .on("click", function(e) {
-                        e.stopPropagation();
-                        openMarketDetailModal(listing);
-                    })
-            );
-            stageActions.append(
-                $('<button type="button" class="market-stage-icon-btn" title="Share" aria-label="Share"></button>')
-                    .append(makeSvgIcon(MK_ICON_SHARE, 13))
-                    .on("click", function(e) {
-                        e.stopPropagation();
-                        copyMarketListingText(listing);
-                    })
-            );
-            stage.append(stageActions);
-
-            var pills = buildMarketVarPills(item.name || "", listing.variant);
-            if (pills) stage.append(pills);
-            card.append(stage);
-
-            var info = $('<div class="market-card-info"></div>');
-            info.append($('<div class="market-card-name"></div>').text(displayName).attr("title", displayName));
-
-            var sellerName = isMine ? "You" : (listing.sellerUsername || "Player");
-            var sellerRow = $('<div class="market-seller-row"></div>');
-            if (isSafeAvatarUrl(listing.sellerAvatarUrl)) {
-                sellerRow.append(createAvatarImg("market-seller-avatar", listing.sellerAvatarUrl, sellerName));
-            } else {
-                sellerRow.append($('<span class="market-seller-initial" aria-hidden="true"></span>').text(String(sellerName).charAt(0).toUpperCase() || "P"));
-            }
-            sellerRow.append($('<span class="market-seller-name"></span>').text(sellerName).attr("title", sellerName));
-            info.append(sellerRow);
-
-            var priceRow = $('<div class="market-price-row"></div>');
-            var priceMain = $('<div class="market-price-main"></div>')
-                .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">'))
-                .append($('<span></span>').text(formatValue(price)));
-            priceRow.append(priceMain);
-            if (deal.diffPct <= -5) {
-                priceRow.append($('<span class="market-deal-chip is-good"></span>').text("-" + Math.abs(deal.diffPct) + "%"));
-            } else if (deal.diffPct >= 10) {
-                priceRow.append($('<span class="market-deal-chip is-over"></span>').text("+" + deal.diffPct + "%"));
-            }
-            info.append(priceRow);
-            card.append(info);
-
-            var actions = $('<div class="market-actions-row"></div>');
-            if (isMine) {
-                actions.append(
-                    $('<button type="button" class="market-buy-btn">Edit</button>').on("click", function() {
-                        editMarketListing(listing);
-                    })
-                );
-                actions.append(
-                    $('<button type="button" class="market-icon-sq-btn is-danger" title="Remove listing" aria-label="Remove listing"></button>')
-                        .append(makeSvgIcon(MK_ICON_TRASH, 15))
-                        .on("click", function() {
-                            cancelMarketListing(listing);
-                        })
-                );
-            } else {
-                var canAfford = !currentUser || myLn >= price;
-                var buyBtn = $('<button type="button" class="market-buy-btn"></button>')
-                    .text(!currentUser ? "Sign in" : (canAfford ? "Buy" : "Need " + formatValue(price - myLn)))
-                    .prop("disabled", Boolean(currentUser && !canAfford))
-                    .on("click", function() {
-                        buyMarketListing(listing);
-                    });
-                actions.append(buyBtn);
-                if (isOwner) {
-                    actions.append(
-                        $('<button type="button" class="market-icon-sq-btn is-danger" title="Owner remove listing" aria-label="Owner remove listing"></button>')
-                            .append(makeSvgIcon(MK_ICON_TRASH, 15))
-                            .on("click", function() {
-                                cancelMarketListing(listing, true);
-                            })
-                    );
-                } else {
-                    actions.append(
-                        $('<button type="button" class="market-icon-sq-btn" title="Listing details" aria-label="Listing details"></button>')
-                            .append(makeSvgIcon(MK_ICON_BAG, 15))
-                            .on("click", function() {
-                                openMarketDetailModal(listing);
-                            })
-                    );
-                }
-            }
-            card.append(actions);
-            grid.append(card);
-        });
-    }
-
-    function openSellPetModal(preselectedItemId) {
-        if (!currentUser) {
-            login();
-            return;
-        }
-        var inv = Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
-        var eligible = inv.filter(function(it) { return it && it.catalogId !== "lucknotes"; });
-        if (eligible.length === 0) {
-            Swal.fire({ title: "No Pets to Sell", text: "You don't have any pets in your inventory to list right now.", icon: "info" });
-            return;
-        }
-
-        var selectedItem = eligible.find(function(it) { return String(it.id) === String(preselectedItemId || ""); }) || eligible[0];
-        var presets = [
-            { label: "-10%", mult: 0.9 },
-            { label: "Exact", mult: 1 },
-            { label: "+10%", mult: 1.1 },
-            { label: "+25%", mult: 1.25 }
-        ];
-
-        var root = $('<div class="mk-modal"></div>');
-        var head = $('<div class="mk-modal-head"></div>');
-        head.append($('<h3 class="mk-modal-title">List Pet</h3>'));
-        head.append($('<button type="button" class="mk-modal-close" aria-label="Close">&times;</button>').on("click", function() { Swal.close(); }));
-        root.append(head);
-
-        var previewStage = $('<div class="mk-preview-stage"></div>');
-        var previewName = $('<div class="mk-preview-name"></div>');
-        var previewSub = $('<div class="mk-preview-sub"></div>');
-        var previewCard = $('<div class="mk-preview-card"></div>')
-            .append(previewStage)
-            .append($('<div class="mk-preview-meta"></div>').append(previewName, previewSub));
-        root.append(previewCard);
-
-        var priceLblRow = $('<div class="mk-field-label-row"></div>');
-        priceLblRow.append($('<span>Price (Lucknotes)</span>'));
-        var dealLive = $('<span class="market-deal-chip"></span>');
-        priceLblRow.append(dealLive);
-
-        var priceInput = $('<input type="number" min="1" step="1" class="mk-input has-icon" placeholder="0">');
-        var priceWrap = $('<div class="mk-price-input-wrap"></div>')
-            .append($('<img src="/img/lucknotes.png" class="mk-price-icon" alt="" aria-hidden="true">'))
-            .append(priceInput);
-
-        var segRow = $('<div class="mk-seg-row"></div>');
-        var segButtons = [];
-
-        var marketTaxPct = Number((marketplaceData && marketplaceData.stats && marketplaceData.stats.marketTaxPct) != null ? marketplaceData.stats.marketTaxPct : 5);
-        if (!isFinite(marketTaxPct) || marketTaxPct < 0) marketTaxPct = 5;
-        var feeRow = $('<div class="mk-fee-row"></div>');
-        var feeLeft = $('<span></span>');
-        var feeRight = $('<strong></strong>');
-        feeRow.append(feeLeft, feeRight);
-
-        var noteLbl = $('<div class="mk-field-label-row"><span>Note (Optional)</span></div>');
-        var noteInput = $('<input type="text" maxlength="60" class="mk-input" style="font-weight:500;" placeholder="e.g. Fast deal">');
-        var errTxt = $('<div class="mk-err-txt"></div>');
-        var submitBtn = $('<button type="button" class="mk-btn-primary"></button>');
-        var cancelBtn = $('<button type="button" class="mk-btn-secondary">Cancel</button>').on("click", function() { Swal.close(); });
-
-        function syncPreview() {
-            var base = Math.max(1, Number(selectedItem && selectedItem.value) || 1);
-            var fullName = formatMarketDisplayName((selectedItem && selectedItem.name) || "Pet");
-            previewStage.empty().append(createMarketRawImg("", selectedItem && selectedItem.imageUrl, fullName));
-            var pills = buildMarketVarPills((selectedItem && selectedItem.name) || "", selectedItem && selectedItem.variant);
-            if (pills) previewStage.append(pills);
-            previewName.text(fullName);
-            previewSub.empty()
-                .append($('<span></span>').text("Val: " + formatValue(base)));
-            syncPriceMeta();
-        }
-
-        function syncPriceMeta() {
-            var base = Math.max(1, Number(selectedItem && selectedItem.value) || 1);
-            var p = Math.floor(Number(priceInput.val()) || 0);
-            var deal = getMarketDealInfo(p, base);
-            dealLive.removeClass("is-good is-over");
-            if (p < 1) {
-                dealLive.text("");
-                submitBtn.text("List Pet");
-            } else {
-                dealLive.text(deal.label);
-                if (deal.cls === "is-good") dealLive.addClass("is-good");
-                else if (deal.cls === "is-over") dealLive.addClass("is-over");
-                submitBtn.text("List for " + formatValue(p));
-            }
-            segButtons.forEach(function(entry) {
-                var target = Math.max(1, Math.round(base * entry.mult));
-                entry.btn.toggleClass("is-active", p === target);
-            });
-            errTxt.text("");
-        }
-
-        presets.forEach(function(q) {
-            var b = $('<button type="button" class="mk-seg-btn"></button>').text(q.label).on("click", function() {
-                var base = Math.max(1, Number(selectedItem && selectedItem.value) || 1);
-                priceInput.val(Math.max(1, Math.round(base * q.mult)));
-                syncPriceMeta();
-            });
-            segButtons.push({ btn: b, mult: q.mult });
-            segRow.append(b);
-        });
-
-        priceInput.on("input", syncPriceMeta);
-
-        if (!preselectedItemId && eligible.length > 1) {
-            var strip = $('<div class="mk-pet-strip"></div>');
-            eligible.forEach(function(item) {
-                var chip = $('<button type="button" class="mk-pet-chip"></button>');
-                if (selectedItem && item.id === selectedItem.id) chip.addClass("is-selected");
-                chip.append(createMarketRawImg("", item.imageUrl, item.name || "Pet"));
-                chip.append($('<span></span>').text(formatShortPetName(item.name || "Pet")));
-                chip.on("click", function() {
-                    selectedItem = item;
-                    strip.find(".mk-pet-chip").removeClass("is-selected");
-                    chip.addClass("is-selected");
-                    priceInput.val(Math.max(1, Math.round(Number(item.value) || 1)));
-                    syncPreview();
-                });
-                strip.append(chip);
-            });
-            root.append(strip);
-        }
-
-        priceInput.val(Math.max(1, Math.round(Number(selectedItem.value) || 1)));
-        syncPreview();
-
-        submitBtn.on("click", function() {
-            var p = Math.floor(Number(priceInput.val()));
-            if (!selectedItem || !selectedItem.id) {
-                errTxt.text("Select a pet to list.");
-                return;
-            }
-            if (!isFinite(p) || p < 1) {
-                errTxt.text("Enter a whole number price of at least 1.");
-                return;
-            }
-            submitBtn.prop("disabled", true).text("Listing...");
-            fetch("/api/marketplace/list", {
-                method: "POST",
-                credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ itemId: selectedItem.id, price: p, note: String(noteInput.val() || "").trim() })
-            })
-            .then(function(res) { return res.json(); })
-            .then(function(data) {
-                if (data.error) {
-                    submitBtn.prop("disabled", false);
-                    syncPriceMeta();
-                    errTxt.text(data.error);
-                    return;
-                }
-                if (data.user) {
-                    currentUser = data.user;
-                    renderInventory(data.user);
-                }
-                if (Array.isArray(data.listings)) {
-                    marketplaceData = data;
-                    renderMarketplace();
-                }
-                Swal.fire({
-                    toast: true,
-                    position: "top-end",
-                    icon: "success",
-                    title: "Listed for " + formatValue(p) + " LN",
-                    showConfirmButton: false,
-                    timer: 2000
-                });
-            })
-            .catch(function() {
-                submitBtn.prop("disabled", false);
-                syncPriceMeta();
-                errTxt.text("Failed to list pet. Try again.");
-            });
-        });
-
-        root.append(priceLblRow, priceWrap, segRow, noteLbl, noteInput, errTxt, $('<div class="mk-btn-row"></div>').append(submitBtn, cancelBtn));
-
-        Swal.fire({
-            html: root[0],
-            showConfirmButton: false,
-            showCancelButton: false,
-            customClass: { popup: "mk-swal-popup" }
-        });
-    }
-
-    function buyMarketListing(listing) {
-        if (!currentUser) {
-            login();
-            return;
-        }
-        var itemName = formatMarketDisplayName((listing.item && listing.item.name) || "Pet");
-        var price = Number(listing.price) || 0;
-        Swal.fire({
-            title: "Buy " + itemName + "?",
-            text: "Pay " + formatValue(price) + " Lucknotes to " + (listing.sellerUsername || "seller") + ". The pet goes straight to your inventory.",
-            icon: "question",
-            showCancelButton: true,
-            confirmButtonText: "Buy for " + formatValue(price)
-        }).then(function(r) {
-            if (!r.isConfirmed) return;
-            fetch("/api/marketplace/buy", {
-                method: "POST",
-                credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ listingId: listing.id })
-            })
-            .then(function(res) { return res.json(); })
-            .then(function(data) {
-                if (data.error) {
-                    Swal.fire({ title: "Error", text: data.error, icon: "error" });
-                    return;
-                }
-                if (data.user) {
-                    currentUser = data.user;
-                    renderInventory(data.user);
-                }
-                if (Array.isArray(data.listings)) {
-                    marketplaceData = data;
-                    renderMarketplace();
-                }
-                Swal.fire({
-                    toast: true,
-                    position: "top-end",
-                    icon: "success",
-                    title: itemName + " added to inventory",
-                    showConfirmButton: false,
-                    timer: 2200
-                });
-            })
-            .catch(function() {
-                Swal.fire({ title: "Error", text: "Failed to buy listing.", icon: "error" });
-            });
-        });
-    }
-
-    function editMarketListing(listing) {
-        var item = listing.item || {};
-        var base = Math.max(1, Number(item.value) || 1);
-        var displayName = formatMarketDisplayName(item.name || "Pet");
-        var root = $('<div class="mk-modal"></div>');
-        var head = $('<div class="mk-modal-head"></div>');
-        head.append($('<h3 class="mk-modal-title">Edit Listing</h3>'));
-        head.append($('<button type="button" class="mk-modal-close" aria-label="Close">&times;</button>').on("click", function() { Swal.close(); }));
-        root.append(head);
-
-        var pStage = $('<div class="mk-preview-stage"></div>').append(createMarketRawImg("", item.imageUrl, displayName));
-        var pills = buildMarketVarPills(item.name || "", listing.variant);
-        if (pills) pStage.append(pills);
-        root.append(
-            $('<div class="mk-preview-card"></div>')
-                .append(pStage)
-                .append($('<div class="mk-preview-meta"></div>')
-                    .append($('<div class="mk-preview-name"></div>').text(displayName))
-                    .append($('<div class="mk-preview-sub"></div>').text("Val: " + formatValue(base))))
-        );
-
-        var priceLblRow = $('<div class="mk-field-label-row"><span>New Price</span></div>');
-        var dealLive = $('<span class="market-deal-chip"></span>');
-        priceLblRow.append(dealLive);
-
-        var priceInput = $('<input type="number" min="1" step="1" class="mk-input has-icon">').val(Number(listing.price) || 1);
-        var priceWrap = $('<div class="mk-price-input-wrap"></div>')
-            .append($('<img src="/img/lucknotes.png" class="mk-price-icon" alt="" aria-hidden="true">'))
-            .append(priceInput);
-
-        var segRow = $('<div class="mk-seg-row"></div>');
-        var segButtons = [];
-        [
-            { label: "-10%", mult: 0.9 },
-            { label: "Exact", mult: 1 },
-            { label: "+10%", mult: 1.1 },
-            { label: "+25%", mult: 1.25 }
-        ].forEach(function(q) {
-            var b = $('<button type="button" class="mk-seg-btn"></button>').text(q.label).on("click", function() {
-                priceInput.val(Math.max(1, Math.round(base * q.mult)));
-                syncEditMeta();
-            });
-            segButtons.push({ btn: b, mult: q.mult });
-            segRow.append(b);
-        });
-
-        var marketTaxPct = Number((marketplaceData && marketplaceData.stats && marketplaceData.stats.marketTaxPct) != null ? marketplaceData.stats.marketTaxPct : 5);
-        if (!isFinite(marketTaxPct) || marketTaxPct < 0) marketTaxPct = 5;
-        var feeRow = $('<div class="mk-fee-row"></div>');
-        var feeLeft = $('<span></span>');
-        var feeRight = $('<strong></strong>');
-        feeRow.append(feeLeft, feeRight);
-
-        var noteLbl = $('<div class="mk-field-label-row"><span>Note (Optional)</span></div>');
-        var noteInput = $('<input type="text" maxlength="60" class="mk-input" style="font-weight:500;">').val(String(listing.note || ""));
-        var errTxt = $('<div class="mk-err-txt"></div>');
-        var saveBtn = $('<button type="button" class="mk-btn-primary">Save</button>');
-        var cancelBtn = $('<button type="button" class="mk-btn-secondary">Cancel</button>').on("click", function() { Swal.close(); });
-
-        function syncEditMeta() {
-            var p = Math.floor(Number(priceInput.val()) || 0);
-            var deal = getMarketDealInfo(p, base);
-            dealLive.removeClass("is-good is-over");
-            if (p >= 1) {
-                dealLive.text(deal.label);
-                if (deal.cls === "is-good") dealLive.addClass("is-good");
-                else if (deal.cls === "is-over") dealLive.addClass("is-over");
-            } else {
-                dealLive.text("");
-            }
-            segButtons.forEach(function(entry) {
-                entry.btn.toggleClass("is-active", p === Math.max(1, Math.round(base * entry.mult)));
-            });
-            errTxt.text("");
-        }
-        priceInput.on("input", syncEditMeta);
-        syncEditMeta();
-
-        saveBtn.on("click", function() {
-            var p = Math.floor(Number(priceInput.val()));
-            if (!isFinite(p) || p < 1) {
-                errTxt.text("Enter a valid whole number price >= 1.");
-                return;
-            }
-            saveBtn.prop("disabled", true).text("Saving...");
-            fetch("/api/marketplace/update-price", {
-                method: "POST",
-                credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ listingId: listing.id, price: p, note: String(noteInput.val() || "").trim() })
-            })
-            .then(function(res) { return res.json(); })
-            .then(function(data) {
-                if (data.error) {
-                    saveBtn.prop("disabled", false).text("Save");
-                    errTxt.text(data.error);
-                    return;
-                }
-                if (Array.isArray(data.listings)) {
-                    marketplaceData = data;
-                    renderMarketplace();
-                    if (ownerOverviewData) {
-                        ownerOverviewData.marketplace = data;
-                        if (ownerActiveTab === "market") renderOwnerMarket();
-                        renderOwnerStats();
-                    }
-                }
-                Swal.fire({ toast: true, position: "top-end", icon: "success", title: "Listing updated", showConfirmButton: false, timer: 1600 });
-            })
-            .catch(function() {
-                saveBtn.prop("disabled", false).text("Save");
-                errTxt.text("Failed to update listing.");
-            });
-        });
-
-        root.append(priceLblRow, priceWrap, segRow, noteLbl, noteInput, errTxt, $('<div class="mk-btn-row"></div>').append(saveBtn, cancelBtn));
-
-        Swal.fire({
-            html: root[0],
-            showConfirmButton: false,
-            showCancelButton: false,
-            customClass: { popup: "mk-swal-popup" }
-        });
-    }
-
-    function cancelMarketListing(listing, asOwner) {
-        var title = asOwner ? "Remove this listing?" : "Cancel your listing?";
-        var text = asOwner
-            ? "The pet will be returned to " + (listing.sellerUsername || "the seller") + "'s inventory."
-            : "Your pet will be returned to your inventory right away.";
-        Swal.fire({
-            title: title,
-            text: text,
-            icon: "warning",
-            showCancelButton: true,
-            confirmButtonText: asOwner ? "Remove Listing" : "Cancel Listing"
-        }).then(function(r) {
-            if (!r.isConfirmed) return;
-            fetch("/api/marketplace/cancel", {
-                method: "POST",
-                credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ listingId: listing.id })
-            })
-            .then(function(res) { return res.json(); })
-            .then(function(data) {
-                if (data.error) {
-                    Swal.fire({ title: "Error", text: data.error, icon: "error" });
-                    return;
-                }
-                if (data.user) {
-                    currentUser = data.user;
-                    renderInventory(data.user);
-                }
-                if (Array.isArray(data.listings)) {
-                    marketplaceData = data;
-                    renderMarketplace();
-                    if (ownerOverviewData) {
-                        ownerOverviewData.marketplace = data;
-                        if (ownerActiveTab === "market") renderOwnerMarket();
-                        renderOwnerStats();
-                    }
-                }
-            })
-            .catch(function() {
-                Swal.fire({ title: "Error", text: "Failed to cancel listing.", icon: "error" });
-            });
-        });
     }
 
     function getBjPlayers(m) {
@@ -5230,53 +4145,16 @@
         }
         var inv = Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
         var eligible = inv.filter(function(item) { return (Number(item && item.value) || 0) > 0; });
-        var myLn = getUserLucknotes();
-        if (eligible.length === 0 && myLn <= 0) {
+        if (eligible.length === 0) {
             Swal.fire({
-                title: "No Eligible Pets or Lucknotes",
-                text: "You need at least one pet or Lucknotes to post a Blackjack match.",
+                title: "No Eligible Pets",
+                text: "You need at least one pet to post a Blackjack match.",
                 icon: "info"
             });
             return;
         }
         var selectedMap = {};
-        var bjLnAmt = 0;
         var root = $('<div></div>');
-        var lnStrip = $('<div class="ln-wager-strip"></div>');
-        var lnTop = $('<div class="ln-wager-top"></div>')
-            .append($('<span>Lucknotes</span>'));
-        var lnRow = $('<div class="ln-wager-row"></div>');
-        var lnInput = $('<input type="number" min="0" step="1" inputmode="numeric" class="ln-wager-input" placeholder="0">');
-        var lnInputWrap = $('<div class="ln-wager-input-wrap"></div>')
-            .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">'))
-            .append(lnInput);
-        function setBjLn(val, fromInput) {
-            var rawStr = String(val == null ? "" : val).trim();
-            if (rawStr === "") {
-                bjLnAmt = 0;
-                if (!fromInput) lnInput.val("");
-                refreshSummary();
-                return;
-            }
-            var parsed = Math.floor(Number(rawStr));
-            var n = (!isFinite(parsed) || parsed < 0) ? 0 : parsed;
-            var clamped = n > myLn;
-            if (clamped) n = myLn;
-            bjLnAmt = n;
-            if (!fromInput || clamped || parsed < 0 || !isFinite(parsed)) {
-                lnInput.val(n > 0 ? String(n) : "");
-            }
-            refreshSummary();
-        }
-        lnInput.on("input", function() { setBjLn(this.value, true); });
-        lnRow.append(
-            lnInputWrap,
-            $('<button type="button" class="ln-preset-btn">Max</button>').on("click", function() { setBjLn(myLn, false); }),
-            $('<button type="button" class="ln-preset-btn">Clear</button>').on("click", function() { setBjLn(0, false); })
-        );
-        lnStrip.append(lnTop, lnRow);
-        root.append(lnStrip);
-
         var summary = $('<div class="bj-picker-summary"></div>');
         var countSpan = $('<span></span>').text("Pets: 0");
         var totalSpan = $('<span class="is-bad"></span>').text("Total: 0 Val");
@@ -5285,34 +4163,32 @@
 
         function refreshSummary() {
             var chosen = eligible.filter(function(it) { return Boolean(selectedMap[it.id]); });
-            var sum = chosen.reduce(function(acc, it) { return acc + (Number(it.value) || 0); }, 0) + bjLnAmt;
-            countSpan.text("Pets: " + chosen.length + (bjLnAmt > 0 ? (" + " + formatValue(bjLnAmt) + " LN") : ""));
+            var sum = chosen.reduce(function(acc, it) { return acc + (Number(it.value) || 0); }, 0);
+            countSpan.text("Pets: " + chosen.length);
             totalSpan.text("Total: " + formatValue(sum) + " Val").toggleClass("is-ok", sum >= 1).toggleClass("is-bad", sum < 1);
         }
 
-        if (eligible.length > 0) {
-            var wrap = $('<div class="gw-picker-grid"></div>');
-            eligible.forEach(function(item) {
-                var card = $('<button type="button" class="gw-picker-card"></button>');
-                if (isSafeItemImageUrl(item.imageUrl)) {
-                    card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
+        var wrap = $('<div class="gw-picker-grid"></div>');
+        eligible.forEach(function(item) {
+            var card = $('<button type="button" class="gw-picker-card"></button>');
+            if (isSafeItemImageUrl(item.imageUrl)) {
+                card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
+            }
+            card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
+            card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
+            card.on("click", function() {
+                if (selectedMap[item.id]) {
+                    delete selectedMap[item.id];
+                    card.removeClass("is-selected");
+                } else {
+                    selectedMap[item.id] = item;
+                    card.addClass("is-selected");
                 }
-                card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
-                card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
-                card.on("click", function() {
-                    if (selectedMap[item.id]) {
-                        delete selectedMap[item.id];
-                        card.removeClass("is-selected");
-                    } else {
-                        selectedMap[item.id] = item;
-                        card.addClass("is-selected");
-                    }
-                    refreshSummary();
-                });
-                wrap.append(card);
+                refreshSummary();
             });
-            root.append(wrap);
-        }
+            wrap.append(card);
+        });
+        root.append(wrap);
         Swal.fire({
             title: "Post 1v1 Blackjack",
             html: root[0],
@@ -5322,30 +4198,28 @@
             cancelButtonText: "Close",
             preConfirm: function() {
                 var chosen = Object.keys(selectedMap).map(function(k) { return selectedMap[k]; });
-                if (chosen.length === 0 && bjLnAmt <= 0) {
-                    Swal.showValidationMessage("Select a pet or enter Lucknotes to wager.");
+                if (chosen.length === 0) {
+                    Swal.showValidationMessage("Select at least one pet to wager.");
                     return false;
                 }
-                return { items: chosen, lucknotesAmount: bjLnAmt };
+                return { items: chosen };
             }
         }).then(function(r) {
             if (r.isConfirmed && r.value) {
-                createBlackjackMatch(r.value.items, r.value.lucknotesAmount);
+                createBlackjackMatch(r.value.items);
             }
         });
     }
 
-    function createBlackjackMatch(items, lucknotesAmount) {
+    function createBlackjackMatch(items) {
         var arr = Array.isArray(items) ? items : [];
-        var lnAmt = Math.max(0, Math.floor(Number(lucknotesAmount) || 0));
-        if (!currentUser || (arr.length === 0 && lnAmt <= 0)) return;
+        if (!currentUser || arr.length === 0) return;
         fetch("/api/blackjack/create", {
             method: "POST",
             credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 itemIds: arr.map(function(it) { return it.id; }),
-                lucknotesAmount: lnAmt,
                 maxPlayers: 2
             })
         })
@@ -5406,54 +4280,17 @@
         var maxV = formatValue(m.maxJoinValue || (bjHostVal + bjSpread));
         var inv = Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
         var eligible = inv.filter(function(item) { return (Number(item && item.value) || 0) > 0; });
-        var myLn = getUserLucknotes();
-        if (eligible.length === 0 && myLn <= 0) {
+        if (eligible.length === 0) {
             Swal.fire({
-                title: "No Eligible Pets or Lucknotes",
-                text: "You need pets or Lucknotes totaling between " + minV + " and " + maxV + " Val to join this table.",
+                title: "No Eligible Pets",
+                text: "You need pets totaling between " + minV + " and " + maxV + " Val to join this table.",
                 icon: "info"
             });
             return;
         }
         var selectedMap = {};
-        var bjLnAmt = 0;
         var root = $('<div></div>');
         root.append($('<div class="bj-picker-label"></div>').text("Required Total: " + minV + " - " + maxV + " Val"));
-
-        var lnStrip = $('<div class="ln-wager-strip"></div>');
-        var lnTop = $('<div class="ln-wager-top"></div>')
-            .append($('<span>Lucknotes</span>'));
-        var lnRow = $('<div class="ln-wager-row"></div>');
-        var lnInput = $('<input type="number" min="0" step="1" inputmode="numeric" class="ln-wager-input" placeholder="0">');
-        var lnInputWrap = $('<div class="ln-wager-input-wrap"></div>')
-            .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">'))
-            .append(lnInput);
-        function setBjJoinLn(val, fromInput) {
-            var rawStr = String(val == null ? "" : val).trim();
-            if (rawStr === "") {
-                bjLnAmt = 0;
-                if (!fromInput) lnInput.val("");
-                refreshSummary();
-                return;
-            }
-            var parsed = Math.floor(Number(rawStr));
-            var n = (!isFinite(parsed) || parsed < 0) ? 0 : parsed;
-            var clamped = n > myLn;
-            if (clamped) n = myLn;
-            bjLnAmt = n;
-            if (!fromInput || clamped || parsed < 0 || !isFinite(parsed)) {
-                lnInput.val(n > 0 ? String(n) : "");
-            }
-            refreshSummary();
-        }
-        lnInput.on("input", function() { setBjJoinLn(this.value, true); });
-        lnRow.append(
-            lnInputWrap,
-            $('<button type="button" class="ln-preset-btn">Max</button>').on("click", function() { setBjJoinLn(myLn, false); }),
-            $('<button type="button" class="ln-preset-btn">Clear</button>').on("click", function() { setBjJoinLn(0, false); })
-        );
-        lnStrip.append(lnTop, lnRow);
-        root.append(lnStrip);
 
         var summary = $('<div class="bj-picker-summary"></div>');
         var countSpan = $('<span></span>').text("Pets: 0");
@@ -5463,35 +4300,33 @@
 
         function refreshSummary() {
             var chosen = eligible.filter(function(it) { return Boolean(selectedMap[it.id]); });
-            var sum = chosen.reduce(function(acc, it) { return acc + (Number(it.value) || 0); }, 0) + bjLnAmt;
+            var sum = chosen.reduce(function(acc, it) { return acc + (Number(it.value) || 0); }, 0);
             var inRange = sum >= minV && sum <= maxV;
-            countSpan.text("Pets: " + chosen.length + (bjLnAmt > 0 ? (" + " + formatValue(bjLnAmt) + " LN") : ""));
+            countSpan.text("Pets: " + chosen.length);
             totalSpan.text("Total: " + formatValue(sum) + " Val").toggleClass("is-ok", inRange).toggleClass("is-bad", !inRange);
         }
 
-        if (eligible.length > 0) {
-            var wrap = $('<div class="gw-picker-grid"></div>');
-            eligible.forEach(function(item) {
-                var card = $('<button type="button" class="gw-picker-card"></button>');
-                if (isSafeItemImageUrl(item.imageUrl)) {
-                    card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
+        var wrap = $('<div class="gw-picker-grid"></div>');
+        eligible.forEach(function(item) {
+            var card = $('<button type="button" class="gw-picker-card"></button>');
+            if (isSafeItemImageUrl(item.imageUrl)) {
+                card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
+            }
+            card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
+            card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
+            card.on("click", function() {
+                if (selectedMap[item.id]) {
+                    delete selectedMap[item.id];
+                    card.removeClass("is-selected");
+                } else {
+                    selectedMap[item.id] = item;
+                    card.addClass("is-selected");
                 }
-                card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
-                card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
-                card.on("click", function() {
-                    if (selectedMap[item.id]) {
-                        delete selectedMap[item.id];
-                        card.removeClass("is-selected");
-                    } else {
-                        selectedMap[item.id] = item;
-                        card.addClass("is-selected");
-                    }
-                    refreshSummary();
-                });
-                wrap.append(card);
+                refreshSummary();
             });
-            root.append(wrap);
-        }
+            wrap.append(card);
+        });
+        root.append(wrap);
         Swal.fire({
             title: "Join 1v1 Blackjack",
             html: root[0],
@@ -5501,36 +4336,34 @@
             cancelButtonText: "Close",
             preConfirm: function() {
                 var chosen = Object.keys(selectedMap).map(function(k) { return selectedMap[k]; });
-                if (chosen.length === 0 && bjLnAmt <= 0) {
-                    Swal.showValidationMessage("Select at least 1 pet or enter Lucknotes.");
+                if (chosen.length === 0) {
+                    Swal.showValidationMessage("Select at least 1 pet.");
                     return false;
                 }
-                var sum = chosen.reduce(function(acc, it) { return acc + (Number(it.value) || 0); }, 0) + bjLnAmt;
+                var sum = chosen.reduce(function(acc, it) { return acc + (Number(it.value) || 0); }, 0);
                 if (sum < minV || sum > maxV) {
                     Swal.showValidationMessage("Total value must be between " + minV + " and " + maxV + " Val.");
                     return false;
                 }
-                return { items: chosen, lucknotesAmount: bjLnAmt };
+                return { items: chosen };
             }
         }).then(function(r) {
             if (r.isConfirmed && r.value) {
-                joinBlackjackMatch(matchId, r.value.items, r.value.lucknotesAmount);
+                joinBlackjackMatch(matchId, r.value.items);
             }
         });
     }
 
-    function joinBlackjackMatch(matchId, items, lucknotesAmount) {
+    function joinBlackjackMatch(matchId, items) {
         var arr = Array.isArray(items) ? items : [];
-        var lnAmt = Math.max(0, Math.floor(Number(lucknotesAmount) || 0));
-        if (!currentUser || (arr.length === 0 && lnAmt <= 0)) return;
+        if (!currentUser || arr.length === 0) return;
         fetch("/api/blackjack/join", {
             method: "POST",
             credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 matchId: matchId,
-                itemIds: arr.map(function(it) { return it.id; }),
-                lucknotesAmount: lnAmt
+                itemIds: arr.map(function(it) { return it.id; })
             })
         })
         .then(function(res) { return res.json(); })
@@ -5894,107 +4727,37 @@
         }
         var inv = Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
         var eligible = inv.filter(function(item) { return (Number(item && item.value) || 0) > 0; });
-        var myLn = getUserLucknotes();
-        if (eligible.length === 0 && myLn <= 0) {
+        if (eligible.length === 0) {
             Swal.fire({
-                title: "No Eligible Pets or Lucknotes",
-                text: "You need at least one pet or Lucknotes to join Jackpot.",
+                title: "No Eligible Pets",
+                text: "You need at least one pet to join Jackpot.",
                 icon: "info"
             });
             return;
         }
         var root = $('<div></div>');
-        var lnStrip = $('<div class="ln-wager-strip"></div>');
-        var lnTop = $('<div class="ln-wager-top"></div>')
-            .append($('<span>Lucknotes</span>'));
-        var lnRow = $('<div class="ln-wager-row"></div>');
-        var lnInput = $('<input type="number" min="1" step="1" inputmode="numeric" class="ln-wager-input" placeholder="0">')
-            .val(myLn > 0 ? Math.min(myLn, 100) : "")
-            .prop("disabled", myLn <= 0);
-        var lnInputWrap = $('<div class="ln-wager-input-wrap"></div>')
-            .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">'))
-            .append(lnInput);
-        var lnMaxBtn = $('<button type="button" class="ln-preset-btn">Max</button>')
-            .prop("disabled", myLn <= 0)
-            .on("click", function() { lnInput.val(myLn); });
-        var lnClearBtn = $('<button type="button" class="ln-preset-btn">Clear</button>')
-            .prop("disabled", myLn <= 0)
-            .on("click", function() { lnInput.val(""); });
-        var joinLnBtn = $('<button type="button" class="ln-preset-btn is-match" style="padding:8px 13px;"></button>')
-            .text(myLn > 0 ? "Enter" : "0 LN")
-            .prop("disabled", myLn <= 0)
-            .on("click", function() {
-                var amt = Math.floor(Number(lnInput.val()) || 0);
-                if (!isFinite(amt) || amt < 1 || amt > myLn) {
-                    Swal.showValidationMessage("Enter a Lucknotes amount between 1 and " + formatValue(myLn) + ".");
-                    return;
-                }
+        root.append($('<div style="font-size:12px;font-weight:700;color:#94a3b8;text-align:left;margin-bottom:6px;"></div>').text("Pick a pet to enter:"));
+        var wrap = $('<div class="gw-picker-grid"></div>');
+        eligible.forEach(function(item) {
+            var card = $('<button type="button" class="gw-picker-card"></button>');
+            if (isSafeItemImageUrl(item.imageUrl)) {
+                card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
+            }
+            card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
+            card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
+            card.on("click", function() {
                 Swal.close();
-                joinJackpotWithLucknotes(amt);
+                joinJackpotWithPet(item);
             });
-        lnRow.append(lnInputWrap, lnMaxBtn, lnClearBtn, joinLnBtn);
-        lnStrip.append(lnTop, lnRow);
-        root.append(lnStrip);
-
-        if (eligible.length > 0) {
-            root.append($('<div style="font-size:12px;font-weight:700;color:#94a3b8;text-align:left;margin-bottom:6px;"></div>').text("Or pick a pet to enter:"));
-            var wrap = $('<div class="gw-picker-grid"></div>');
-            eligible.forEach(function(item) {
-                var card = $('<button type="button" class="gw-picker-card"></button>');
-                if (isSafeItemImageUrl(item.imageUrl)) {
-                    card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
-                }
-                card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
-                card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
-                card.on("click", function() {
-                    Swal.close();
-                    joinJackpotWithPet(item);
-                });
-                wrap.append(card);
-            });
-            root.append(wrap);
-        }
+            wrap.append(card);
+        });
+        root.append(wrap);
         Swal.fire({
             title: "Enter Jackpot",
             html: root[0],
             showConfirmButton: false,
             showCancelButton: true,
             cancelButtonText: "Close"
-        });
-    }
-
-    function joinJackpotWithLucknotes(amount) {
-        var amt = Math.floor(Number(amount) || 0);
-        if (!currentUser || amt < 1) return;
-        fetch("/api/jackpot/join", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ lucknotesAmount: amt })
-        })
-        .then(function(res) { return res.json(); })
-        .then(function(data) {
-            if (data.error) {
-                Swal.fire({ title: "Error", text: data.error, icon: "error" });
-                return;
-            }
-            if (data.user) {
-                currentUser = data.user;
-                renderInventory(data.user);
-            }
-            if (data.current) {
-                renderJackpotState(data.current);
-            }
-            Swal.fire({
-                title: "Entered Jackpot!",
-                text: "Added " + formatValue(amt) + " Lucknotes to the wheel.",
-                icon: "success",
-                timer: 1800,
-                showConfirmButton: false
-            });
-        })
-        .catch(function() {
-            Swal.fire({ title: "Error", text: "Failed to join Jackpot.", icon: "error" });
         });
     }
 
@@ -6425,12 +5188,9 @@
         $("#ownerTabUsers").toggleClass("hidden", tab !== "users");
         $("#ownerTabRoles").toggleClass("hidden", tab !== "roles");
         $("#ownerTabLive").toggleClass("hidden", tab !== "live");
-        $("#ownerTabMarket").toggleClass("hidden", tab !== "market");
         $("#ownerTabBot").toggleClass("hidden", tab !== "bot");
         if (tab === "roles") {
             renderOwnerRoles();
-        } else if (tab === "market") {
-            renderOwnerMarket();
         }
     }
 
@@ -6459,32 +5219,6 @@
         }).catch(function() {
             btn.prop("disabled", false);
             Swal.fire({ title: "Error", text: "Could not save bot settings.", icon: "error" });
-        });
-    }
-
-    function saveOwnerTaxSettings() {
-        var marketTaxPct = Math.floor(Number($("#ownerMarketTaxInput").val()));
-        var gameTaxPct = Math.floor(Number($("#ownerGameTaxInput").val()));
-        var btn = $("#ownerSaveTaxBtn").prop("disabled", true);
-        ownerFetch("/api/admin/tax-settings", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ marketTaxPct: marketTaxPct, gameTaxPct: gameTaxPct })
-        }).then(function(res) {
-            btn.prop("disabled", false);
-            if (!res.ok || !res.data || res.data.error) {
-                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not save tax rates.", icon: "error" });
-                return;
-            }
-            if (res.data.taxSettings) {
-                $("#ownerMarketTaxInput").val(String(res.data.taxSettings.marketTaxPct));
-                $("#ownerGameTaxInput").val(String(res.data.taxSettings.gameTaxPct));
-                $("#ownerTotalTaxedLbl").text("Total taxed: " + formatValue(res.data.taxSettings.totalTaxed || 0) + " LN");
-            }
-            Swal.fire({ toast: true, position: "top-end", icon: "success", title: "Tax rates saved", showConfirmButton: false, timer: 1600 });
-        }).catch(function() {
-            btn.prop("disabled", false);
-            Swal.fire({ title: "Error", text: "Could not save tax rates.", icon: "error" });
         });
     }
 
@@ -6518,11 +5252,6 @@
                 $("#ownerBotUsernameInput").val(currentBotSettings.botUsername);
                 $("#ownerBotJoinUrlInput").val(currentBotSettings.botJoinUrl);
             }
-            if (res.data.taxSettings) {
-                $("#ownerMarketTaxInput").val(String(res.data.taxSettings.marketTaxPct != null ? res.data.taxSettings.marketTaxPct : 5));
-                $("#ownerGameTaxInput").val(String(res.data.taxSettings.gameTaxPct != null ? res.data.taxSettings.gameTaxPct : 5));
-                $("#ownerTotalTaxedLbl").text("Total taxed: " + formatValue(res.data.taxSettings.totalTaxed || 0) + " LN");
-            }
             if (res.data.storage) {
                 var st = res.data.storage;
                 var badge = $("#ownerStorageBadge");
@@ -6541,7 +5270,6 @@
             renderOwnerUsers();
             renderOwnerRoles();
             renderOwnerLive();
-            renderOwnerMarket();
             if (ownerSelectedUserId) {
                 renderOwnerUserDetail();
             }
@@ -6568,11 +5296,9 @@
             ["Players", s.totalUsers],
             ["Open Matches", s.openMatches],
             ["Open Giveaways", s.openGiveaways],
-            ["Listings", s.activeListings != null ? s.activeListings : (ownerOverviewData.marketplace && ownerOverviewData.marketplace.stats ? ownerOverviewData.marketplace.stats.activeListings : 0)],
             ["Banned", s.bannedUsers],
             ["Muted", s.mutedUsers],
-            ["Synced Pets", (s.syncedBasePets || s.syncedPets || 0)],
-            ["LN Taxed", formatValue(s.totalLnTaxed || 0)]
+            ["Synced Pets", (s.syncedBasePets || s.syncedPets || 0)]
         ].forEach(function(pair) {
             var card = $('<div class="owner-stat-card"></div>');
             card.append($('<span class="owner-stat-label"></span>').text(pair[0]));
@@ -6823,7 +5549,7 @@
         h3.append($('<span style="color:#8c96ad;font-size:13px;font-weight:600;"></span>').text("(ID: " + u.userId + ")"));
         titleWrap.append(h3);
         var isMuted = u.mutedUntil === -1 || u.mutedUntil > Date.now();
-        var statusLine = "Lucknotes: " + formatValue(u.lucknotes || 0) + " | Profit: " + formatValue(u.profit) + " | Inventory: " + u.inventoryCount + " pets (" + formatValue(u.inventoryValue) + " Val)";
+        var statusLine = "Profit: " + formatValue(u.profit) + " | Inventory: " + u.inventoryCount + " pets (" + formatValue(u.inventoryValue) + " Val)";
         if (u.banned) statusLine += " | BANNED (" + (u.banReason || "No reason") + ")";
         if (isMuted) statusLine += " | MUTED (" + (u.muteReason || "Muted") + ")";
         titleWrap.append($('<div style="font-size:12px;color:#94a3b8;margin-top:2px;"></div>').text(statusLine));
@@ -6944,27 +5670,7 @@
         var previewEl = $('<span id="ownerVariantPreview" class="owner-var-preview"></span>');
         varBar.append(tierGroup, potGroup, previewEl);
 
-        var lnBox = $('<div class="owner-ln-box"></div>');
-        var lnBalEl = $('<div class="owner-ln-balance"></div>')
-            .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">'))
-            .append($('<span></span>').text("Lucknotes: " + formatValue(u.lucknotes || 0)));
-        var lnControls = $('<div class="owner-toolbar" style="gap:6px;"></div>');
-        var lnAmtIn = $('<input type="number" min="0" step="1" class="owner-input" placeholder="Amount" style="width:120px;min-height:36px;">').val("100");
-        lnControls.append(
-            lnAmtIn,
-            $('<button type="button" class="market-buy-btn" style="padding:7px 12px;border-radius:8px;font-size:12px;font-weight:800;min-height:36px;">+ Give LN</button>').on("click", function() {
-                ownerAdjustLucknotes(u.userId, "add", Number(lnAmtIn.val()));
-            }),
-            $('<button type="button" class="btn-secondary" style="padding:7px 12px;border-radius:8px;font-size:12px;min-height:36px;border-color:rgba(248,113,113,0.5);color:#fca5a5;">- Remove LN</button>').on("click", function() {
-                ownerAdjustLucknotes(u.userId, "remove", Number(lnAmtIn.val()));
-            }),
-            $('<button type="button" class="btn-secondary" style="padding:7px 12px;border-radius:8px;font-size:12px;min-height:36px;">Set LN</button>').on("click", function() {
-                ownerAdjustLucknotes(u.userId, "set", Number(lnAmtIn.val()));
-            })
-        );
-        lnBox.append(lnBalEl, lnControls);
-
-        box.append(lnBox, giveRow, varBar);
+        box.append(giveRow, varBar);
         renderOwnerPetOptions();
 
         // Inventory items
@@ -7025,89 +5731,6 @@
                     ownerDeleteChat(m.id);
                 }));
                 cList.append(row);
-            });
-        }
-    }
-
-    function renderOwnerMarket() {
-        var sumEl = $("#ownerMarketSummary").empty();
-        var listEl = $("#ownerMarketListingsList").empty();
-        var salesEl = $("#ownerMarketSalesList").empty();
-        if (!ownerOverviewData) return;
-
-        var snap = ownerOverviewData.marketplace || marketplaceData || {};
-        var listings = Array.isArray(snap.listings) ? snap.listings : [];
-        var sales = Array.isArray(snap.recentSales) ? snap.recentSales : [];
-        var st = snap.stats || {};
-
-        [
-            ["Active", listings.length],
-            ["Floor", formatValue(st.floorPrice || 0) + " LN"],
-            ["Sales", st.salesCount || sales.length],
-            ["Volume", formatValue(st.totalVolume || 0) + " LN"]
-        ].forEach(function(pair) {
-            var card = $('<div class="owner-market-stat"></div>');
-            card.append($('<span class="owner-market-stat-lbl"></span>').text(pair[0]));
-            card.append($('<span class="owner-market-stat-val"></span>').text(String(pair[1])));
-            sumEl.append(card);
-        });
-
-        var q = String($("#ownerMarketSearch").val() || "").trim().toLowerCase();
-        var filtered = listings.filter(function(l) {
-            if (!q) return true;
-            var name = String((l.item && l.item.name) || "").toLowerCase();
-            var seller = String(l.sellerUsername || "").toLowerCase();
-            return name.indexOf(q) !== -1 || seller.indexOf(q) !== -1;
-        });
-
-        if (filtered.length === 0) {
-            listEl.append($('<div class="inv-empty-state"></div>').text(listings.length === 0 ? "No active marketplace listings." : "No listings match your search."));
-        } else {
-            filtered.forEach(function(listing) {
-                var item = listing.item || {};
-                var row = $('<div class="owner-market-item"></div>');
-                if (isSafeItemImageUrl(item.imageUrl)) {
-                    row.append(createMarketRawImg("owner-market-thumb", item.imageUrl, item.name || "Pet"));
-                }
-                var meta = $('<div class="owner-market-meta"></div>');
-                meta.append($('<div class="owner-market-title"></div>').text("#" + listing.id + " • " + formatMarketDisplayName(item.name || "Pet")));
-                var sub = $('<div class="owner-market-sub"></div>');
-                if (isSafeAvatarUrl(listing.sellerAvatarUrl)) {
-                    sub.append(createAvatarImg("market-seller-avatar", listing.sellerAvatarUrl, listing.sellerUsername || "Seller"));
-                } else {
-                    sub.append($('<span class="market-seller-initial" aria-hidden="true"></span>').text(String(listing.sellerUsername || "P").charAt(0).toUpperCase()));
-                }
-                sub.append($('<span></span>').text(listing.sellerUsername || "Player"));
-                sub.append($('<span>•</span>'));
-                sub.append($('<span style="display:inline-flex;align-items:center;gap:4px;color:#7dd3fc;"></span>')
-                    .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true" style="height:10px;">'))
-                    .append($('<span></span>').text(formatValue(listing.price || 0))));
-                sub.append($('<span>• Val ' + formatValue(item.value || 0) + '</span>'));
-                meta.append(sub);
-                row.append(meta);
-
-                var btns = $('<div class="owner-market-actions"></div>');
-                btns.append($('<button type="button" class="owner-market-btn">Edit Price</button>').on("click", function() {
-                    editMarketListing(listing);
-                }));
-                btns.append($('<button type="button" class="owner-market-btn is-danger">Remove</button>').on("click", function() {
-                    cancelMarketListing(listing, true);
-                }));
-                row.append(btns);
-                listEl.append(row);
-            });
-        }
-
-        if (sales.length === 0) {
-            salesEl.append($('<div class="inv-empty-state"></div>').text("No completed sales yet."));
-        } else {
-            sales.slice(0, 20).forEach(function(s) {
-                var row = $('<div class="owner-user-row" style="cursor:default;"></div>');
-                var petName = (s.item && s.item.name) ? formatMarketDisplayName(s.item.name) : "Pet";
-                var txt = petName + " • " + (s.sellerUsername || "Seller") + " → " + (s.buyerUsername || "Buyer") + " for " + formatValue(s.price || 0) + " LN";
-                row.append($('<div style="font-size:12.5px;color:#cbd5e1;min-width:0;overflow:hidden;text-overflow:ellipsis;"></div>').text(txt));
-                row.append($('<span style="font-size:11px;color:#64748b;flex-shrink:0;"></span>').text(formatOwnerTime(s.soldAt)));
-                salesEl.append(row);
             });
         }
     }
@@ -7173,28 +5796,6 @@
         }).then(function(res) {
             if (!res.ok || res.data.error) {
                 Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not clear inventory.", icon: "error" });
-                return;
-            }
-            if (currentUser && Number(userId) === Number(currentUser.userId)) {
-                restoreSession(true);
-            }
-            loadOwnerOverview();
-        });
-    }
-
-    function ownerAdjustLucknotes(userId, mode, amount) {
-        var amt = Math.floor(Number(amount));
-        if (!isFinite(amt) || amt < 0 || (mode !== "set" && amt < 1)) {
-            Swal.fire({ title: "Invalid Amount", text: "Enter a valid whole number of Lucknotes.", icon: "warning" });
-            return;
-        }
-        ownerFetch("/api/admin/lucknotes/adjust", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ userId: userId, mode: mode, amount: amt })
-        }).then(function(res) {
-            if (!res.ok || (res.data && res.data.error)) {
-                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not update Lucknotes.", icon: "error" });
                 return;
             }
             if (currentUser && Number(userId) === Number(currentUser.userId)) {
@@ -7385,13 +5986,6 @@
                 info.append($("<div class=\"inv-card-name\"></div>").text(shortName));
                 info.append($('<div class="inv-card-value"></div>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(item.value))) + '</span>'));
                 var actions = $("<div class=\"inv-card-actions\"></div>");
-                if (item.catalogId !== "lucknotes") {
-                    actions.append(
-                        $('<button type="button" class="btn-secondary inv-action-btn inv-sell-btn">Sell</button>').on("click", function() {
-                            openSellPetModal(item.id);
-                        })
-                    );
-                }
                 actions.append(
                     $("<a href=\"https://discord.gg/T3YEf7SDA7\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"btn-primary inv-action-btn\">Withdraw</a>")
                 );
@@ -7453,8 +6047,7 @@
         $("#statsView").addClass("hidden");
         $("#accountMenuWrap").addClass("hidden");
         $("#inventoryBagBtn").addClass("hidden").removeClass("is-active");
-        $("#headerLucknotesValue").text("0");
-        $("#marketBalanceVal").text("0");
+        $("#headerInvValue").text("0");
         $("#userAvatarImg").addClass("hidden").removeAttr("src");
         $("#dropdownAvatarImg").removeAttr("src");
         $("#loginBtn").removeClass("hidden");
@@ -7992,21 +6585,11 @@
                 confirmButtonText: "OK"
             });
         }
-        if (data.marketSale && data.marketSale.itemName) {
-            Swal.fire({
-                titleText: "Pet Sold on Marketplace!",
-                text: "Sold " + data.marketSale.itemName + " for +" + formatValue(data.marketSale.price) + " Lucknotes to " + (data.marketSale.buyerUsername || "a player") + ".",
-                icon: "success",
-                timer: 4500,
-                confirmButtonText: "Awesome"
-            });
-        }
     });
 
     var activeTipRecipient = null;
     var tipSelectedIds = [];
     var tipSelectedValue = 0;
-    var tipLucknotesAmount = 0;
     var isSendingTip = false;
 
     function buildProfileProfitChart(history, fallbackProfit) {
@@ -8430,30 +7013,9 @@
     }
 
     function updateTipFooter() {
-        var total = Math.max(0, formatValue(tipSelectedValue + tipLucknotesAmount));
+        var total = Math.max(0, formatValue(tipSelectedValue));
         $("#tipValdiv").text("Value: " + formatValue(total));
-        $("#tipSendBtn").prop("disabled", tipSelectedIds.length === 0 && tipLucknotesAmount <= 0);
-    }
-
-    function setTipLucknotes(raw, fromInput) {
-        var bal = getUserLucknotes();
-        var rawStr = String(raw == null ? "" : raw).trim();
-        var inputEl = $("#tipLucknotesInput");
-        if (rawStr === "") {
-            tipLucknotesAmount = 0;
-            if (!fromInput) inputEl.val("");
-            updateTipFooter();
-            return;
-        }
-        var parsed = Math.floor(Number(rawStr));
-        var n = (!isFinite(parsed) || parsed < 0) ? 0 : parsed;
-        var clamped = n > bal;
-        if (clamped) n = bal;
-        tipLucknotesAmount = n;
-        if (!fromInput || clamped || parsed < 0 || !isFinite(parsed)) {
-            inputEl.val(n > 0 ? String(n) : "");
-        }
-        updateTipFooter();
+        $("#tipSendBtn").prop("disabled", tipSelectedIds.length === 0);
     }
 
     function openTipPicker(recipient) {
@@ -8468,18 +7030,16 @@
         activeTipRecipient = recipient;
         tipSelectedIds = [];
         tipSelectedValue = 0;
-        tipLucknotesAmount = 0;
 
         $("#tipTitle").text("Tip " + (recipient.username || recipient.displayName || "Player"));
-        $("#tipSub").text("Select up to 8 pets or enter Lucknotes");
-        $("#tipLucknotesInput").val("").prop("disabled", getUserLucknotes() <= 0);
+        $("#tipSub").text("Select up to 8 pets to tip");
         $("#tipValdiv").text("Value: 0");
         $("#tipSendBtn").prop("disabled", true).text("Tip");
 
         var listEl = $("#tipitemList").empty();
         var inv = Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
         if (inv.length === 0) {
-            listEl.append($('<div class="selitem-empty"></div>').text(getUserLucknotes() > 0 ? "No pets — enter Lucknotes above to tip." : "No pets or Lucknotes to tip."));
+            listEl.append($('<div class="selitem-empty"></div>').text("No pets in your inventory to tip."));
         } else {
             inv.forEach(function(item) {
                 var itemId = String(item.id || "");
@@ -8528,18 +7088,13 @@
 
     function submitTip() {
         if (isSendingTip || !activeTipRecipient || !currentUser) return;
-        if (tipSelectedIds.length === 0 && tipLucknotesAmount <= 0) return;
-        if (tipSelectedIds.length > 8) return;
+        if (tipSelectedIds.length === 0 || tipSelectedIds.length > 8) return;
 
         var target = activeTipRecipient;
         var idsToSend = tipSelectedIds.slice();
-        var lnToSend = Math.max(0, Math.floor(Number(tipLucknotesAmount) || 0));
         var count = idsToSend.length;
-        var totalVal = formatValue(tipSelectedValue + lnToSend);
-        var parts = [];
-        if (count > 0) parts.push(count + " item" + (count === 1 ? "" : "s"));
-        if (lnToSend > 0) parts.push(formatValue(lnToSend) + " LN");
-        var desc = parts.join(" + ");
+        var totalVal = formatValue(tipSelectedValue);
+        var desc = count + " pet" + (count === 1 ? "" : "s");
 
         closePopup();
         Swal.fire({
@@ -8572,8 +7127,7 @@
                 headers: headers,
                 body: JSON.stringify({
                     recipientId: target.userId,
-                    itemIds: idsToSend,
-                    lucknotesAmount: lnToSend
+                    itemIds: idsToSend
                 })
             })
             .then(function(res) { return res.json().then(function(body) { return { ok: res.ok, body: body }; }); })
@@ -8582,7 +7136,6 @@
                 activeTipRecipient = null;
                 tipSelectedIds = [];
                 tipSelectedValue = 0;
-                tipLucknotesAmount = 0;
                 Swal.close();
                 if (!resObj.ok || (resObj.body && resObj.body.error)) {
                     Swal.fire({
@@ -8776,15 +7329,6 @@
             activeGiveaways = activeGiveaways.filter(function(x) { return x.id !== data.giveawayId; });
             renderChatGiveawayDock();
         }, 8000);
-    });
-
-    socket.on("marketplace update", function(data) {
-        if (data && Array.isArray(data.listings)) {
-            marketplaceData = data;
-            if (!$("#marketplaceView").hasClass("hidden")) {
-                renderMarketplace();
-            }
-        }
     });
 
     socket.on("giveaway win", function(data) {
