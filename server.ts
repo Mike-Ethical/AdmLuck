@@ -606,7 +606,7 @@ interface StoredUser {
 function collectEscrowedItemIds(): Set<string> {
   const locked = new Set<string>();
   for (const m of matchesStore.values()) {
-    if (m.status === 'completed') continue;
+    if (m.status !== 'open' && m.status !== 'flipping') continue;
     for (const it of m.starterItems || []) {
       if (it && it.id) locked.add(it.id);
     }
@@ -614,7 +614,12 @@ function collectEscrowedItemIds(): Set<string> {
       if (it && it.id) locked.add(it.id);
     }
   }
-  if (currentJackpotRound && currentJackpotRound.status !== 'completed') {
+  if (
+    currentJackpotRound &&
+    (currentJackpotRound.status === 'open' ||
+      currentJackpotRound.status === 'countdown' ||
+      currentJackpotRound.status === 'spinning')
+  ) {
     for (const entry of currentJackpotRound.entries || []) {
       if (entry?.item && entry.item.id) {
         locked.add(entry.item.id);
@@ -622,7 +627,7 @@ function collectEscrowedItemIds(): Set<string> {
     }
   }
   for (const bj of blackjackStore.values()) {
-    if (bj.status === 'completed') continue;
+    if (bj.status !== 'open' && bj.status !== 'starting' && bj.status !== 'playing') continue;
     for (const seat of bj.players || []) {
       const seatItems = Array.isArray(seat.items) && seat.items.length > 0 ? seat.items : (seat.item ? [seat.item] : []);
       for (const it of seatItems) {
