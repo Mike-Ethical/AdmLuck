@@ -78,20 +78,10 @@
                 <span>Sign in</span>
             </button>
             <!-- Logged In Only -->
-            <button id="ownerBtn" onclick="toggleOwnerPanel()" class="btn-secondary hidden">
-                Owner Panel
-            </button>
-            <button type="button" id="inventoryBagBtn" class="header-inv-pill hidden" onclick="toggleInventory()" aria-label="Inventory" title="Inventory">
+            <button type="button" id="inventoryBagBtn" class="header-inv-pill hidden" onclick="toggleInventory()" aria-label="Inventory" title="Inventory &amp; Lucknotes">
                 <span class="header-inv-val-wrap">
-                    <svg class="val-gem-icon header-inv-gem" width="15" height="15" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-                        <path fill="#0038ff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z" transform="translate(1 1)"/>
-                        <path fill="#087bff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z"/>
-                        <path fill="#38bdf8" d="M4 3h8v2H3V4h1V3zm1 2h6v2h-1v1H9v1H7V8H6V7H5V5z"/>
-                        <rect x="4" y="3" width="3" height="2" fill="#ffffff"/>
-                        <rect x="7" y="4" width="2" height="1" fill="#ffffff"/>
-                        <rect x="6" y="6" width="1" height="1" fill="#ffffff"/>
-                    </svg>
-                    <span id="headerInvValue" class="header-inv-val">0</span>
+                    <img src="/img/lucknotes.png" class="header-inv-gem ln-icon-sm" alt="" aria-hidden="true">
+                    <span id="headerLucknotesValue" class="header-inv-val">0</span>
                 </span>
                 <span class="header-inv-bag-wrap">
                     <svg class="header-inv-bag-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -118,6 +108,13 @@
                             <div id="dropdownUsername" class="account-dropdown-handle">@player</div>
                         </div>
                     </div>
+                    <button type="button" id="dropdownOwnerBtn" class="account-dropdown-item hidden" role="menuitem" onclick="closeAccountMenu(); toggleOwnerPanel();">
+                        <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                            <path fill="#0038ff" d="M2 12h12v2H2v-2zm0-7l3 3 3-4 3 4 3-3v6H2V5z" transform="translate(1 1)"/>
+                            <path fill="#4ade80" d="M2 12h12v2H2v-2zm0-7l3 3 3-4 3 4 3-3v6H2V5z"/>
+                        </svg>
+                        <span>Owner Panel</span>
+                    </button>
                     <button type="button" class="account-dropdown-item" role="menuitem" onclick="closeAccountMenu(); openHomeSection('fair');">
                         <svg width="18" height="18" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
                             <path fill="#0038ff" d="M3 2h10v6h-1v2h-1v2H9v1H7v-1H5v-2H4V8H3V2z" transform="translate(1 1)"/>
@@ -176,6 +173,14 @@
         <div id="chatGiveawayDock" class="chat-gw-dock hidden" aria-label="Active giveaways"></div>
         <div id="chatcontainer">
 
+        </div>
+        <div id="chatReplyBar" class="chat-reply-bar hidden" aria-live="polite">
+            <div class="chat-reply-bar-info">
+                <span class="chat-reply-bar-label">Replying to</span>
+                <span id="chatReplyBarName" class="chat-reply-bar-name"></span>
+                <span id="chatReplyBarText" class="chat-reply-bar-text"></span>
+            </div>
+            <button type="button" class="chat-reply-bar-close" onclick="clearChatReply()" aria-label="Cancel reply">&times;</button>
         </div>
         <form id='chatform' class="chat-form">
             <div class="chat-input-wrap">
@@ -237,6 +242,20 @@
                     <path fill="#0b101c" d="M7 4h2v5H7V4zm2 3h3v2H9V7z"/>
                 </svg>
                 <span class="fullscreen-nav-label">CF History</span>
+            </button>
+            <button type="button" class="fullscreen-nav-item" onclick="openHomeSection('marketplace')" role="menuitem">
+                <svg class="fs-nav-icon fs-nav-px" width="28" height="28" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <path fill="#0038ff" d="M2 2h12v2h1v3h-1v7H2V7H1V4h1V2z" transform="translate(1 1)"/>
+                    <rect x="2" y="2" width="12" height="2" fill="#38bdf8"/>
+                    <rect x="1" y="4" width="14" height="3" fill="#087bff"/>
+                    <rect x="2" y="4" width="2" height="3" fill="#ffffff"/>
+                    <rect x="7" y="4" width="2" height="3" fill="#ffffff"/>
+                    <rect x="12" y="4" width="2" height="3" fill="#ffffff"/>
+                    <rect x="2" y="7" width="12" height="7" fill="#087bff"/>
+                    <rect x="4" y="9" width="3" height="5" fill="#0b101c"/>
+                    <rect x="9" y="9" width="3" height="3" fill="#ffffff"/>
+                </svg>
+                <span class="fullscreen-nav-label">Marketplace</span>
             </button>
         </div>
     </div>
@@ -522,12 +541,12 @@
     </div>
     <div id="gamesheader" class="games-toolbar">
         <div class="games-toolbar-left">
-            <button id="createMatchBtn" onclick="login()" class="btn-primary blocky-action-btn">
+            <button id="createMatchBtn" onclick="login()" class="btn-primary">
                 <svg width="16" height="16" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
                     <path fill="#0038ff" d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z" transform="translate(1 1)"/>
                     <path fill="#ffffff" d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z"/>
                 </svg>
-                <span>Create Coinflip</span>
+                <span>Create</span>
             </button>
             <div id="profitDisplay" class="profit-display hidden">
                 <img src="img/icon-profit.png" alt="" class="profit-gem-icon px-icon-profit">
@@ -536,10 +555,6 @@
             </div>
         </div>
         <div class="games-toolbar-right">
-            <button type="button" id="previewCoinflipBtn" onclick="previewCoinflipAnimation()" class="btn-secondary blocky-action-btn preview-flip-btn" title="Watch the 3s coinflip toss animation">
-                <span class="coin-badge coin-heads preview-btn-coin" aria-hidden="true"></span>
-                <span>Preview Flip</span>
-            </button>
             <button id="matchbtn" onclick="toggleMatches()" class="btn-secondary hidden">My Matches</button>
         </div>
     </div>
@@ -571,7 +586,7 @@
                     <path fill="#0038ff" d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z" transform="translate(1 1)"/>
                     <path fill="#ffffff" d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z"/>
                 </svg>
-                <span>Join with Pet</span>
+                <span>Bet</span>
             </button>
         </div>
     </div>
@@ -677,7 +692,7 @@
             </details>
             <details class="faq-item">
                 <summary>How do coinflips work?</summary>
-                <div class="faq-body">Press Create Coinflip, select any number of pets from your inventory, and pick Heads (Skull) or Tails (Crown). Another player joins with matching value within 95%–105%, and the server picks the winner.</div>
+                <div class="faq-body">Press Create, select any number of pets from your inventory, and pick Heads (Skull) or Tails (Crown). Another player joins with matching value within ±5% (minimum ±2 on smaller pots), and the server picks the winner.</div>
             </details>
             <details class="faq-item">
                 <summary>How do I tip another player?</summary>
@@ -707,7 +722,7 @@
             <p>Every AdmLuck coinflip is decided on the server using cryptographically strong randomness so neither player nor any client script can manipulate the outcome.</p>
             <div class="info-code-box">Outcome = Server Random Flip (Heads = Skull / Tails = Crown)</div>
             <ul>
-                <li>Join value ranges are strictly enforced between 95% and 105% of the starter pot.</li>
+                <li>Join value ranges are strictly enforced within ±5% (minimum ±2 on smaller pots) of the starter pot.</li>
                 <li>Both players' items are locked on the server during every match and tip to prevent bugs or duplication.</li>
                 <li>Match results, tips, and inventory changes are recorded in your History immediately.</li>
             </ul>
@@ -942,22 +957,69 @@
         </div>
     </div>
 </div>
+<div id="marketplaceView" class="market-wrapper hidden">
+    <div class="market-top-sort-wrap">
+        <svg class="market-sort-funnel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+        </svg>
+        <select id="marketSortSelect" class="market-sort-pill" onchange="renderMarketplace()" aria-label="Sort listings">
+            <option value="price_desc">Price: High to Low</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="best_deal">Best Deals</option>
+            <option value="newest">Newest First</option>
+            <option value="val_desc">Highest Value</option>
+        </select>
+        <svg class="market-sort-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+    </div>
+
+    <div class="market-meta-bar">
+        <span id="marketShowingText" class="market-showing-txt">Showing <strong>0</strong> items</span>
+        <div class="market-meta-actions">
+            <div class="market-tabs">
+                <button type="button" class="market-tab-btn is-active" data-mtab="browse" onclick="switchMarketTab('browse')">Browse</button>
+                <button type="button" class="market-tab-btn" data-mtab="mine" onclick="switchMarketTab('mine')">Mine</button>
+                <button type="button" class="market-tab-btn" data-mtab="sales" onclick="switchMarketTab('sales')">Sales</button>
+            </div>
+            <button type="button" class="market-sell-btn" onclick="openSellPetModal()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                <span>Sell</span>
+            </button>
+        </div>
+    </div>
+
+    <div id="marketFilterBar" class="market-filters-row">
+        <div class="market-search-wrap">
+            <svg class="market-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input id="marketSearchInput" type="text" class="market-search" placeholder="Search pets, sellers..." oninput="renderMarketplace()">
+        </div>
+        <select id="marketCatSelect" class="market-select" onchange="renderMarketplace()" aria-label="Category filter">
+            <option value="all">All Types</option>
+            <option value="pet">Pets</option>
+            <option value="petwear">Pet Wear</option>
+            <option value="other">Other</option>
+        </select>
+        <select id="marketVariantSelect" class="market-select" onchange="renderMarketplace()" aria-label="Variant filter">
+            <option value="all">Variants</option>
+            <option value="mega">Mega</option>
+            <option value="neon">Neon</option>
+            <option value="fly">Fly</option>
+            <option value="ride">Ride</option>
+        </select>
+    </div>
+
+    <div id="marketGrid" class="market-grid"></div>
+    <div id="marketSalesList" class="market-sales-list hidden"></div>
+</div>
 <div id="inventoryView" class="inventory-wrapper hidden">
     <div class="inventory-col">
         <div class="inventory-header-row">
             <div class="inv-heading-group">
                 <h2 class="inventory-heading">Inventory</h2>
-                <span class="inv-total-badge" title="Total inventory value">
-                    <svg class="val-gem-icon" width="15" height="15" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-                        <path fill="#0038ff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z" transform="translate(1 1)"/>
-                        <path fill="#087bff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z"/>
-                        <path fill="#38bdf8" d="M4 3h8v2H3V4h1V3zm1 2h6v2h-1v1H9v1H7V8H6V7H5V5z"/>
-                        <rect x="4" y="3" width="3" height="2" fill="#ffffff"/>
-                        <rect x="7" y="4" width="2" height="1" fill="#ffffff"/>
-                        <rect x="6" y="6" width="1" height="1" fill="#ffffff"/>
-                    </svg>
-                    <span id="invTotalValue">0</span>
-                </span>
             </div>
             <button type="button" id="invDepositBtn" onclick="openDepositModal()" class="btn-primary inv-deposit-btn">Deposit</button>
         </div>
@@ -993,6 +1055,7 @@
         <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="users" onclick="switchOwnerTab('users')">Players &amp; Inventories</button>
         <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="roles" onclick="switchOwnerTab('roles')">Roles</button>
         <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="live" onclick="switchOwnerTab('live')">Open Matches &amp; Chat</button>
+        <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="market" onclick="switchOwnerTab('market')">Marketplace</button>
         <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="bot" onclick="switchOwnerTab('bot')">Deposit Bot</button>
     </div>
 
@@ -1044,6 +1107,18 @@
         <div id="ownerChatList" class="owner-list" style="max-height:260px;"></div>
     </div>
 
+    <div id="ownerTabMarket" class="owner-card hidden">
+        <div id="ownerMarketSummary" class="owner-market-summary"></div>
+        <div class="owner-toolbar" style="flex-wrap:wrap;">
+            <input id="ownerMarketSearch" type="text" class="owner-input" placeholder="Search listings by pet or seller..." oninput="renderOwnerMarket()" style="flex:1;min-width:180px;">
+            <button type="button" onclick="loadOwnerOverview()" class="btn-secondary" style="padding:7px 12px;font-size:12.5px;">Refresh</button>
+        </div>
+        <h3 style="margin:6px 0 0;font-size:15px;color:#fff;">Active Listings</h3>
+        <div id="ownerMarketListingsList" class="owner-list" style="max-height:300px;"></div>
+        <h3 style="margin:10px 0 0;font-size:15px;color:#fff;">Recent Sales</h3>
+        <div id="ownerMarketSalesList" class="owner-list" style="max-height:220px;"></div>
+    </div>
+
     <div id="ownerTabBot" class="owner-card hidden">
         <h3 style="margin:0 0 6px;font-size:16px;color:#fff;">Deposit Bot Settings</h3>
         <div class="owner-bot-form">
@@ -1053,6 +1128,24 @@
             <input id="ownerBotJoinUrlInput" type="url" maxlength="500" class="owner-input" placeholder="https://www.roblox.com/...">
             <div class="owner-toolbar" style="margin-top:8px;">
                 <button type="button" id="ownerSaveBotBtn" onclick="saveOwnerBotSettings()" class="btn-primary" style="padding:8px 16px;font-size:13px;">Save Bot Settings</button>
+            </div>
+        </div>
+        <div style="margin-top:20px;">
+            <h3 style="margin:0 0 6px;font-size:16px;color:#fff;">Lucknotes Tax Settings</h3>
+            <div style="font-size:12.5px;color:#94a3b8;margin-bottom:8px;">Automatically sent to the Owner account (0% to 25%).</div>
+            <div class="owner-tax-grid">
+                <div>
+                    <label class="owner-bot-label" for="ownerMarketTaxInput">Marketplace Sale Tax (%)</label>
+                    <input id="ownerMarketTaxInput" type="number" min="0" max="25" step="1" class="owner-input" value="5" style="width:100%;margin-top:4px;">
+                </div>
+                <div>
+                    <label class="owner-bot-label" for="ownerGameTaxInput">Games Profit Tax (%)</label>
+                    <input id="ownerGameTaxInput" type="number" min="0" max="25" step="1" class="owner-input" value="5" style="width:100%;margin-top:4px;">
+                </div>
+            </div>
+            <div class="owner-toolbar" style="margin-top:10px;justify-content:space-between;align-items:center;">
+                <button type="button" id="ownerSaveTaxBtn" onclick="saveOwnerTaxSettings()" class="btn-primary" style="padding:8px 16px;font-size:13px;">Save Tax Rates</button>
+                <span id="ownerTotalTaxedLbl" style="font-size:12.5px;color:#7dd3fc;font-weight:700;">Total taxed: 0 LN</span>
             </div>
         </div>
     </div>
@@ -1093,7 +1186,7 @@
         return (
             typeof url === "string" &&
             (/^https:\/\/static\.amvgg\.com\/items\/[a-zA-Z0-9%_.~()-]+\.webp$/i.test(url) ||
-                /^\.?\/?img\/[a-zA-Z0-9_./-]+\.(png|jpg|jpeg|webp)$/i.test(url))
+                /^\.?\/?img\/[a-zA-Z0-9_./-]+\.(png|jpg|jpeg|webp|svg)$/i.test(url))
         );
     }
 
@@ -1195,6 +1288,19 @@
         applyMatchVisibility();
     }
 
+    function buildMatchItemNode(item, cls) {
+        if (!item) return null;
+        var isLn = item.catalogId === "lucknotes" || String(item.name || "").toLowerCase().indexOf("lucknote") !== -1;
+        if (isLn) {
+            return $('<span class="match-ln-pill"></span>')
+                .attr("title", formatValue(item.value) + " Lucknotes")
+                .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">'))
+                .append($('<span></span>').text(formatValue(item.value)));
+        }
+        var shortMatchPet = formatShortPetName(item.name || "Pet");
+        return createPetImg(cls || "match-pet-img", item.imageUrl, shortMatchPet, shortMatchPet + " (" + formatValue(item.value) + ")", item.name || shortMatchPet);
+    }
+
     function buildHistoryParticipantRow(coinClass, avatarUrl, username, itemsList, valueNum, isBot) {
         var line = $('<div class="match-history-participant"></div>');
         var coinLabel = coinClass === "coin-heads" ? "Heads" : "Tails";
@@ -1214,12 +1320,8 @@
 
         var itemsEl = $('<div class="match-history-items"></div>');
         (Array.isArray(itemsList) ? itemsList : []).forEach(function(item) {
-            if (item) {
-                var shortMatchPet = formatShortPetName(item.name || "Pet");
-                itemsEl.append(
-                    createPetImg("match-pet-img", item.imageUrl, shortMatchPet, shortMatchPet + " (" + formatValue(item.value) + ")", item.name || shortMatchPet)
-                );
-            }
+            var node = buildMatchItemNode(item, "match-pet-img");
+            if (node) itemsEl.append(node);
         });
         line.append(itemsEl);
         line.append($('<div class="match-history-value"></div>').text("Value: " + formatValue(valueNum)));
@@ -1371,12 +1473,8 @@
 
             var liveItemsWrap = $('<div class="match-items"></div>');
             [].concat(match.starterItems || []).concat(match.playerItems || []).forEach(function(item) {
-                if (item) {
-                    var shortLivePet = formatShortPetName(item.name || "Pet");
-                    liveItemsWrap.append(
-                        createPetImg("match-pet-img", item.imageUrl, shortLivePet, shortLivePet + " (" + formatValue(item.value) + ")", item.name || shortLivePet)
-                    );
-                }
+                var node = buildMatchItemNode(item, "match-pet-img");
+                if (node) liveItemsWrap.append(node);
             });
             liveLeftWrap.append(liveLeftCol).append(liveItemsWrap);
 
@@ -1440,7 +1538,7 @@
             var joinActions = $('<div class="match-actions-inline"></div>');
             joinActions.append(
                 $('<button type="button" class="btn-primary match-join-btn"></button>')
-                    .text("Join Match (" + minStr + " - " + maxStr + ")")
+                    .text("Join")
                     .on("click", function() {
                         joinMatch(match.id, match.minJoinValue, match.maxJoinValue, maxJoinPets);
                     })
@@ -1456,12 +1554,8 @@
 
         var itemsWrap = $('<div class="match-items"></div>');
         (match.starterItems || []).forEach(function(item) {
-            if (item) {
-                var shortMatchPet = formatShortPetName(item.name || "Pet");
-                itemsWrap.append(
-                    createPetImg("match-pet-img", item.imageUrl, shortMatchPet, shortMatchPet + " (" + formatValue(item.value) + ")", item.name || shortMatchPet)
-                );
-            }
+            var node = buildMatchItemNode(item, "match-pet-img");
+            if (node) itemsWrap.append(node);
         });
 
         leftWrap.append(leftCol).append(itemsWrap);
@@ -1701,12 +1795,21 @@
             .concat(hasOpponent && Array.isArray(match.playerItems) ? match.playerItems : []);
         allPets.forEach(function(item) {
             if (!item) return;
+            var isLn = item.catalogId === "lucknotes" || String(item.name || "").toLowerCase().indexOf("lucknote") !== -1;
             var row = $('<div class="cfm-pet-row"></div>');
-            if (isSafeItemImageUrl(item.imageUrl)) {
-                row.append(createPetImg("cfm-pet-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
+            if (isLn) {
+                row.append($('<img src="/img/lucknotes.png" class="ln-icon-lg" alt="" aria-hidden="true" style="height:18px;width:auto;">'));
+                row.append($('<div class="cfm-pet-name"></div>').text(formatValue(item.value || 0) + " Lucknotes"));
+                row.append($('<div class="cfm-pet-val"></div>')
+                    .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">'))
+                    .append($('<span></span>').text(formatValue(item.value || 0))));
+            } else {
+                if (isSafeItemImageUrl(item.imageUrl)) {
+                    row.append(createPetImg("cfm-pet-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
+                }
+                row.append($('<div class="cfm-pet-name"></div>').text(formatShortPetName(item.name || "Pet")));
+                row.append($('<div class="cfm-pet-val"></div>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(item.value || 0))) + '</span>'));
             }
-            row.append($('<div class="cfm-pet-name"></div>').text(formatShortPetName(item.name || "Pet")));
-            row.append($('<div class="cfm-pet-val"></span>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(item.value || 0))) + '</span>'));
             petsWrap.append(row);
         });
         card.append(petsWrap);
@@ -2497,9 +2600,10 @@
         });
     }
 
-    function createMatchOK(side, selectedItems, maxJoinItems) {
+    function createMatchOK(side, selectedItems, maxJoinItems, lucknotesAmount) {
         var rawLim = maxJoinItems !== undefined ? Number(maxJoinItems) : Number(createMatchJoinLimit);
         var safeLimit = isFinite(rawLim) && rawLim > 0 ? Math.floor(rawLim) : 0;
+        var lnAmt = Math.max(0, Math.floor(Number(lucknotesAmount) || 0));
         Swal.fire({
             allowOutsideClick: false,
             allowEscapeKey: false,
@@ -2513,7 +2617,8 @@
             body: JSON.stringify({
                 side: side,
                 itemIds: Array.isArray(selectedItems) ? selectedItems : [],
-                maxJoinItems: safeLimit
+                maxJoinItems: safeLimit,
+                lucknotesAmount: lnAmt
             })
         })
         .then(function(res) { return res.json(); })
@@ -2547,7 +2652,8 @@
 
     var pendingMatchResultUser = null;
 
-    function joinMatchOK(game_id, selectedItems) {
+    function joinMatchOK(game_id, selectedItems, lucknotesAmount) {
+        var lnAmt = Math.max(0, Math.floor(Number(lucknotesAmount) || 0));
         Swal.fire({
             allowOutsideClick: false,
             allowEscapeKey: false,
@@ -2560,7 +2666,8 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 gameId: game_id,
-                itemIds: Array.isArray(selectedItems) ? selectedItems : []
+                itemIds: Array.isArray(selectedItems) ? selectedItems : [],
+                lucknotesAmount: lnAmt
             })
         })
         .then(function(res) { return res.json(); })
@@ -2613,71 +2720,152 @@
 
     var activeMaxJoinItems = 0;
     var createMatchJoinLimit = 0;
+    var cfLucknotesWager = 0;
+
+    function getUserLucknotes(user) {
+        var u = user || currentUser;
+        if (!u) return 0;
+        var n = Math.floor(Number(u.lucknotes) || 0);
+        return isFinite(n) && n > 0 ? n : 0;
+    }
+
+    function setCfLucknotesWager(raw, fromInput) {
+        var bal = getUserLucknotes();
+        var rawStr = String(raw == null ? "" : raw).trim();
+        var inputEl = $("#cfLucknotesInput");
+        if (rawStr === "") {
+            cfLucknotesWager = 0;
+            if (!fromInput) inputEl.val("");
+            updateSelItemFooter();
+            return;
+        }
+        var parsed = Math.floor(Number(rawStr));
+        var n = (!isFinite(parsed) || parsed < 0) ? 0 : parsed;
+        var clamped = n > bal;
+        if (clamped) n = bal;
+        cfLucknotesWager = n;
+        if (!fromInput || clamped || parsed < 0 || !isFinite(parsed)) {
+            inputEl.val(n > 0 ? String(n) : "");
+        }
+        updateSelItemFooter();
+    }
+
+    function addCfLucknotesWager(delta) {
+        setCfLucknotesWager(cfLucknotesWager + (Number(delta) || 0));
+    }
+
+    function setCfLucknotesMax() {
+        var bal = getUserLucknotes();
+        if (maxval > 0) {
+            var room = Math.max(0, Math.floor(maxval - value));
+            setCfLucknotesWager(Math.min(bal, room));
+        } else {
+            setCfLucknotesWager(bal);
+        }
+    }
+
+    function setCfLucknotesMatch() {
+        var bal = getUserLucknotes();
+        if (bal <= 0 || maxval <= 0) return;
+        var needMin = Math.max(0, Math.ceil(minval - value));
+        var roomMax = Math.max(0, Math.floor(maxval - value));
+        var targetMid = Math.round(((minval + maxval) / 2) - value);
+        var desired = Math.max(needMin, Math.min(roomMax, targetMid));
+        if (desired <= 0) {
+            setCfLucknotesWager(0);
+            return;
+        }
+        setCfLucknotesWager(Math.min(bal, desired));
+    }
 
     function updateSelItemFooter() {
-        var limitText = activeMaxJoinItems > 0 ? (items.length + "/" + activeMaxJoinItems) : (items.length + " selected");
-        $("#valdiv").text("Value: " + formatValue(value) + " • " + limitText);
+        var totalVal = formatValue(value + cfLucknotesWager);
+        var limitText = activeMaxJoinItems > 0 ? (items.length + "/" + activeMaxJoinItems + " pets") : (items.length + " pets");
+        if (cfLucknotesWager > 0) limitText += " + " + formatValue(cfLucknotesWager) + " LN";
+        $("#valdiv").text("Value: " + totalVal + " • " + limitText);
         var withinCap = activeMaxJoinItems <= 0 || items.length <= activeMaxJoinItems;
-        var valid = items.length > 0 && withinCap && (value >= minval || minval == 0) && (value <= maxval || maxval == 0);
+        var valid = (items.length > 0 || cfLucknotesWager > 0) && withinCap && (totalVal >= minval || minval == 0) && (totalVal <= maxval || maxval == 0);
         $("#okbtn").prop("disabled", !valid);
     }
 
     function clearSelectedItems() {
         items = [];
         value = 0;
+        cfLucknotesWager = 0;
+        $("#cfLucknotesInput").val("");
         $("#selitemList .selectionbtn").removeClass("btn-primary").addClass("btn-secondary").text("Select");
         updateSelItemFooter();
     }
 
     function fastSelectItems() {
-        if (!currentUser || !Array.isArray(currentUser.inventory) || currentUser.inventory.length === 0) return;
+        var inv = (currentUser && Array.isArray(currentUser.inventory)) ? currentUser.inventory : [];
+        var bal = getUserLucknotes();
+        if (inv.length === 0 && bal <= 0) return;
         clearSelectedItems();
-        var cap = activeMaxJoinItems > 0 ? Math.floor(activeMaxJoinItems) : currentUser.inventory.length;
-        var sorted = currentUser.inventory.slice().map(function(it) {
+        var cap = activeMaxJoinItems > 0 ? Math.floor(activeMaxJoinItems) : inv.length;
+        var sorted = inv.slice().map(function(it) {
             return { id: String(it.id || ""), val: formatValue(it.value) };
         }).filter(function(it) { return it.id && it.val > 0; });
 
         var picked = [];
+        var petSum = 0;
+        var lnTopUp = 0;
+
         if (maxval > 0) {
-            // Try finding subset <= join pet limit inside [minval, maxval]
             sorted.sort(function(a, b) { return b.val - a.val; });
             var exact = sorted.find(function(it) { return it.val >= minval && it.val <= maxval; });
             if (exact) {
                 picked = [exact];
+                petSum = exact.val;
             } else {
-                var sum = 0;
                 for (var i = 0; i < sorted.length && picked.length < cap; i++) {
-                    if (sum + sorted[i].val <= maxval) {
+                    if (petSum + sorted[i].val <= maxval) {
                         picked.push(sorted[i]);
-                        sum += sorted[i].val;
-                        if (sum >= minval) break;
+                        petSum += sorted[i].val;
+                        if (petSum >= minval) break;
                     }
                 }
-                if (sum < minval) picked = [];
+                if (petSum < minval) {
+                    var needMin = Math.ceil(minval - petSum);
+                    var roomMax = Math.floor(maxval - petSum);
+                    if (bal >= needMin && roomMax >= needMin) {
+                        var targetMid = Math.round(((minval + maxval) / 2) - petSum);
+                        lnTopUp = Math.min(bal, Math.max(needMin, Math.min(roomMax, targetMid)));
+                    } else {
+                        picked = [];
+                        petSum = 0;
+                        if (bal >= minval) {
+                            var pureMid = Math.round((minval + maxval) / 2);
+                            lnTopUp = Math.min(bal, Math.max(Math.ceil(minval), Math.min(Math.floor(maxval), pureMid)));
+                        }
+                    }
+                }
             }
         } else {
-            // Create Match: pick smallest valid pet >= minval, or fill up to cap pets
             sorted.sort(function(a, b) { return a.val - b.val; });
             var single = sorted.find(function(it) { return it.val >= minval; });
             if (single) {
                 picked = [single];
+                petSum = single.val;
             } else {
-                var s = 0;
                 for (var j = 0; j < sorted.length && picked.length < cap; j++) {
                     picked.push(sorted[j]);
-                    s += sorted[j].val;
-                    if (s >= minval) break;
+                    petSum += sorted[j].val;
+                    if (petSum >= minval) break;
                 }
             }
         }
 
-        if (picked.length === 0) {
-            Swal.fire({ title: "No Matching Items", text: "Could not auto-select a valid combination for this range and pet limit (" + cap + " max).", icon: "info" });
+        if (picked.length === 0 && lnTopUp <= 0) {
+            Swal.fire({ title: "No Matching Items", text: "Could not auto-select a valid pet or Lucknotes combo for this range.", icon: "info" });
             return;
         }
         picked.forEach(function(it) {
             addItem(it.id, it.val);
         });
+        if (lnTopUp > 0) {
+            setCfLucknotesWager(lnTopUp);
+        }
     }
 
     function createMatch() {
@@ -2700,8 +2888,10 @@
         maxval = 0;
         activeMaxJoinItems = 0;
         createMatchJoinLimit = 0;
+        cfLucknotesWager = 0;
         items = [];
         populateSelItemList();
+        $("#cfLucknotesInput").val("");
         togglePopup('selitem');
         $("#valheader").text("(No pet limit • Open: " + myOpenMatchCount + "/" + MAX_OPEN_MATCHES_PER_USER + ")");
         updateSelItemFooter();
@@ -2724,19 +2914,22 @@
         maxval = formatValue(maxV);
         var parsedJoin = Number(maxJoin);
         activeMaxJoinItems = isFinite(parsedJoin) && parsedJoin > 0 ? Math.floor(parsedJoin) : 0;
+        cfLucknotesWager = 0;
         items = [];
         populateSelItemList();
+        $("#cfLucknotesInput").val("");
         togglePopup('selitem');
         var joinLimitLabel = activeMaxJoinItems > 0
             ? ("Max " + activeMaxJoinItems + (activeMaxJoinItems === 1 ? " pet)" : " pets)"))
             : "No pet limit)";
         $("#valheader").text("(Value: " + minval + " - " + maxval + " • " + joinLimitLabel);
         updateSelItemFooter();
-        $("#fastSelectBtn").removeClass("hidden").prop("disabled", !currentUser.inventory || currentUser.inventory.length === 0);
+        var hasPetsOrLn = (currentUser.inventory && currentUser.inventory.length > 0) || getUserLucknotes() > 0;
+        $("#fastSelectBtn").removeClass("hidden").prop("disabled", !hasPetsOrLn);
         $("#okbtn").off("click").removeAttr("onclick").on("click", function() {
             joinMatchconf(game_id);
         });
-        $("#okbtn").text("Join Match");
+        $("#okbtn").text("Join");
         $("#okbtn").prop("disabled", true);
     }
 
@@ -2750,7 +2943,7 @@
             confirmButtonText: 'Yes, join it!'
         }).then((result) => {
             if (result.value) {
-                joinMatchOK(game_id, items);
+                joinMatchOK(game_id, items, cfLucknotesWager);
             }
         });
     }
@@ -2860,7 +3053,7 @@
         headsBtn.addEventListener("click", function() {
             var raw = Number(numInput.value);
             var lim = Number.isFinite(raw) && raw >= 1 ? Math.min(20, Math.floor(raw)) : createMatchJoinLimit;
-            createMatchOK(1, items, lim);
+            createMatchOK(1, items, lim, cfLucknotesWager);
         });
 
         var tailsBtn = document.createElement("button");
@@ -2871,7 +3064,7 @@
         tailsBtn.addEventListener("click", function() {
             var raw = Number(numInput.value);
             var lim = Number.isFinite(raw) && raw >= 1 ? Math.min(20, Math.floor(raw)) : createMatchJoinLimit;
-            createMatchOK(0, items, lim);
+            createMatchOK(0, items, lim, cfLucknotesWager);
         });
 
         sideRow.appendChild(headsBtn);
@@ -2894,6 +3087,19 @@
         <h2>Select Items</h2>
         <div id="valheader" class="selitem-sub">(Value must be greater than 0)</div>
     </div>
+    <div class="ln-wager-strip">
+        <div class="ln-wager-top">
+            <span>Lucknotes</span>
+        </div>
+        <div class="ln-wager-row">
+            <div class="ln-wager-input-wrap">
+                <img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">
+                <input id="cfLucknotesInput" type="number" min="0" step="1" inputmode="numeric" class="ln-wager-input" placeholder="0" oninput="setCfLucknotesWager(this.value, true)">
+            </div>
+            <button type="button" class="ln-preset-btn" onclick="setCfLucknotesMax()">Max</button>
+            <button type="button" class="ln-preset-btn" onclick="setCfLucknotesWager(0, false)">Clear</button>
+        </div>
+    </div>
     <div id="selitemList" class="selitem-list"></div>
     <div class="selitem-footer">
         <h2 id="valdiv">Value: 0</h2>
@@ -2903,14 +3109,27 @@
 </div>
 <div id='tipitem' class="popup hidden">
     <div class="selitem-head">
-        <h2 id="tipTitle">Send Tip</h2>
-        <div id="tipSub" class="selitem-sub">Select 1 to 8 items to send</div>
+        <h2 id="tipTitle">Tip</h2>
+        <div id="tipSub" class="selitem-sub">Select pets or enter Lucknotes to tip</div>
+    </div>
+    <div class="ln-wager-strip">
+        <div class="ln-wager-top">
+            <span>Lucknotes</span>
+        </div>
+        <div class="ln-wager-row">
+            <div class="ln-wager-input-wrap">
+                <img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">
+                <input id="tipLucknotesInput" type="number" min="0" step="1" inputmode="numeric" class="ln-wager-input" placeholder="0" oninput="setTipLucknotes(this.value, true)">
+            </div>
+            <button type="button" class="ln-preset-btn" onclick="setTipLucknotes(getUserLucknotes(), false)">Max</button>
+            <button type="button" class="ln-preset-btn" onclick="setTipLucknotes(0, false)">Clear</button>
+        </div>
     </div>
     <div id="tipitemList" class="selitem-list"></div>
     <div class="selitem-footer">
         <h2 id="tipValdiv">Value: 0</h2>
         <button class="btn-secondary selitem-cancel-btn" type="button" onclick="closePopup()">Cancel</button>
-        <button id="tipSendBtn" class="btn-primary selitem-ok-btn" type="button" onclick="submitTip()" disabled>Send Tip</button>
+        <button id="tipSendBtn" class="btn-primary selitem-ok-btn" type="button" onclick="submitTip()" disabled>Tip</button>
     </div>
 </div>
 <script>
@@ -3135,19 +3354,13 @@
     }
 
     function updateHeaderInventoryValue(user) {
-        var inv = (user && Array.isArray(user.inventory)) ? user.inventory : [];
-        var total = 0;
-        for (var i = 0; i < inv.length; i++) {
-            var v = Number(inv[i] && inv[i].value);
-            if (isFinite(v) && v > 0) total += v;
-        }
-        var formatted = formatValue(total);
-        $("#headerInvValue").text(formatted);
-        $("#invTotalValue").text(formatted);
+        var lnBal = formatValue(getUserLucknotes(user));
+        $("#headerLucknotesValue").text(lnBal);
+        $("#marketBalanceVal").text(lnBal);
     }
 
     function hideAllMainViews() {
-        $("#homeView, #coinflipView, #jackpotView, #blackjackView, #inventoryView, #statsView, #ownerView").addClass("hidden");
+        $("#homeView, #coinflipView, #jackpotView, #blackjackView, #marketplaceView, #inventoryView, #statsView, #ownerView").addClass("hidden");
         $("#inventoryBagBtn").removeClass("is-active");
     }
 
@@ -3179,6 +3392,10 @@
         closeInfoMenu();
         if (section === "stats") {
             showStatsView();
+            return;
+        }
+        if (section === "marketplace") {
+            showMarketplaceView();
             return;
         }
         showHomeView();
@@ -3659,6 +3876,868 @@
         loadBlackjackView();
     }
 
+    // --- Marketplace (Pets for Lucknotes) ---
+    var marketplaceData = { listings: [], recentSales: [], stats: { activeListings: 0, floorPrice: 0, totalVolume: 0, salesCount: 0 } };
+    var marketplaceTab = "browse";
+
+    function showMarketplaceView() {
+        closeAccountMenu();
+        closeGamesMenu();
+        closeHomeMenu();
+        closeInfoMenu();
+        closeMobileDrawers();
+        hideAllMainViews();
+        $("#marketplaceView").removeClass("hidden");
+        animateViewElement("#marketplaceView");
+        $(".leftsidebar").removeClass("inv-sidebar-hidden");
+        $(".main").removeClass("main-no-left");
+        setBottomNavActive("home");
+        if (currentUser) {
+            syncUserAvatarElements();
+            updateHeaderInventoryValue(currentUser);
+        }
+        renderMarketplace();
+        loadMarketplace();
+    }
+
+    function loadMarketplace() {
+        fetch("/api/marketplace", { credentials: "same-origin" })
+            .then(function(res) { return res.json(); })
+            .then(function(data) {
+                if (data && Array.isArray(data.listings)) {
+                    marketplaceData = data;
+                    renderMarketplace();
+                }
+            })
+            .catch(function() {});
+    }
+
+    function switchMarketTab(tab) {
+        marketplaceTab = (tab === "mine" || tab === "sales") ? tab : "browse";
+        $(".market-tab-btn").removeClass("is-active");
+        $('.market-tab-btn[data-mtab="' + marketplaceTab + '"]').addClass("is-active");
+        renderMarketplace();
+    }
+
+    function getMarketItemCategory(item, listing) {
+        var c = String((listing && listing.category) || (item && item.category) || "").toLowerCase();
+        var n = String((item && item.name) || "").toLowerCase();
+        if (c === "petwear" || c.indexOf("wear") !== -1 || n.indexOf("pet wear") !== -1) return "petwear";
+        if (!c || c === "pet" || c === "pets") return "pet";
+        return "other";
+    }
+
+    function getMarketDealInfo(price, itemVal) {
+        var p = Number(price) || 0;
+        var v = Number(itemVal) || 0;
+        if (v <= 0 || p <= 0) return { label: "Fair", cls: "is-fair", diffPct: 0 };
+        var diffPct = Math.round(((p - v) / v) * 100);
+        if (diffPct <= -5) return { label: Math.abs(diffPct) + "% Under", cls: "is-good", diffPct: diffPct };
+        if (diffPct >= 10) return { label: "+" + diffPct + "% Over", cls: "is-over", diffPct: diffPct };
+        return { label: diffPct === 0 ? "Exact Val" : ((diffPct > 0 ? "+" : "") + diffPct + "% Val"), cls: "is-fair", diffPct: diffPct };
+    }
+
+    function formatMarketTimeAgo(ts) {
+        var s = Math.max(1, Math.floor((Date.now() - (Number(ts) || Date.now())) / 1000));
+        if (s < 60) return s + "s ago";
+        var m = Math.floor(s / 60);
+        if (m < 60) return m + "m ago";
+        var h = Math.floor(m / 60);
+        if (h < 24) return h + "h ago";
+        return Math.floor(h / 24) + "d ago";
+    }
+
+    function createMarketRawImg(cls, url, altText) {
+        var safeUrl = (isSafeItemImageUrl(url) || isSafeAvatarUrl(url)) ? url : "img/dog.png";
+        return $("<img>")
+            .addClass(cls || "market-card-img")
+            .attr("src", safeUrl)
+            .attr("alt", altText || "Pet")
+            .attr("loading", "lazy")
+            .attr("decoding", "async")
+            .attr("referrerpolicy", "no-referrer")
+            .on("error", function() {
+                if (this.dataset.fallbackDone) return;
+                this.dataset.fallbackDone = "1";
+                this.src = "img/dog.png";
+            });
+    }
+
+    function buildMarketVarPills(fullPetName, variantCode) {
+        var b = parsePetBadges(fullPetName || "");
+        var v = String(variantCode || "").toLowerCase();
+        var mega = b.mega || v.indexOf("m") === 0;
+        var neon = !mega && (b.neon || v.indexOf("n") === 0);
+        var fly = b.fly || v.indexOf("f") !== -1;
+        var ride = b.ride || v.indexOf("r") !== -1;
+        if (!mega && !neon && !fly && !ride) return null;
+        var wrap = $('<div class="market-var-pills"></div>');
+        if (mega) wrap.append($('<span class="mk-var-pill is-m" title="Mega Neon">M</span>'));
+        else if (neon) wrap.append($('<span class="mk-var-pill is-n" title="Neon">N</span>'));
+        if (fly) wrap.append($('<span class="mk-var-pill is-f" title="Fly">F</span>'));
+        if (ride) wrap.append($('<span class="mk-var-pill is-r" title="Ride">R</span>'));
+        return wrap;
+    }
+
+    function formatMarketDisplayName(raw) {
+        var name = String(raw || "Pet").trim();
+        var shortMatch = name.match(/^(M|N)?(F)?(R)?\s+(.+)$/);
+        if (shortMatch && (shortMatch[1] || shortMatch[2] || shortMatch[3])) {
+            var parts = [];
+            if (shortMatch[1] === "M") parts.push("Mega Neon");
+            else if (shortMatch[1] === "N") parts.push("Neon");
+            if (shortMatch[2] === "F") parts.push("Fly");
+            if (shortMatch[3] === "R") parts.push("Ride");
+            parts.push(shortMatch[4]);
+            return parts.join(" ");
+        }
+        return name;
+    }
+
+    function copyMarketListingText(listing) {
+        var itemName = formatMarketDisplayName((listing.item && listing.item.name) || "Pet");
+        var text = itemName + " — " + formatValue(listing.price || 0) + " LN on AdmLuck Marketplace";
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function() {
+                Swal.fire({ toast: true, position: "top-end", icon: "success", title: "Listing copied", showConfirmButton: false, timer: 1400 });
+            }).catch(function() {});
+        } else {
+            Swal.fire({ toast: true, position: "top-end", icon: "info", title: text, showConfirmButton: false, timer: 1800 });
+        }
+    }
+
+    function makeSvgIcon(pathMarkup, size) {
+        var s = size || 14;
+        var span = document.createElement("span");
+        span.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:" + s + "px;height:" + s + "px;";
+        span.innerHTML = '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + pathMarkup + '</svg>';
+        return $(span);
+    }
+
+    var MK_ICON_INFO = '<circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line>';
+    var MK_ICON_SHARE = '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line>';
+    var MK_ICON_TRASH = '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4h6v2"></path>';
+    var MK_ICON_BAG = '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path>';
+
+    function setMarketShowingCount(count, label) {
+        var el = $("#marketShowingText");
+        if (!el.length) return;
+        el.empty()
+            .append(document.createTextNode("Showing "))
+            .append($("<strong></strong>").text(formatValue(count || 0)))
+            .append(document.createTextNode(" " + (label || (count === 1 ? "item" : "items"))));
+    }
+
+    function openMarketDetailModal(listing) {
+        if (!listing) return;
+        var item = listing.item || {};
+        var myId = currentUser ? Number(currentUser.userId) : 0;
+        var isMine = myId > 0 && Number(listing.sellerId) === myId;
+        var isOwner = Boolean(currentUser && currentUser.isOwner);
+        var price = Number(listing.price) || 0;
+        var itemVal = Number(item.value) || 0;
+        var deal = getMarketDealInfo(price, itemVal);
+        var myLn = getUserLucknotes();
+        var displayName = formatMarketDisplayName(item.name || "Pet");
+
+        var root = $('<div class="mk-modal"></div>');
+        var head = $('<div class="mk-modal-head"></div>');
+        head.append($('<h3 class="mk-modal-title"></h3>').text(displayName));
+        head.append($('<button type="button" class="mk-modal-close" aria-label="Close">&times;</button>').on("click", function() { Swal.close(); }));
+        root.append(head);
+
+        var stage = $('<div class="mk-detail-stage"></div>');
+        stage.append(createMarketRawImg("", item.imageUrl, displayName));
+        var pills = buildMarketVarPills(item.name || "", listing.variant);
+        if (pills) stage.append(pills);
+        root.append(stage);
+
+        var grid = $('<div class="mk-detail-grid"></div>');
+        var statPrice = $('<div class="mk-detail-stat"></div>')
+            .append($('<div class="mk-detail-stat-lbl">Price</div>'))
+            .append($('<div class="mk-detail-stat-val"></div>')
+                .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">'))
+                .append($('<span></span>').text(formatValue(price))));
+        var statVal = $('<div class="mk-detail-stat"></div>')
+            .append($('<div class="mk-detail-stat-lbl">Market Value</div>'))
+            .append($('<div class="mk-detail-stat-val"></div>').text(formatValue(itemVal)));
+        var statDeal = $('<div class="mk-detail-stat"></div>')
+            .append($('<div class="mk-detail-stat-lbl">Deal</div>'))
+            .append($('<div class="mk-detail-stat-val"></div>')
+                .css("color", deal.cls === "is-good" ? "#4ade80" : (deal.cls === "is-over" ? "#fbbf24" : "#e2e8f0"))
+                .text(deal.label));
+        var statAge = $('<div class="mk-detail-stat"></div>')
+            .append($('<div class="mk-detail-stat-lbl">Listed</div>'))
+            .append($('<div class="mk-detail-stat-val"></div>').text(formatMarketTimeAgo(listing.createdAt)));
+        grid.append(statPrice, statVal, statDeal, statAge);
+        root.append(grid);
+
+        var seller = $('<div class="mk-detail-seller"></div>');
+        if (isSafeAvatarUrl(listing.sellerAvatarUrl)) {
+            seller.append(createAvatarImg("", listing.sellerAvatarUrl, listing.sellerUsername || "Seller"));
+        }
+        var sellerMeta = $('<div style="min-width:0;flex:1;"></div>');
+        sellerMeta.append($('<div style="font-size:13px;font-weight:700;color:#f8fafc;"></div>').text(isMine ? "Listed by you" : (listing.sellerUsername || "Player")));
+        if (listing.note) {
+            sellerMeta.append($('<div style="font-size:12px;color:#94a3b8;margin-top:2px;"></div>').text('"' + listing.note + '"'));
+        }
+        seller.append(sellerMeta);
+        root.append(seller);
+
+        var btns = $('<div class="mk-btn-row"></div>');
+        if (isMine) {
+            btns.append($('<button type="button" class="mk-btn-primary">Edit Price</button>').on("click", function() {
+                Swal.close();
+                editMarketListing(listing);
+            }));
+            btns.append($('<button type="button" class="mk-btn-secondary" style="color:#f87171;">Remove</button>').on("click", function() {
+                Swal.close();
+                cancelMarketListing(listing);
+            }));
+        } else {
+            var canAfford = !currentUser || myLn >= price;
+            var buyBtn = $('<button type="button" class="mk-btn-primary"></button>')
+                .text(!currentUser ? "Sign in to Buy" : (canAfford ? "Buy for " + formatValue(price) : "Need " + formatValue(price - myLn) + " more"))
+                .prop("disabled", Boolean(currentUser && !canAfford))
+                .on("click", function() {
+                    Swal.close();
+                    buyMarketListing(listing);
+                });
+            btns.append(buyBtn);
+            if (isOwner) {
+                btns.append($('<button type="button" class="mk-btn-secondary" style="color:#f87171;">Delete</button>').on("click", function() {
+                    Swal.close();
+                    cancelMarketListing(listing, true);
+                }));
+            }
+        }
+        root.append(btns);
+
+        Swal.fire({
+            html: root[0],
+            showConfirmButton: false,
+            showCancelButton: false,
+            customClass: { popup: "mk-swal-popup" }
+        });
+    }
+
+    function renderMarketplace() {
+        var grid = $("#marketGrid");
+        var salesEl = $("#marketSalesList");
+        var filterBar = $("#marketFilterBar");
+
+        if (marketplaceTab === "sales") {
+            grid.addClass("hidden");
+            filterBar.addClass("hidden");
+            salesEl.removeClass("hidden").empty();
+            var sales = Array.isArray(marketplaceData.recentSales) ? marketplaceData.recentSales : [];
+            setMarketShowingCount(sales.length, sales.length === 1 ? "sale" : "sales");
+            if (sales.length === 0) {
+                salesEl.append($('<div class="inv-empty-state" style="text-align:center;padding:28px;"></div>').text("No completed marketplace sales yet."));
+                return;
+            }
+            sales.forEach(function(s) {
+                var item = s.item || {};
+                var row = $('<div class="market-sale-row"></div>');
+                var left = $('<div class="market-sale-left"></div>');
+                left.append(createMarketRawImg("market-sale-img", item.imageUrl, item.name || "Pet"));
+                var info = $('<div style="min-width:0;"></div>');
+                info.append($('<div style="font-size:13.5px;font-weight:700;color:#fff;"></div>').text(formatMarketDisplayName(item.name || "Pet")));
+                info.append($('<div style="font-size:12px;color:#8c96ad;"></div>').text((s.sellerUsername || "Seller") + " -> " + (s.buyerUsername || "Buyer") + " • " + formatMarketTimeAgo(s.soldAt)));
+                left.append(info);
+                var right = $('<div class="market-price-main" style="font-size:15px;"></div>')
+                    .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">'))
+                    .append($('<span></span>').text(formatValue(s.price || 0)));
+                row.append(left, right);
+                salesEl.append(row);
+            });
+            return;
+        }
+
+        salesEl.addClass("hidden");
+        filterBar.removeClass("hidden");
+        grid.removeClass("hidden").empty();
+
+        var myId = currentUser ? Number(currentUser.userId) : 0;
+        var isOwner = Boolean(currentUser && currentUser.isOwner);
+        var myLn = getUserLucknotes();
+        var list = (Array.isArray(marketplaceData.listings) ? marketplaceData.listings : []).slice();
+        if (marketplaceTab === "mine") {
+            if (!currentUser) {
+                setMarketShowingCount(0, "items");
+                grid.append($('<div class="inv-empty-state" style="grid-column:1/-1;text-align:center;padding:30px;"></div>').text("Sign in to view your listings."));
+                return;
+            }
+            list = list.filter(function(l) { return Number(l.sellerId) === myId; });
+        }
+
+        var query = String($("#marketSearchInput").val() || "").trim().toLowerCase();
+        var cat = String($("#marketCatSelect").val() || "all");
+        var variant = String($("#marketVariantSelect").val() || "all");
+        var sort = String($("#marketSortSelect").val() || "price_desc");
+
+        if (query) {
+            list = list.filter(function(l) {
+                var n = String((l.item && l.item.name) || "").toLowerCase();
+                var s = String(l.sellerUsername || "").toLowerCase();
+                var note = String(l.note || "").toLowerCase();
+                return n.indexOf(query) !== -1 || s.indexOf(query) !== -1 || note.indexOf(query) !== -1;
+            });
+        }
+        if (cat !== "all") {
+            list = list.filter(function(l) { return getMarketItemCategory(l.item, l) === cat; });
+        }
+        if (variant !== "all") {
+            list = list.filter(function(l) {
+                var v = String(l.variant || "").toLowerCase();
+                var raw = String((l.item && l.item.name) || "").toLowerCase();
+                var shortN = formatShortPetName((l.item && l.item.name) || "").toLowerCase();
+                if (variant === "mega") return v.indexOf("m") === 0 || raw.indexOf("mega") !== -1 || /^m[fr]*\s/.test(shortN);
+                if (variant === "neon") return v.indexOf("n") === 0 || raw.indexOf("neon") !== -1 || /^n[fr]*\s/.test(shortN);
+                if (variant === "fly") return v.indexOf("f") !== -1 || raw.indexOf("fly") !== -1 || /^[mn]?f/.test(shortN);
+                if (variant === "ride") return v.indexOf("r") !== -1 || raw.indexOf("ride") !== -1 || /^[mn]?f?r\s/.test(shortN);
+                return true;
+            });
+        }
+
+        list.sort(function(a, b) {
+            if (sort === "price_asc") return (Number(a.price) || 0) - (Number(b.price) || 0);
+            if (sort === "price_desc") return (Number(b.price) || 0) - (Number(a.price) || 0);
+            if (sort === "val_desc") return (Number(b.item && b.item.value) || 0) - (Number(a.item && a.item.value) || 0);
+            if (sort === "best_deal") {
+                return getMarketDealInfo(a.price, a.item && a.item.value).diffPct - getMarketDealInfo(b.price, b.item && b.item.value).diffPct;
+            }
+            return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+        });
+
+        setMarketShowingCount(list.length, list.length === 1 ? "item" : "items");
+
+        if (list.length === 0) {
+            grid.append($('<div class="inv-empty-state" style="grid-column:1/-1;text-align:center;padding:34px;"></div>').text(
+                marketplaceTab === "mine"
+                    ? "No active listings yet. Tap Sell to list a pet."
+                    : "No listings match your filters."
+            ));
+            return;
+        }
+
+        list.forEach(function(listing) {
+            var item = listing.item || {};
+            var isMine = myId > 0 && Number(listing.sellerId) === myId;
+            var price = Number(listing.price) || 0;
+            var itemVal = Number(item.value) || 0;
+            var deal = getMarketDealInfo(price, itemVal);
+            var displayName = formatMarketDisplayName(item.name || "Pet");
+
+            var card = $('<div class="market-card"></div>');
+            if (isMine) card.addClass("is-mine");
+
+            var stage = $('<div class="market-img-stage"></div>').on("click", function() {
+                openMarketDetailModal(listing);
+            });
+            stage.append(createMarketRawImg("market-card-img", item.imageUrl, displayName));
+
+            var stageActions = $('<div class="market-stage-actions"></div>');
+            stageActions.append(
+                $('<button type="button" class="market-stage-icon-btn" title="Details" aria-label="Details"></button>')
+                    .append(makeSvgIcon(MK_ICON_INFO, 14))
+                    .on("click", function(e) {
+                        e.stopPropagation();
+                        openMarketDetailModal(listing);
+                    })
+            );
+            stageActions.append(
+                $('<button type="button" class="market-stage-icon-btn" title="Share" aria-label="Share"></button>')
+                    .append(makeSvgIcon(MK_ICON_SHARE, 13))
+                    .on("click", function(e) {
+                        e.stopPropagation();
+                        copyMarketListingText(listing);
+                    })
+            );
+            stage.append(stageActions);
+
+            var pills = buildMarketVarPills(item.name || "", listing.variant);
+            if (pills) stage.append(pills);
+            card.append(stage);
+
+            var info = $('<div class="market-card-info"></div>');
+            info.append($('<div class="market-card-name"></div>').text(displayName).attr("title", displayName));
+
+            var sellerName = isMine ? "You" : (listing.sellerUsername || "Player");
+            var sellerRow = $('<div class="market-seller-row"></div>');
+            if (isSafeAvatarUrl(listing.sellerAvatarUrl)) {
+                sellerRow.append(createAvatarImg("market-seller-avatar", listing.sellerAvatarUrl, sellerName));
+            } else {
+                sellerRow.append($('<span class="market-seller-initial" aria-hidden="true"></span>').text(String(sellerName).charAt(0).toUpperCase() || "P"));
+            }
+            sellerRow.append($('<span class="market-seller-name"></span>').text(sellerName).attr("title", sellerName));
+            info.append(sellerRow);
+
+            var priceRow = $('<div class="market-price-row"></div>');
+            var priceMain = $('<div class="market-price-main"></div>')
+                .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">'))
+                .append($('<span></span>').text(formatValue(price)));
+            priceRow.append(priceMain);
+            if (deal.diffPct <= -5) {
+                priceRow.append($('<span class="market-deal-chip is-good"></span>').text("-" + Math.abs(deal.diffPct) + "%"));
+            } else if (deal.diffPct >= 10) {
+                priceRow.append($('<span class="market-deal-chip is-over"></span>').text("+" + deal.diffPct + "%"));
+            }
+            info.append(priceRow);
+            card.append(info);
+
+            var actions = $('<div class="market-actions-row"></div>');
+            if (isMine) {
+                actions.append(
+                    $('<button type="button" class="market-buy-btn">Edit</button>').on("click", function() {
+                        editMarketListing(listing);
+                    })
+                );
+                actions.append(
+                    $('<button type="button" class="market-icon-sq-btn is-danger" title="Remove listing" aria-label="Remove listing"></button>')
+                        .append(makeSvgIcon(MK_ICON_TRASH, 15))
+                        .on("click", function() {
+                            cancelMarketListing(listing);
+                        })
+                );
+            } else {
+                var canAfford = !currentUser || myLn >= price;
+                var buyBtn = $('<button type="button" class="market-buy-btn"></button>')
+                    .text(!currentUser ? "Sign in" : (canAfford ? "Buy" : "Need " + formatValue(price - myLn)))
+                    .prop("disabled", Boolean(currentUser && !canAfford))
+                    .on("click", function() {
+                        buyMarketListing(listing);
+                    });
+                actions.append(buyBtn);
+                if (isOwner) {
+                    actions.append(
+                        $('<button type="button" class="market-icon-sq-btn is-danger" title="Owner remove listing" aria-label="Owner remove listing"></button>')
+                            .append(makeSvgIcon(MK_ICON_TRASH, 15))
+                            .on("click", function() {
+                                cancelMarketListing(listing, true);
+                            })
+                    );
+                } else {
+                    actions.append(
+                        $('<button type="button" class="market-icon-sq-btn" title="Listing details" aria-label="Listing details"></button>')
+                            .append(makeSvgIcon(MK_ICON_BAG, 15))
+                            .on("click", function() {
+                                openMarketDetailModal(listing);
+                            })
+                    );
+                }
+            }
+            card.append(actions);
+            grid.append(card);
+        });
+    }
+
+    function openSellPetModal(preselectedItemId) {
+        if (!currentUser) {
+            login();
+            return;
+        }
+        var inv = Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
+        var eligible = inv.filter(function(it) { return it && it.catalogId !== "lucknotes"; });
+        if (eligible.length === 0) {
+            Swal.fire({ title: "No Pets to Sell", text: "You don't have any pets in your inventory to list right now.", icon: "info" });
+            return;
+        }
+
+        var selectedItem = eligible.find(function(it) { return String(it.id) === String(preselectedItemId || ""); }) || eligible[0];
+        var presets = [
+            { label: "-10%", mult: 0.9 },
+            { label: "Exact", mult: 1 },
+            { label: "+10%", mult: 1.1 },
+            { label: "+25%", mult: 1.25 }
+        ];
+
+        var root = $('<div class="mk-modal"></div>');
+        var head = $('<div class="mk-modal-head"></div>');
+        head.append($('<h3 class="mk-modal-title">List Pet</h3>'));
+        head.append($('<button type="button" class="mk-modal-close" aria-label="Close">&times;</button>').on("click", function() { Swal.close(); }));
+        root.append(head);
+
+        var previewStage = $('<div class="mk-preview-stage"></div>');
+        var previewName = $('<div class="mk-preview-name"></div>');
+        var previewSub = $('<div class="mk-preview-sub"></div>');
+        var previewCard = $('<div class="mk-preview-card"></div>')
+            .append(previewStage)
+            .append($('<div class="mk-preview-meta"></div>').append(previewName, previewSub));
+        root.append(previewCard);
+
+        var priceLblRow = $('<div class="mk-field-label-row"></div>');
+        priceLblRow.append($('<span>Price (Lucknotes)</span>'));
+        var dealLive = $('<span class="market-deal-chip"></span>');
+        priceLblRow.append(dealLive);
+
+        var priceInput = $('<input type="number" min="1" step="1" class="mk-input has-icon" placeholder="0">');
+        var priceWrap = $('<div class="mk-price-input-wrap"></div>')
+            .append($('<img src="/img/lucknotes.png" class="mk-price-icon" alt="" aria-hidden="true">'))
+            .append(priceInput);
+
+        var segRow = $('<div class="mk-seg-row"></div>');
+        var segButtons = [];
+
+        var marketTaxPct = Number((marketplaceData && marketplaceData.stats && marketplaceData.stats.marketTaxPct) != null ? marketplaceData.stats.marketTaxPct : 5);
+        if (!isFinite(marketTaxPct) || marketTaxPct < 0) marketTaxPct = 5;
+        var feeRow = $('<div class="mk-fee-row"></div>');
+        var feeLeft = $('<span></span>');
+        var feeRight = $('<strong></strong>');
+        feeRow.append(feeLeft, feeRight);
+
+        var noteLbl = $('<div class="mk-field-label-row"><span>Note (Optional)</span></div>');
+        var noteInput = $('<input type="text" maxlength="60" class="mk-input" style="font-weight:500;" placeholder="e.g. Fast deal">');
+        var errTxt = $('<div class="mk-err-txt"></div>');
+        var submitBtn = $('<button type="button" class="mk-btn-primary"></button>');
+        var cancelBtn = $('<button type="button" class="mk-btn-secondary">Cancel</button>').on("click", function() { Swal.close(); });
+
+        function syncPreview() {
+            var base = Math.max(1, Number(selectedItem && selectedItem.value) || 1);
+            var fullName = formatMarketDisplayName((selectedItem && selectedItem.name) || "Pet");
+            previewStage.empty().append(createMarketRawImg("", selectedItem && selectedItem.imageUrl, fullName));
+            var pills = buildMarketVarPills((selectedItem && selectedItem.name) || "", selectedItem && selectedItem.variant);
+            if (pills) previewStage.append(pills);
+            previewName.text(fullName);
+            previewSub.empty()
+                .append($('<span></span>').text("Val: " + formatValue(base)));
+            syncPriceMeta();
+        }
+
+        function syncPriceMeta() {
+            var base = Math.max(1, Number(selectedItem && selectedItem.value) || 1);
+            var p = Math.floor(Number(priceInput.val()) || 0);
+            var deal = getMarketDealInfo(p, base);
+            dealLive.removeClass("is-good is-over");
+            if (p < 1) {
+                dealLive.text("");
+                submitBtn.text("List Pet");
+            } else {
+                dealLive.text(deal.label);
+                if (deal.cls === "is-good") dealLive.addClass("is-good");
+                else if (deal.cls === "is-over") dealLive.addClass("is-over");
+                submitBtn.text("List for " + formatValue(p));
+            }
+            segButtons.forEach(function(entry) {
+                var target = Math.max(1, Math.round(base * entry.mult));
+                entry.btn.toggleClass("is-active", p === target);
+            });
+            errTxt.text("");
+        }
+
+        presets.forEach(function(q) {
+            var b = $('<button type="button" class="mk-seg-btn"></button>').text(q.label).on("click", function() {
+                var base = Math.max(1, Number(selectedItem && selectedItem.value) || 1);
+                priceInput.val(Math.max(1, Math.round(base * q.mult)));
+                syncPriceMeta();
+            });
+            segButtons.push({ btn: b, mult: q.mult });
+            segRow.append(b);
+        });
+
+        priceInput.on("input", syncPriceMeta);
+
+        if (!preselectedItemId && eligible.length > 1) {
+            var strip = $('<div class="mk-pet-strip"></div>');
+            eligible.forEach(function(item) {
+                var chip = $('<button type="button" class="mk-pet-chip"></button>');
+                if (selectedItem && item.id === selectedItem.id) chip.addClass("is-selected");
+                chip.append(createMarketRawImg("", item.imageUrl, item.name || "Pet"));
+                chip.append($('<span></span>').text(formatShortPetName(item.name || "Pet")));
+                chip.on("click", function() {
+                    selectedItem = item;
+                    strip.find(".mk-pet-chip").removeClass("is-selected");
+                    chip.addClass("is-selected");
+                    priceInput.val(Math.max(1, Math.round(Number(item.value) || 1)));
+                    syncPreview();
+                });
+                strip.append(chip);
+            });
+            root.append(strip);
+        }
+
+        priceInput.val(Math.max(1, Math.round(Number(selectedItem.value) || 1)));
+        syncPreview();
+
+        submitBtn.on("click", function() {
+            var p = Math.floor(Number(priceInput.val()));
+            if (!selectedItem || !selectedItem.id) {
+                errTxt.text("Select a pet to list.");
+                return;
+            }
+            if (!isFinite(p) || p < 1) {
+                errTxt.text("Enter a whole number price of at least 1.");
+                return;
+            }
+            submitBtn.prop("disabled", true).text("Listing...");
+            fetch("/api/marketplace/list", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ itemId: selectedItem.id, price: p, note: String(noteInput.val() || "").trim() })
+            })
+            .then(function(res) { return res.json(); })
+            .then(function(data) {
+                if (data.error) {
+                    submitBtn.prop("disabled", false);
+                    syncPriceMeta();
+                    errTxt.text(data.error);
+                    return;
+                }
+                if (data.user) {
+                    currentUser = data.user;
+                    renderInventory(data.user);
+                }
+                if (Array.isArray(data.listings)) {
+                    marketplaceData = data;
+                    renderMarketplace();
+                }
+                Swal.fire({
+                    toast: true,
+                    position: "top-end",
+                    icon: "success",
+                    title: "Listed for " + formatValue(p) + " LN",
+                    showConfirmButton: false,
+                    timer: 2000
+                });
+            })
+            .catch(function() {
+                submitBtn.prop("disabled", false);
+                syncPriceMeta();
+                errTxt.text("Failed to list pet. Try again.");
+            });
+        });
+
+        root.append(priceLblRow, priceWrap, segRow, noteLbl, noteInput, errTxt, $('<div class="mk-btn-row"></div>').append(submitBtn, cancelBtn));
+
+        Swal.fire({
+            html: root[0],
+            showConfirmButton: false,
+            showCancelButton: false,
+            customClass: { popup: "mk-swal-popup" }
+        });
+    }
+
+    function buyMarketListing(listing) {
+        if (!currentUser) {
+            login();
+            return;
+        }
+        var itemName = formatMarketDisplayName((listing.item && listing.item.name) || "Pet");
+        var price = Number(listing.price) || 0;
+        Swal.fire({
+            title: "Buy " + itemName + "?",
+            text: "Pay " + formatValue(price) + " Lucknotes to " + (listing.sellerUsername || "seller") + ". The pet goes straight to your inventory.",
+            icon: "question",
+            showCancelButton: true,
+            confirmButtonText: "Buy for " + formatValue(price)
+        }).then(function(r) {
+            if (!r.isConfirmed) return;
+            fetch("/api/marketplace/buy", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ listingId: listing.id })
+            })
+            .then(function(res) { return res.json(); })
+            .then(function(data) {
+                if (data.error) {
+                    Swal.fire({ title: "Error", text: data.error, icon: "error" });
+                    return;
+                }
+                if (data.user) {
+                    currentUser = data.user;
+                    renderInventory(data.user);
+                }
+                if (Array.isArray(data.listings)) {
+                    marketplaceData = data;
+                    renderMarketplace();
+                }
+                Swal.fire({
+                    toast: true,
+                    position: "top-end",
+                    icon: "success",
+                    title: itemName + " added to inventory",
+                    showConfirmButton: false,
+                    timer: 2200
+                });
+            })
+            .catch(function() {
+                Swal.fire({ title: "Error", text: "Failed to buy listing.", icon: "error" });
+            });
+        });
+    }
+
+    function editMarketListing(listing) {
+        var item = listing.item || {};
+        var base = Math.max(1, Number(item.value) || 1);
+        var displayName = formatMarketDisplayName(item.name || "Pet");
+        var root = $('<div class="mk-modal"></div>');
+        var head = $('<div class="mk-modal-head"></div>');
+        head.append($('<h3 class="mk-modal-title">Edit Listing</h3>'));
+        head.append($('<button type="button" class="mk-modal-close" aria-label="Close">&times;</button>').on("click", function() { Swal.close(); }));
+        root.append(head);
+
+        var pStage = $('<div class="mk-preview-stage"></div>').append(createMarketRawImg("", item.imageUrl, displayName));
+        var pills = buildMarketVarPills(item.name || "", listing.variant);
+        if (pills) pStage.append(pills);
+        root.append(
+            $('<div class="mk-preview-card"></div>')
+                .append(pStage)
+                .append($('<div class="mk-preview-meta"></div>')
+                    .append($('<div class="mk-preview-name"></div>').text(displayName))
+                    .append($('<div class="mk-preview-sub"></div>').text("Val: " + formatValue(base))))
+        );
+
+        var priceLblRow = $('<div class="mk-field-label-row"><span>New Price</span></div>');
+        var dealLive = $('<span class="market-deal-chip"></span>');
+        priceLblRow.append(dealLive);
+
+        var priceInput = $('<input type="number" min="1" step="1" class="mk-input has-icon">').val(Number(listing.price) || 1);
+        var priceWrap = $('<div class="mk-price-input-wrap"></div>')
+            .append($('<img src="/img/lucknotes.png" class="mk-price-icon" alt="" aria-hidden="true">'))
+            .append(priceInput);
+
+        var segRow = $('<div class="mk-seg-row"></div>');
+        var segButtons = [];
+        [
+            { label: "-10%", mult: 0.9 },
+            { label: "Exact", mult: 1 },
+            { label: "+10%", mult: 1.1 },
+            { label: "+25%", mult: 1.25 }
+        ].forEach(function(q) {
+            var b = $('<button type="button" class="mk-seg-btn"></button>').text(q.label).on("click", function() {
+                priceInput.val(Math.max(1, Math.round(base * q.mult)));
+                syncEditMeta();
+            });
+            segButtons.push({ btn: b, mult: q.mult });
+            segRow.append(b);
+        });
+
+        var marketTaxPct = Number((marketplaceData && marketplaceData.stats && marketplaceData.stats.marketTaxPct) != null ? marketplaceData.stats.marketTaxPct : 5);
+        if (!isFinite(marketTaxPct) || marketTaxPct < 0) marketTaxPct = 5;
+        var feeRow = $('<div class="mk-fee-row"></div>');
+        var feeLeft = $('<span></span>');
+        var feeRight = $('<strong></strong>');
+        feeRow.append(feeLeft, feeRight);
+
+        var noteLbl = $('<div class="mk-field-label-row"><span>Note (Optional)</span></div>');
+        var noteInput = $('<input type="text" maxlength="60" class="mk-input" style="font-weight:500;">').val(String(listing.note || ""));
+        var errTxt = $('<div class="mk-err-txt"></div>');
+        var saveBtn = $('<button type="button" class="mk-btn-primary">Save</button>');
+        var cancelBtn = $('<button type="button" class="mk-btn-secondary">Cancel</button>').on("click", function() { Swal.close(); });
+
+        function syncEditMeta() {
+            var p = Math.floor(Number(priceInput.val()) || 0);
+            var deal = getMarketDealInfo(p, base);
+            dealLive.removeClass("is-good is-over");
+            if (p >= 1) {
+                dealLive.text(deal.label);
+                if (deal.cls === "is-good") dealLive.addClass("is-good");
+                else if (deal.cls === "is-over") dealLive.addClass("is-over");
+            } else {
+                dealLive.text("");
+            }
+            segButtons.forEach(function(entry) {
+                entry.btn.toggleClass("is-active", p === Math.max(1, Math.round(base * entry.mult)));
+            });
+            errTxt.text("");
+        }
+        priceInput.on("input", syncEditMeta);
+        syncEditMeta();
+
+        saveBtn.on("click", function() {
+            var p = Math.floor(Number(priceInput.val()));
+            if (!isFinite(p) || p < 1) {
+                errTxt.text("Enter a valid whole number price >= 1.");
+                return;
+            }
+            saveBtn.prop("disabled", true).text("Saving...");
+            fetch("/api/marketplace/update-price", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ listingId: listing.id, price: p, note: String(noteInput.val() || "").trim() })
+            })
+            .then(function(res) { return res.json(); })
+            .then(function(data) {
+                if (data.error) {
+                    saveBtn.prop("disabled", false).text("Save");
+                    errTxt.text(data.error);
+                    return;
+                }
+                if (Array.isArray(data.listings)) {
+                    marketplaceData = data;
+                    renderMarketplace();
+                    if (ownerOverviewData) {
+                        ownerOverviewData.marketplace = data;
+                        if (ownerActiveTab === "market") renderOwnerMarket();
+                        renderOwnerStats();
+                    }
+                }
+                Swal.fire({ toast: true, position: "top-end", icon: "success", title: "Listing updated", showConfirmButton: false, timer: 1600 });
+            })
+            .catch(function() {
+                saveBtn.prop("disabled", false).text("Save");
+                errTxt.text("Failed to update listing.");
+            });
+        });
+
+        root.append(priceLblRow, priceWrap, segRow, noteLbl, noteInput, errTxt, $('<div class="mk-btn-row"></div>').append(saveBtn, cancelBtn));
+
+        Swal.fire({
+            html: root[0],
+            showConfirmButton: false,
+            showCancelButton: false,
+            customClass: { popup: "mk-swal-popup" }
+        });
+    }
+
+    function cancelMarketListing(listing, asOwner) {
+        var title = asOwner ? "Remove this listing?" : "Cancel your listing?";
+        var text = asOwner
+            ? "The pet will be returned to " + (listing.sellerUsername || "the seller") + "'s inventory."
+            : "Your pet will be returned to your inventory right away.";
+        Swal.fire({
+            title: title,
+            text: text,
+            icon: "warning",
+            showCancelButton: true,
+            confirmButtonText: asOwner ? "Remove Listing" : "Cancel Listing"
+        }).then(function(r) {
+            if (!r.isConfirmed) return;
+            fetch("/api/marketplace/cancel", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ listingId: listing.id })
+            })
+            .then(function(res) { return res.json(); })
+            .then(function(data) {
+                if (data.error) {
+                    Swal.fire({ title: "Error", text: data.error, icon: "error" });
+                    return;
+                }
+                if (data.user) {
+                    currentUser = data.user;
+                    renderInventory(data.user);
+                }
+                if (Array.isArray(data.listings)) {
+                    marketplaceData = data;
+                    renderMarketplace();
+                    if (ownerOverviewData) {
+                        ownerOverviewData.marketplace = data;
+                        if (ownerActiveTab === "market") renderOwnerMarket();
+                        renderOwnerStats();
+                    }
+                }
+            })
+            .catch(function() {
+                Swal.fire({ title: "Error", text: "Failed to cancel listing.", icon: "error" });
+            });
+        });
+    }
+
     function getBjPlayers(m) {
         if (!m) return [];
         if (Array.isArray(m.players) && m.players.length > 0) return m.players;
@@ -3818,8 +4897,10 @@
             var isStarting = m.status === "starting";
             var isOpen = m.status === "open";
             var isDone = m.status === "completed";
-            var minV = formatValue(m.minJoinValue || Math.max(1, Math.ceil((Number(m.hostValue) || 1) * 0.95)));
-            var maxV = formatValue(m.maxJoinValue || Math.max(Number(m.hostValue) || 1, Math.floor((Number(m.hostValue) || 1) * 1.05)));
+            var bjHostVal = Math.max(1, formatValue(m.hostValue));
+            var bjSpread = Math.max(2, Math.floor(bjHostVal * 0.05));
+            var minV = formatValue(m.minJoinValue || Math.max(1, bjHostVal - bjSpread));
+            var maxV = formatValue(m.maxJoinValue || (bjHostVal + bjSpread));
 
             var card = $('<div class="bj-match-card"></div>');
             if (isLive || isStarting) card.addClass("is-live");
@@ -3868,18 +4949,14 @@
             card.append(left);
 
             var right = $('<div class="bj-match-right"></div>');
-            var statusTag = $('<span class="bj-status-tag"></span>');
             if (isStarting) {
                 var startSecs = m.startAt ? Math.max(0, Math.ceil((Number(m.startAt) - Date.now()) / 1000)) : 5;
-                statusTag.addClass("is-live").attr("data-bj-start", String(m.startAt || "")).text("STARTING " + startSecs + "s");
+                right.append($('<span class="bj-status-tag is-live"></span>').attr("data-bj-start", String(m.startAt || "")).text("STARTING " + startSecs + "s"));
             } else if (isLive) {
-                statusTag.addClass("is-live").text("LIVE");
-            } else if (isOpen) {
-                statusTag.addClass("is-open").text("OPEN");
-            } else {
-                statusTag.addClass("is-done").text(m.winnerUsername ? ("WIN: " + m.winnerUsername) : "TIE");
+                right.append($('<span class="bj-status-tag is-live"></span>').text("LIVE"));
+            } else if (!isOpen) {
+                right.append($('<span class="bj-status-tag is-done"></span>').text(m.winnerUsername ? ("WIN: " + m.winnerUsername) : "TIE"));
             }
-            right.append(statusTag);
 
             var actions = $('<div class="bj-match-actions"></div>');
             var isOwnerBj = Boolean(currentUser && currentUser.isOwner);
@@ -4153,51 +5230,89 @@
         }
         var inv = Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
         var eligible = inv.filter(function(item) { return (Number(item && item.value) || 0) > 0; });
-        if (eligible.length === 0) {
+        var myLn = getUserLucknotes();
+        if (eligible.length === 0 && myLn <= 0) {
             Swal.fire({
-                title: "No Eligible Pets",
-                text: "You need at least one pet with value greater than 0 to post a Blackjack match.",
+                title: "No Eligible Pets or Lucknotes",
+                text: "You need at least one pet or Lucknotes to post a Blackjack match.",
                 icon: "info"
             });
             return;
         }
         var selectedMap = {};
+        var bjLnAmt = 0;
         var root = $('<div></div>');
+        var lnStrip = $('<div class="ln-wager-strip"></div>');
+        var lnTop = $('<div class="ln-wager-top"></div>')
+            .append($('<span>Lucknotes</span>'));
+        var lnRow = $('<div class="ln-wager-row"></div>');
+        var lnInput = $('<input type="number" min="0" step="1" inputmode="numeric" class="ln-wager-input" placeholder="0">');
+        var lnInputWrap = $('<div class="ln-wager-input-wrap"></div>')
+            .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">'))
+            .append(lnInput);
+        function setBjLn(val, fromInput) {
+            var rawStr = String(val == null ? "" : val).trim();
+            if (rawStr === "") {
+                bjLnAmt = 0;
+                if (!fromInput) lnInput.val("");
+                refreshSummary();
+                return;
+            }
+            var parsed = Math.floor(Number(rawStr));
+            var n = (!isFinite(parsed) || parsed < 0) ? 0 : parsed;
+            var clamped = n > myLn;
+            if (clamped) n = myLn;
+            bjLnAmt = n;
+            if (!fromInput || clamped || parsed < 0 || !isFinite(parsed)) {
+                lnInput.val(n > 0 ? String(n) : "");
+            }
+            refreshSummary();
+        }
+        lnInput.on("input", function() { setBjLn(this.value, true); });
+        lnRow.append(
+            lnInputWrap,
+            $('<button type="button" class="ln-preset-btn">Max</button>').on("click", function() { setBjLn(myLn, false); }),
+            $('<button type="button" class="ln-preset-btn">Clear</button>').on("click", function() { setBjLn(0, false); })
+        );
+        lnStrip.append(lnTop, lnRow);
+        root.append(lnStrip);
+
         var summary = $('<div class="bj-picker-summary"></div>');
-        var countSpan = $('<span></span>').text("Selected: 0/20");
-        var totalSpan = $('<span class="is-ok"></span>').text("Total: 0 Val");
+        var countSpan = $('<span></span>').text("Pets: 0");
+        var totalSpan = $('<span class="is-bad"></span>').text("Total: 0 Val");
         summary.append(countSpan).append(totalSpan);
         root.append(summary);
 
         function refreshSummary() {
             var chosen = eligible.filter(function(it) { return Boolean(selectedMap[it.id]); });
-            var sum = chosen.reduce(function(acc, it) { return acc + (Number(it.value) || 0); }, 0);
-            countSpan.text("Selected: " + chosen.length + "/20");
+            var sum = chosen.reduce(function(acc, it) { return acc + (Number(it.value) || 0); }, 0) + bjLnAmt;
+            countSpan.text("Pets: " + chosen.length + (bjLnAmt > 0 ? (" + " + formatValue(bjLnAmt) + " LN") : ""));
             totalSpan.text("Total: " + formatValue(sum) + " Val").toggleClass("is-ok", sum >= 1).toggleClass("is-bad", sum < 1);
         }
 
-        var wrap = $('<div class="gw-picker-grid"></div>');
-        eligible.forEach(function(item) {
-            var card = $('<button type="button" class="gw-picker-card"></button>');
-            if (isSafeItemImageUrl(item.imageUrl)) {
-                card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
-            }
-            card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
-            card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
-            card.on("click", function() {
-                if (selectedMap[item.id]) {
-                    delete selectedMap[item.id];
-                    card.removeClass("is-selected");
-                } else {
-                    if (Object.keys(selectedMap).length >= 20) return;
-                    selectedMap[item.id] = item;
-                    card.addClass("is-selected");
+        if (eligible.length > 0) {
+            var wrap = $('<div class="gw-picker-grid"></div>');
+            eligible.forEach(function(item) {
+                var card = $('<button type="button" class="gw-picker-card"></button>');
+                if (isSafeItemImageUrl(item.imageUrl)) {
+                    card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
                 }
-                refreshSummary();
+                card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
+                card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
+                card.on("click", function() {
+                    if (selectedMap[item.id]) {
+                        delete selectedMap[item.id];
+                        card.removeClass("is-selected");
+                    } else {
+                        selectedMap[item.id] = item;
+                        card.addClass("is-selected");
+                    }
+                    refreshSummary();
+                });
+                wrap.append(card);
             });
-            wrap.append(card);
-        });
-        root.append(wrap);
+            root.append(wrap);
+        }
         Swal.fire({
             title: "Post 1v1 Blackjack",
             html: root[0],
@@ -4207,26 +5322,32 @@
             cancelButtonText: "Close",
             preConfirm: function() {
                 var chosen = Object.keys(selectedMap).map(function(k) { return selectedMap[k]; });
-                if (chosen.length === 0) {
-                    Swal.showValidationMessage("Select at least 1 pet.");
+                if (chosen.length === 0 && bjLnAmt <= 0) {
+                    Swal.showValidationMessage("Select a pet or enter Lucknotes to wager.");
                     return false;
                 }
-                return chosen;
+                return { items: chosen, lucknotesAmount: bjLnAmt };
             }
         }).then(function(r) {
-            if (r.isConfirmed && Array.isArray(r.value) && r.value.length > 0) {
-                createBlackjackMatch(r.value);
+            if (r.isConfirmed && r.value) {
+                createBlackjackMatch(r.value.items, r.value.lucknotesAmount);
             }
         });
     }
 
-    function createBlackjackMatch(items) {
-        if (!currentUser || !Array.isArray(items) || items.length === 0) return;
+    function createBlackjackMatch(items, lucknotesAmount) {
+        var arr = Array.isArray(items) ? items : [];
+        var lnAmt = Math.max(0, Math.floor(Number(lucknotesAmount) || 0));
+        if (!currentUser || (arr.length === 0 && lnAmt <= 0)) return;
         fetch("/api/blackjack/create", {
             method: "POST",
             credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ itemIds: items.map(function(it) { return it.id; }), maxPlayers: 2 })
+            body: JSON.stringify({
+                itemIds: arr.map(function(it) { return it.id; }),
+                lucknotesAmount: lnAmt,
+                maxPlayers: 2
+            })
         })
         .then(function(res) { return res.json(); })
         .then(function(data) {
@@ -4279,57 +5400,98 @@
         }
         var m = blackjackMatches.find(function(x) { return Number(x.id) === Number(matchId); });
         if (!m) return;
-        var minV = formatValue(m.minJoinValue || Math.max(1, Math.ceil((Number(m.hostValue) || 1) * 0.95)));
-        var maxV = formatValue(m.maxJoinValue || Math.max(Number(m.hostValue) || 1, Math.floor((Number(m.hostValue) || 1) * 1.05)));
+        var bjHostVal = Math.max(1, formatValue(m.hostValue));
+        var bjSpread = Math.max(2, Math.floor(bjHostVal * 0.05));
+        var minV = formatValue(m.minJoinValue || Math.max(1, bjHostVal - bjSpread));
+        var maxV = formatValue(m.maxJoinValue || (bjHostVal + bjSpread));
         var inv = Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
         var eligible = inv.filter(function(item) { return (Number(item && item.value) || 0) > 0; });
-        if (eligible.length === 0) {
+        var myLn = getUserLucknotes();
+        if (eligible.length === 0 && myLn <= 0) {
             Swal.fire({
-                title: "No Eligible Pets",
-                text: "You need pets totaling between " + minV + " and " + maxV + " Val to join this table.",
+                title: "No Eligible Pets or Lucknotes",
+                text: "You need pets or Lucknotes totaling between " + minV + " and " + maxV + " Val to join this table.",
                 icon: "info"
             });
             return;
         }
         var selectedMap = {};
+        var bjLnAmt = 0;
         var root = $('<div></div>');
         root.append($('<div class="bj-picker-label"></div>').text("Required Total: " + minV + " - " + maxV + " Val"));
+
+        var lnStrip = $('<div class="ln-wager-strip"></div>');
+        var lnTop = $('<div class="ln-wager-top"></div>')
+            .append($('<span>Lucknotes</span>'));
+        var lnRow = $('<div class="ln-wager-row"></div>');
+        var lnInput = $('<input type="number" min="0" step="1" inputmode="numeric" class="ln-wager-input" placeholder="0">');
+        var lnInputWrap = $('<div class="ln-wager-input-wrap"></div>')
+            .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">'))
+            .append(lnInput);
+        function setBjJoinLn(val, fromInput) {
+            var rawStr = String(val == null ? "" : val).trim();
+            if (rawStr === "") {
+                bjLnAmt = 0;
+                if (!fromInput) lnInput.val("");
+                refreshSummary();
+                return;
+            }
+            var parsed = Math.floor(Number(rawStr));
+            var n = (!isFinite(parsed) || parsed < 0) ? 0 : parsed;
+            var clamped = n > myLn;
+            if (clamped) n = myLn;
+            bjLnAmt = n;
+            if (!fromInput || clamped || parsed < 0 || !isFinite(parsed)) {
+                lnInput.val(n > 0 ? String(n) : "");
+            }
+            refreshSummary();
+        }
+        lnInput.on("input", function() { setBjJoinLn(this.value, true); });
+        lnRow.append(
+            lnInputWrap,
+            $('<button type="button" class="ln-preset-btn">Max</button>').on("click", function() { setBjJoinLn(myLn, false); }),
+            $('<button type="button" class="ln-preset-btn">Clear</button>').on("click", function() { setBjJoinLn(0, false); })
+        );
+        lnStrip.append(lnTop, lnRow);
+        root.append(lnStrip);
+
         var summary = $('<div class="bj-picker-summary"></div>');
-        var countSpan = $('<span></span>').text("Selected: 0/20");
+        var countSpan = $('<span></span>').text("Pets: 0");
         var totalSpan = $('<span class="is-bad"></span>').text("Total: 0 Val");
         summary.append(countSpan).append(totalSpan);
         root.append(summary);
 
         function refreshSummary() {
             var chosen = eligible.filter(function(it) { return Boolean(selectedMap[it.id]); });
-            var sum = chosen.reduce(function(acc, it) { return acc + (Number(it.value) || 0); }, 0);
+            var sum = chosen.reduce(function(acc, it) { return acc + (Number(it.value) || 0); }, 0) + bjLnAmt;
             var inRange = sum >= minV && sum <= maxV;
-            countSpan.text("Selected: " + chosen.length + "/20");
+            countSpan.text("Pets: " + chosen.length + (bjLnAmt > 0 ? (" + " + formatValue(bjLnAmt) + " LN") : ""));
             totalSpan.text("Total: " + formatValue(sum) + " Val").toggleClass("is-ok", inRange).toggleClass("is-bad", !inRange);
         }
 
-        var wrap = $('<div class="gw-picker-grid"></div>');
-        eligible.forEach(function(item) {
-            var card = $('<button type="button" class="gw-picker-card"></button>');
-            if (isSafeItemImageUrl(item.imageUrl)) {
-                card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
-            }
-            card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
-            card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
-            card.on("click", function() {
-                if (selectedMap[item.id]) {
-                    delete selectedMap[item.id];
-                    card.removeClass("is-selected");
-                } else {
-                    if (Object.keys(selectedMap).length >= 20) return;
-                    selectedMap[item.id] = item;
-                    card.addClass("is-selected");
+        if (eligible.length > 0) {
+            var wrap = $('<div class="gw-picker-grid"></div>');
+            eligible.forEach(function(item) {
+                var card = $('<button type="button" class="gw-picker-card"></button>');
+                if (isSafeItemImageUrl(item.imageUrl)) {
+                    card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
                 }
-                refreshSummary();
+                card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
+                card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
+                card.on("click", function() {
+                    if (selectedMap[item.id]) {
+                        delete selectedMap[item.id];
+                        card.removeClass("is-selected");
+                    } else {
+                        selectedMap[item.id] = item;
+                        card.addClass("is-selected");
+                    }
+                    refreshSummary();
+                });
+                wrap.append(card);
             });
-            wrap.append(card);
-        });
-        root.append(wrap);
+            root.append(wrap);
+        }
         Swal.fire({
             title: "Join 1v1 Blackjack",
             html: root[0],
@@ -4339,31 +5501,37 @@
             cancelButtonText: "Close",
             preConfirm: function() {
                 var chosen = Object.keys(selectedMap).map(function(k) { return selectedMap[k]; });
-                if (chosen.length === 0) {
-                    Swal.showValidationMessage("Select at least 1 pet.");
+                if (chosen.length === 0 && bjLnAmt <= 0) {
+                    Swal.showValidationMessage("Select at least 1 pet or enter Lucknotes.");
                     return false;
                 }
-                var sum = chosen.reduce(function(acc, it) { return acc + (Number(it.value) || 0); }, 0);
+                var sum = chosen.reduce(function(acc, it) { return acc + (Number(it.value) || 0); }, 0) + bjLnAmt;
                 if (sum < minV || sum > maxV) {
                     Swal.showValidationMessage("Total value must be between " + minV + " and " + maxV + " Val.");
                     return false;
                 }
-                return chosen;
+                return { items: chosen, lucknotesAmount: bjLnAmt };
             }
         }).then(function(r) {
-            if (r.isConfirmed && Array.isArray(r.value) && r.value.length > 0) {
-                joinBlackjackMatch(matchId, r.value);
+            if (r.isConfirmed && r.value) {
+                joinBlackjackMatch(matchId, r.value.items, r.value.lucknotesAmount);
             }
         });
     }
 
-    function joinBlackjackMatch(matchId, items) {
-        if (!currentUser || !Array.isArray(items) || items.length === 0) return;
+    function joinBlackjackMatch(matchId, items, lucknotesAmount) {
+        var arr = Array.isArray(items) ? items : [];
+        var lnAmt = Math.max(0, Math.floor(Number(lucknotesAmount) || 0));
+        if (!currentUser || (arr.length === 0 && lnAmt <= 0)) return;
         fetch("/api/blackjack/join", {
             method: "POST",
             credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ matchId: matchId, itemIds: items.map(function(it) { return it.id; }) })
+            body: JSON.stringify({
+                matchId: matchId,
+                itemIds: arr.map(function(it) { return it.id; }),
+                lucknotesAmount: lnAmt
+            })
         })
         .then(function(res) { return res.json(); })
         .then(function(data) {
@@ -4467,6 +5635,27 @@
         hub.text("POT");
     }
 
+    var jackpotAvatarCache = {};
+    function getJackpotAvatarImg(entry) {
+        if (!entry) return null;
+        var src = isSafeAvatarUrl(entry.avatarUrl)
+            ? entry.avatarUrl
+            : ("/api/avatar/" + Math.floor(Math.abs(Number(entry.userId) || 0)));
+        if (!src) return null;
+        var cached = jackpotAvatarCache[src];
+        if (cached) return cached.complete && cached.naturalWidth > 0 ? cached : null;
+        var img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = function() {
+            if (!jackpotIsSpinning && jackpotCurrent) {
+                drawJackpotWheel(jackpotCurrent, jackpotWheelRotation);
+            }
+        };
+        img.src = src;
+        jackpotAvatarCache[src] = img;
+        return null;
+    }
+
     function drawJackpotWheel(round, rotDeg) {
         var canvas = document.getElementById("jackpotWheelCanvas");
         if (!canvas || !canvas.getContext) return;
@@ -4514,20 +5703,50 @@
             ctx.strokeStyle = "#080c16";
             ctx.stroke();
 
-            if (slice > 0.24) {
+            if (slice > 0.16) {
                 var mid = startAngle + slice / 2;
-                var tx = cx + Math.cos(mid) * (radius * 0.67);
-                var ty = cy + Math.sin(mid) * (radius * 0.67);
+                var avDist = radius * 0.7;
+                var ax = cx + Math.cos(mid) * avDist;
+                var ay = cy + Math.sin(mid) * avDist;
+                var avR = slice > 0.7 ? 20 : slice > 0.35 ? 16 : 12;
+                var avImg = getJackpotAvatarImg(e);
+
                 ctx.save();
-                ctx.translate(tx, ty);
-                ctx.rotate(mid + Math.PI / 2);
-                ctx.fillStyle = "#ffffff";
-                ctx.font = "800 12px Inter, system-ui, sans-serif";
-                ctx.textAlign = "center";
-                ctx.textBaseline = "middle";
-                var pctLabel = (Number(e.chancePct) || 0).toFixed(1) + "%";
-                ctx.fillText(pctLabel, 0, 0);
+                ctx.beginPath();
+                ctx.arc(ax, ay, avR + 2, 0, Math.PI * 2);
+                ctx.fillStyle = "#080c16";
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(ax, ay, avR, 0, Math.PI * 2);
+                ctx.clip();
+                if (avImg) {
+                    ctx.drawImage(avImg, ax - avR, ay - avR, avR * 2, avR * 2);
+                } else {
+                    ctx.fillStyle = "#1e293b";
+                    ctx.fillRect(ax - avR, ay - avR, avR * 2, avR * 2);
+                    ctx.fillStyle = "#ffffff";
+                    ctx.font = "800 " + Math.max(10, Math.round(avR * 0.9)) + "px Inter, system-ui, sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText(String(e.username || "P").charAt(0).toUpperCase(), ax, ay);
+                }
                 ctx.restore();
+
+                if (slice > 0.42) {
+                    var tx = cx + Math.cos(mid) * (radius * 0.46);
+                    var ty = cy + Math.sin(mid) * (radius * 0.46);
+                    ctx.save();
+                    ctx.translate(tx, ty);
+                    ctx.fillStyle = "#ffffff";
+                    ctx.font = "800 11px Inter, system-ui, sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.shadowColor = "rgba(0,0,0,0.65)";
+                    ctx.shadowBlur = 4;
+                    ctx.fillText((Number(e.chancePct) || 0).toFixed(1) + "%", 0, 0);
+                    ctx.restore();
+                }
             }
             startAngle = endAngle;
         });
@@ -4675,34 +5894,107 @@
         }
         var inv = Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
         var eligible = inv.filter(function(item) { return (Number(item && item.value) || 0) > 0; });
-        if (eligible.length === 0) {
+        var myLn = getUserLucknotes();
+        if (eligible.length === 0 && myLn <= 0) {
             Swal.fire({
-                title: "No Eligible Pets",
-                text: "You need at least one pet with value greater than 0 to join Jackpot.",
+                title: "No Eligible Pets or Lucknotes",
+                text: "You need at least one pet or Lucknotes to join Jackpot.",
                 icon: "info"
             });
             return;
         }
-        var wrap = $('<div class="gw-picker-grid"></div>');
-        eligible.forEach(function(item) {
-            var card = $('<button type="button" class="gw-picker-card"></button>');
-            if (isSafeItemImageUrl(item.imageUrl)) {
-                card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
-            }
-            card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
-            card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
-            card.on("click", function() {
+        var root = $('<div></div>');
+        var lnStrip = $('<div class="ln-wager-strip"></div>');
+        var lnTop = $('<div class="ln-wager-top"></div>')
+            .append($('<span>Lucknotes</span>'));
+        var lnRow = $('<div class="ln-wager-row"></div>');
+        var lnInput = $('<input type="number" min="1" step="1" inputmode="numeric" class="ln-wager-input" placeholder="0">')
+            .val(myLn > 0 ? Math.min(myLn, 100) : "")
+            .prop("disabled", myLn <= 0);
+        var lnInputWrap = $('<div class="ln-wager-input-wrap"></div>')
+            .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">'))
+            .append(lnInput);
+        var lnMaxBtn = $('<button type="button" class="ln-preset-btn">Max</button>')
+            .prop("disabled", myLn <= 0)
+            .on("click", function() { lnInput.val(myLn); });
+        var lnClearBtn = $('<button type="button" class="ln-preset-btn">Clear</button>')
+            .prop("disabled", myLn <= 0)
+            .on("click", function() { lnInput.val(""); });
+        var joinLnBtn = $('<button type="button" class="ln-preset-btn is-match" style="padding:8px 13px;"></button>')
+            .text(myLn > 0 ? "Enter" : "0 LN")
+            .prop("disabled", myLn <= 0)
+            .on("click", function() {
+                var amt = Math.floor(Number(lnInput.val()) || 0);
+                if (!isFinite(amt) || amt < 1 || amt > myLn) {
+                    Swal.showValidationMessage("Enter a Lucknotes amount between 1 and " + formatValue(myLn) + ".");
+                    return;
+                }
                 Swal.close();
-                joinJackpotWithPet(item);
+                joinJackpotWithLucknotes(amt);
             });
-            wrap.append(card);
-        });
+        lnRow.append(lnInputWrap, lnMaxBtn, lnClearBtn, joinLnBtn);
+        lnStrip.append(lnTop, lnRow);
+        root.append(lnStrip);
+
+        if (eligible.length > 0) {
+            root.append($('<div style="font-size:12px;font-weight:700;color:#94a3b8;text-align:left;margin-bottom:6px;"></div>').text("Or pick a pet to enter:"));
+            var wrap = $('<div class="gw-picker-grid"></div>');
+            eligible.forEach(function(item) {
+                var card = $('<button type="button" class="gw-picker-card"></button>');
+                if (isSafeItemImageUrl(item.imageUrl)) {
+                    card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
+                }
+                card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
+                card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
+                card.on("click", function() {
+                    Swal.close();
+                    joinJackpotWithPet(item);
+                });
+                wrap.append(card);
+            });
+            root.append(wrap);
+        }
         Swal.fire({
-            title: "Enter Jackpot with a Pet",
-            html: wrap[0],
+            title: "Enter Jackpot",
+            html: root[0],
             showConfirmButton: false,
             showCancelButton: true,
             cancelButtonText: "Close"
+        });
+    }
+
+    function joinJackpotWithLucknotes(amount) {
+        var amt = Math.floor(Number(amount) || 0);
+        if (!currentUser || amt < 1) return;
+        fetch("/api/jackpot/join", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ lucknotesAmount: amt })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.error) {
+                Swal.fire({ title: "Error", text: data.error, icon: "error" });
+                return;
+            }
+            if (data.user) {
+                currentUser = data.user;
+                renderInventory(data.user);
+            }
+            if (data.current) {
+                renderJackpotState(data.current);
+            }
+            Swal.fire({
+                title: "Entered Jackpot!",
+                text: "Added " + formatValue(amt) + " Lucknotes to the wheel.",
+                icon: "success",
+                timer: 1800,
+                showConfirmButton: false
+            });
+        })
+        .catch(function() {
+            Swal.fire({ title: "Error", text: "Failed to join Jackpot.", icon: "error" });
         });
     }
 
@@ -5133,9 +6425,12 @@
         $("#ownerTabUsers").toggleClass("hidden", tab !== "users");
         $("#ownerTabRoles").toggleClass("hidden", tab !== "roles");
         $("#ownerTabLive").toggleClass("hidden", tab !== "live");
+        $("#ownerTabMarket").toggleClass("hidden", tab !== "market");
         $("#ownerTabBot").toggleClass("hidden", tab !== "bot");
         if (tab === "roles") {
             renderOwnerRoles();
+        } else if (tab === "market") {
+            renderOwnerMarket();
         }
     }
 
@@ -5164,6 +6459,32 @@
         }).catch(function() {
             btn.prop("disabled", false);
             Swal.fire({ title: "Error", text: "Could not save bot settings.", icon: "error" });
+        });
+    }
+
+    function saveOwnerTaxSettings() {
+        var marketTaxPct = Math.floor(Number($("#ownerMarketTaxInput").val()));
+        var gameTaxPct = Math.floor(Number($("#ownerGameTaxInput").val()));
+        var btn = $("#ownerSaveTaxBtn").prop("disabled", true);
+        ownerFetch("/api/admin/tax-settings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ marketTaxPct: marketTaxPct, gameTaxPct: gameTaxPct })
+        }).then(function(res) {
+            btn.prop("disabled", false);
+            if (!res.ok || !res.data || res.data.error) {
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not save tax rates.", icon: "error" });
+                return;
+            }
+            if (res.data.taxSettings) {
+                $("#ownerMarketTaxInput").val(String(res.data.taxSettings.marketTaxPct));
+                $("#ownerGameTaxInput").val(String(res.data.taxSettings.gameTaxPct));
+                $("#ownerTotalTaxedLbl").text("Total taxed: " + formatValue(res.data.taxSettings.totalTaxed || 0) + " LN");
+            }
+            Swal.fire({ toast: true, position: "top-end", icon: "success", title: "Tax rates saved", showConfirmButton: false, timer: 1600 });
+        }).catch(function() {
+            btn.prop("disabled", false);
+            Swal.fire({ title: "Error", text: "Could not save tax rates.", icon: "error" });
         });
     }
 
@@ -5197,6 +6518,11 @@
                 $("#ownerBotUsernameInput").val(currentBotSettings.botUsername);
                 $("#ownerBotJoinUrlInput").val(currentBotSettings.botJoinUrl);
             }
+            if (res.data.taxSettings) {
+                $("#ownerMarketTaxInput").val(String(res.data.taxSettings.marketTaxPct != null ? res.data.taxSettings.marketTaxPct : 5));
+                $("#ownerGameTaxInput").val(String(res.data.taxSettings.gameTaxPct != null ? res.data.taxSettings.gameTaxPct : 5));
+                $("#ownerTotalTaxedLbl").text("Total taxed: " + formatValue(res.data.taxSettings.totalTaxed || 0) + " LN");
+            }
             if (res.data.storage) {
                 var st = res.data.storage;
                 var badge = $("#ownerStorageBadge");
@@ -5215,6 +6541,7 @@
             renderOwnerUsers();
             renderOwnerRoles();
             renderOwnerLive();
+            renderOwnerMarket();
             if (ownerSelectedUserId) {
                 renderOwnerUserDetail();
             }
@@ -5241,9 +6568,11 @@
             ["Players", s.totalUsers],
             ["Open Matches", s.openMatches],
             ["Open Giveaways", s.openGiveaways],
+            ["Listings", s.activeListings != null ? s.activeListings : (ownerOverviewData.marketplace && ownerOverviewData.marketplace.stats ? ownerOverviewData.marketplace.stats.activeListings : 0)],
             ["Banned", s.bannedUsers],
             ["Muted", s.mutedUsers],
-            ["Synced Pets", (s.syncedBasePets || s.syncedPets || 0)]
+            ["Synced Pets", (s.syncedBasePets || s.syncedPets || 0)],
+            ["LN Taxed", formatValue(s.totalLnTaxed || 0)]
         ].forEach(function(pair) {
             var card = $('<div class="owner-stat-card"></div>');
             card.append($('<span class="owner-stat-label"></span>').text(pair[0]));
@@ -5494,7 +6823,7 @@
         h3.append($('<span style="color:#8c96ad;font-size:13px;font-weight:600;"></span>').text("(ID: " + u.userId + ")"));
         titleWrap.append(h3);
         var isMuted = u.mutedUntil === -1 || u.mutedUntil > Date.now();
-        var statusLine = "Profit: " + formatValue(u.profit) + " | Inventory: " + u.inventoryCount + " pets (" + formatValue(u.inventoryValue) + " Val)";
+        var statusLine = "Lucknotes: " + formatValue(u.lucknotes || 0) + " | Profit: " + formatValue(u.profit) + " | Inventory: " + u.inventoryCount + " pets (" + formatValue(u.inventoryValue) + " Val)";
         if (u.banned) statusLine += " | BANNED (" + (u.banReason || "No reason") + ")";
         if (isMuted) statusLine += " | MUTED (" + (u.muteReason || "Muted") + ")";
         titleWrap.append($('<div style="font-size:12px;color:#94a3b8;margin-top:2px;"></div>').text(statusLine));
@@ -5615,7 +6944,27 @@
         var previewEl = $('<span id="ownerVariantPreview" class="owner-var-preview"></span>');
         varBar.append(tierGroup, potGroup, previewEl);
 
-        box.append(giveRow, varBar);
+        var lnBox = $('<div class="owner-ln-box"></div>');
+        var lnBalEl = $('<div class="owner-ln-balance"></div>')
+            .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true">'))
+            .append($('<span></span>').text("Lucknotes: " + formatValue(u.lucknotes || 0)));
+        var lnControls = $('<div class="owner-toolbar" style="gap:6px;"></div>');
+        var lnAmtIn = $('<input type="number" min="0" step="1" class="owner-input" placeholder="Amount" style="width:120px;min-height:36px;">').val("100");
+        lnControls.append(
+            lnAmtIn,
+            $('<button type="button" class="market-buy-btn" style="padding:7px 12px;border-radius:8px;font-size:12px;font-weight:800;min-height:36px;">+ Give LN</button>').on("click", function() {
+                ownerAdjustLucknotes(u.userId, "add", Number(lnAmtIn.val()));
+            }),
+            $('<button type="button" class="btn-secondary" style="padding:7px 12px;border-radius:8px;font-size:12px;min-height:36px;border-color:rgba(248,113,113,0.5);color:#fca5a5;">- Remove LN</button>').on("click", function() {
+                ownerAdjustLucknotes(u.userId, "remove", Number(lnAmtIn.val()));
+            }),
+            $('<button type="button" class="btn-secondary" style="padding:7px 12px;border-radius:8px;font-size:12px;min-height:36px;">Set LN</button>').on("click", function() {
+                ownerAdjustLucknotes(u.userId, "set", Number(lnAmtIn.val()));
+            })
+        );
+        lnBox.append(lnBalEl, lnControls);
+
+        box.append(lnBox, giveRow, varBar);
         renderOwnerPetOptions();
 
         // Inventory items
@@ -5676,6 +7025,89 @@
                     ownerDeleteChat(m.id);
                 }));
                 cList.append(row);
+            });
+        }
+    }
+
+    function renderOwnerMarket() {
+        var sumEl = $("#ownerMarketSummary").empty();
+        var listEl = $("#ownerMarketListingsList").empty();
+        var salesEl = $("#ownerMarketSalesList").empty();
+        if (!ownerOverviewData) return;
+
+        var snap = ownerOverviewData.marketplace || marketplaceData || {};
+        var listings = Array.isArray(snap.listings) ? snap.listings : [];
+        var sales = Array.isArray(snap.recentSales) ? snap.recentSales : [];
+        var st = snap.stats || {};
+
+        [
+            ["Active", listings.length],
+            ["Floor", formatValue(st.floorPrice || 0) + " LN"],
+            ["Sales", st.salesCount || sales.length],
+            ["Volume", formatValue(st.totalVolume || 0) + " LN"]
+        ].forEach(function(pair) {
+            var card = $('<div class="owner-market-stat"></div>');
+            card.append($('<span class="owner-market-stat-lbl"></span>').text(pair[0]));
+            card.append($('<span class="owner-market-stat-val"></span>').text(String(pair[1])));
+            sumEl.append(card);
+        });
+
+        var q = String($("#ownerMarketSearch").val() || "").trim().toLowerCase();
+        var filtered = listings.filter(function(l) {
+            if (!q) return true;
+            var name = String((l.item && l.item.name) || "").toLowerCase();
+            var seller = String(l.sellerUsername || "").toLowerCase();
+            return name.indexOf(q) !== -1 || seller.indexOf(q) !== -1;
+        });
+
+        if (filtered.length === 0) {
+            listEl.append($('<div class="inv-empty-state"></div>').text(listings.length === 0 ? "No active marketplace listings." : "No listings match your search."));
+        } else {
+            filtered.forEach(function(listing) {
+                var item = listing.item || {};
+                var row = $('<div class="owner-market-item"></div>');
+                if (isSafeItemImageUrl(item.imageUrl)) {
+                    row.append(createMarketRawImg("owner-market-thumb", item.imageUrl, item.name || "Pet"));
+                }
+                var meta = $('<div class="owner-market-meta"></div>');
+                meta.append($('<div class="owner-market-title"></div>').text("#" + listing.id + " • " + formatMarketDisplayName(item.name || "Pet")));
+                var sub = $('<div class="owner-market-sub"></div>');
+                if (isSafeAvatarUrl(listing.sellerAvatarUrl)) {
+                    sub.append(createAvatarImg("market-seller-avatar", listing.sellerAvatarUrl, listing.sellerUsername || "Seller"));
+                } else {
+                    sub.append($('<span class="market-seller-initial" aria-hidden="true"></span>').text(String(listing.sellerUsername || "P").charAt(0).toUpperCase()));
+                }
+                sub.append($('<span></span>').text(listing.sellerUsername || "Player"));
+                sub.append($('<span>•</span>'));
+                sub.append($('<span style="display:inline-flex;align-items:center;gap:4px;color:#7dd3fc;"></span>')
+                    .append($('<img src="/img/lucknotes.png" class="ln-icon-sm" alt="" aria-hidden="true" style="height:10px;">'))
+                    .append($('<span></span>').text(formatValue(listing.price || 0))));
+                sub.append($('<span>• Val ' + formatValue(item.value || 0) + '</span>'));
+                meta.append(sub);
+                row.append(meta);
+
+                var btns = $('<div class="owner-market-actions"></div>');
+                btns.append($('<button type="button" class="owner-market-btn">Edit Price</button>').on("click", function() {
+                    editMarketListing(listing);
+                }));
+                btns.append($('<button type="button" class="owner-market-btn is-danger">Remove</button>').on("click", function() {
+                    cancelMarketListing(listing, true);
+                }));
+                row.append(btns);
+                listEl.append(row);
+            });
+        }
+
+        if (sales.length === 0) {
+            salesEl.append($('<div class="inv-empty-state"></div>').text("No completed sales yet."));
+        } else {
+            sales.slice(0, 20).forEach(function(s) {
+                var row = $('<div class="owner-user-row" style="cursor:default;"></div>');
+                var petName = (s.item && s.item.name) ? formatMarketDisplayName(s.item.name) : "Pet";
+                var txt = petName + " • " + (s.sellerUsername || "Seller") + " → " + (s.buyerUsername || "Buyer") + " for " + formatValue(s.price || 0) + " LN";
+                row.append($('<div style="font-size:12.5px;color:#cbd5e1;min-width:0;overflow:hidden;text-overflow:ellipsis;"></div>').text(txt));
+                row.append($('<span style="font-size:11px;color:#64748b;flex-shrink:0;"></span>').text(formatOwnerTime(s.soldAt)));
+                salesEl.append(row);
             });
         }
     }
@@ -5741,6 +7173,28 @@
         }).then(function(res) {
             if (!res.ok || res.data.error) {
                 Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not clear inventory.", icon: "error" });
+                return;
+            }
+            if (currentUser && Number(userId) === Number(currentUser.userId)) {
+                restoreSession(true);
+            }
+            loadOwnerOverview();
+        });
+    }
+
+    function ownerAdjustLucknotes(userId, mode, amount) {
+        var amt = Math.floor(Number(amount));
+        if (!isFinite(amt) || amt < 0 || (mode !== "set" && amt < 1)) {
+            Swal.fire({ title: "Invalid Amount", text: "Enter a valid whole number of Lucknotes.", icon: "warning" });
+            return;
+        }
+        ownerFetch("/api/admin/lucknotes/adjust", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId: userId, mode: mode, amount: amt })
+        }).then(function(res) {
+            if (!res.ok || (res.data && res.data.error)) {
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not update Lucknotes.", icon: "error" });
                 return;
             }
             if (currentUser && Number(userId) === Number(currentUser.userId)) {
@@ -5931,6 +7385,13 @@
                 info.append($("<div class=\"inv-card-name\"></div>").text(shortName));
                 info.append($('<div class="inv-card-value"></div>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(item.value))) + '</span>'));
                 var actions = $("<div class=\"inv-card-actions\"></div>");
+                if (item.catalogId !== "lucknotes") {
+                    actions.append(
+                        $('<button type="button" class="btn-secondary inv-action-btn inv-sell-btn">Sell</button>').on("click", function() {
+                            openSellPetModal(item.id);
+                        })
+                    );
+                }
                 actions.append(
                     $("<a href=\"https://discord.gg/T3YEf7SDA7\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"btn-primary inv-action-btn\">Withdraw</a>")
                 );
@@ -5960,9 +7421,9 @@
         var isOwner = Boolean(user && user.isOwner);
         document.body.classList.toggle("is-owner", isOwner);
         if (isOwner) {
-            $("#ownerBtn").removeClass("hidden");
+            $("#dropdownOwnerBtn").removeClass("hidden");
         } else {
-            $("#ownerBtn").addClass("hidden");
+            $("#dropdownOwnerBtn").addClass("hidden");
         }
         $("#createMatchBtn").attr("onclick", "createMatch()");
         $("#profitValue").text(formatValue(user.profit));
@@ -5987,13 +7448,13 @@
         closeAccountMenu();
         document.body.classList.remove("is-owner");
         $("#matchbtn").text("My Matches");
-        $("#ownerBtn").addClass("hidden");
+        $("#dropdownOwnerBtn").addClass("hidden");
         $("#ownerView").addClass("hidden");
         $("#statsView").addClass("hidden");
         $("#accountMenuWrap").addClass("hidden");
         $("#inventoryBagBtn").addClass("hidden").removeClass("is-active");
-        $("#headerInvValue").text("0");
-        $("#invTotalValue").text("0");
+        $("#headerLucknotesValue").text("0");
+        $("#marketBalanceVal").text("0");
         $("#userAvatarImg").addClass("hidden").removeAttr("src");
         $("#dropdownAvatarImg").removeAttr("src");
         $("#loginBtn").removeClass("hidden");
@@ -6420,13 +7881,57 @@
             .attr("data-ts", String(msgTimestamp))
             .text(formatChatTimeAgo(msgTimestamp));
         headEl.append(nameEl).append(timeEl);
+        if (msg.id) {
+            var replyBtn = $('<button type="button" class="chat-reply-btn" aria-label="Reply to message" title="Reply"></button>')
+                .html('<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 14 4 9 9 4"></polyline><path d="M20 20v-7a4 4 0 0 0-4-4H4"></path></svg>')
+                .on("click", function(ev) {
+                    ev.stopPropagation();
+                    setChatReply(msg);
+                });
+            headEl.append(replyBtn);
+        }
         text.append(headEl);
+        if (msg.replyTo && msg.replyTo.id) {
+            var quoteEl = $('<div class="chat-reply-quote"></div>')
+                .append($('<span class="chat-reply-quote-author"></span>').text("@" + (msg.replyTo.displayname || "Player")))
+                .append($('<span class="chat-reply-quote-text"></span>').text(msg.replyTo.message || ""))
+                .on("click", function() {
+                    var targetRow = $('#chatcontainer .chatline').filter(function() {
+                        return $(this).attr("data-chat-id") === msg.replyTo.id;
+                    }).first();
+                    if (targetRow.length && targetRow[0].scrollIntoView) {
+                        targetRow[0].scrollIntoView({ behavior: "smooth", block: "center" });
+                    }
+                });
+            text.append(quoteEl);
+        }
         var msgEl = $("<div class='msg'></div>");
         appendChatTextWithMentions(msgEl, textContent);
         text.append(msgEl);
         element.append(text);
         container.append(element);
         container.scrollTop(container.prop("scrollHeight"));
+    }
+
+    var activeChatReply = null;
+    function setChatReply(msg) {
+        if (!msg || !msg.id) return;
+        activeChatReply = {
+            id: String(msg.id),
+            displayname: String(msg.displayname || "Player"),
+            message: String(msg.message || "").slice(0, 100)
+        };
+        $("#chatReplyBarName").text("@" + activeChatReply.displayname);
+        $("#chatReplyBarText").text(activeChatReply.message);
+        $("#chatReplyBar").removeClass("hidden");
+        $("#chatmsg").trigger("focus");
+    }
+
+    function clearChatReply() {
+        activeChatReply = null;
+        $("#chatReplyBar").addClass("hidden");
+        $("#chatReplyBarName").text("");
+        $("#chatReplyBarText").text("");
     }
 
     function setOnlineStatus(count) {
@@ -6487,12 +7992,162 @@
                 confirmButtonText: "OK"
             });
         }
+        if (data.marketSale && data.marketSale.itemName) {
+            Swal.fire({
+                titleText: "Pet Sold on Marketplace!",
+                text: "Sold " + data.marketSale.itemName + " for +" + formatValue(data.marketSale.price) + " Lucknotes to " + (data.marketSale.buyerUsername || "a player") + ".",
+                icon: "success",
+                timer: 4500,
+                confirmButtonText: "Awesome"
+            });
+        }
     });
 
     var activeTipRecipient = null;
     var tipSelectedIds = [];
     var tipSelectedValue = 0;
+    var tipLucknotesAmount = 0;
     var isSendingTip = false;
+
+    function buildProfileProfitChart(history, fallbackProfit) {
+        var ns = "http://www.w3.org/2000/svg";
+        var svg = document.createElementNS(ns, "svg");
+        svg.setAttribute("viewBox", "0 0 320 120");
+        svg.setAttribute("preserveAspectRatio", "none");
+        svg.setAttribute("class", "profile-history-chart");
+
+        var pts = Array.isArray(history) && history.length > 0
+            ? history.map(function(p) { return Number(p && p.profit) || 0; })
+            : [0, Number(fallbackProfit) || 0];
+        if (pts.length === 1) {
+            pts = [0, pts[0]];
+        }
+
+        var minVal = Math.min(0, Math.min.apply(null, pts));
+        var maxVal = Math.max(0, Math.max.apply(null, pts));
+        if (maxVal - minVal < 1) {
+            maxVal = minVal + 10;
+            minVal = minVal - 10;
+        }
+        var padTop = 10;
+        var padBot = 10;
+        var padX = 6;
+        var w = 320 - padX * 2;
+        var h = 120 - padTop - padBot;
+
+        function mapX(i) {
+            return padX + (pts.length > 1 ? (i / (pts.length - 1)) * w : w);
+        }
+        function mapY(v) {
+            return padTop + (1 - (v - minVal) / (maxVal - minVal)) * h;
+        }
+
+        var zeroY = mapY(0);
+        var uid = "phc" + Math.floor(Math.random() * 1e9);
+
+        var defs = document.createElementNS(ns, "defs");
+
+        var posClip = document.createElementNS(ns, "clipPath");
+        posClip.setAttribute("id", uid + "-pos");
+        var posRect = document.createElementNS(ns, "rect");
+        posRect.setAttribute("x", "0");
+        posRect.setAttribute("y", "0");
+        posRect.setAttribute("width", "320");
+        posRect.setAttribute("height", String(Math.max(0, zeroY)));
+        posClip.appendChild(posRect);
+        defs.appendChild(posClip);
+
+        var negClip = document.createElementNS(ns, "clipPath");
+        negClip.setAttribute("id", uid + "-neg");
+        var negRect = document.createElementNS(ns, "rect");
+        negRect.setAttribute("x", "0");
+        negRect.setAttribute("y", String(zeroY));
+        negRect.setAttribute("width", "320");
+        negRect.setAttribute("height", String(Math.max(0, 120 - zeroY)));
+        negClip.appendChild(negRect);
+        defs.appendChild(negClip);
+
+        var posGrad = document.createElementNS(ns, "linearGradient");
+        posGrad.setAttribute("id", uid + "-pg");
+        posGrad.setAttribute("x1", "0"); posGrad.setAttribute("y1", "0");
+        posGrad.setAttribute("x2", "0"); posGrad.setAttribute("y2", "1");
+        var pg1 = document.createElementNS(ns, "stop");
+        pg1.setAttribute("offset", "0%"); pg1.setAttribute("stop-color", "#22c55e"); pg1.setAttribute("stop-opacity", "0.38");
+        var pg2 = document.createElementNS(ns, "stop");
+        pg2.setAttribute("offset", "100%"); pg2.setAttribute("stop-color", "#22c55e"); pg2.setAttribute("stop-opacity", "0.02");
+        posGrad.appendChild(pg1); posGrad.appendChild(pg2);
+        defs.appendChild(posGrad);
+
+        var negGrad = document.createElementNS(ns, "linearGradient");
+        negGrad.setAttribute("id", uid + "-ng");
+        negGrad.setAttribute("x1", "0"); negGrad.setAttribute("y1", "0");
+        negGrad.setAttribute("x2", "0"); negGrad.setAttribute("y2", "1");
+        var ng1 = document.createElementNS(ns, "stop");
+        ng1.setAttribute("offset", "0%"); ng1.setAttribute("stop-color", "#ef4444"); ng1.setAttribute("stop-opacity", "0.02");
+        var ng2 = document.createElementNS(ns, "stop");
+        ng2.setAttribute("offset", "100%"); ng2.setAttribute("stop-color", "#ef4444"); ng2.setAttribute("stop-opacity", "0.35");
+        negGrad.appendChild(ng1); negGrad.appendChild(ng2);
+        defs.appendChild(negGrad);
+
+        svg.appendChild(defs);
+
+        var lineD = pts.map(function(v, i) {
+            return (i === 0 ? "M" : "L") + mapX(i).toFixed(1) + "," + mapY(v).toFixed(1);
+        }).join(" ");
+        var areaD = lineD + " L" + mapX(pts.length - 1).toFixed(1) + "," + zeroY.toFixed(1) + " L" + mapX(0).toFixed(1) + "," + zeroY.toFixed(1) + " Z";
+
+        var baseLine = document.createElementNS(ns, "line");
+        baseLine.setAttribute("x1", String(padX));
+        baseLine.setAttribute("x2", String(320 - padX));
+        baseLine.setAttribute("y1", zeroY.toFixed(1));
+        baseLine.setAttribute("y2", zeroY.toFixed(1));
+        baseLine.setAttribute("stroke", "rgba(148,163,184,0.28)");
+        baseLine.setAttribute("stroke-width", "1.2");
+        baseLine.setAttribute("stroke-dasharray", "3 4");
+        svg.appendChild(baseLine);
+
+        var posArea = document.createElementNS(ns, "path");
+        posArea.setAttribute("d", areaD);
+        posArea.setAttribute("fill", "url(#" + uid + "-pg)");
+        posArea.setAttribute("clip-path", "url(#" + uid + "-pos)");
+        svg.appendChild(posArea);
+
+        var negArea = document.createElementNS(ns, "path");
+        negArea.setAttribute("d", areaD);
+        negArea.setAttribute("fill", "url(#" + uid + "-ng)");
+        negArea.setAttribute("clip-path", "url(#" + uid + "-neg)");
+        svg.appendChild(negArea);
+
+        var posLine = document.createElementNS(ns, "path");
+        posLine.setAttribute("d", lineD);
+        posLine.setAttribute("fill", "none");
+        posLine.setAttribute("stroke", "#4ade80");
+        posLine.setAttribute("stroke-width", "2.2");
+        posLine.setAttribute("stroke-linejoin", "round");
+        posLine.setAttribute("stroke-linecap", "round");
+        posLine.setAttribute("clip-path", "url(#" + uid + "-pos)");
+        svg.appendChild(posLine);
+
+        var negLine = document.createElementNS(ns, "path");
+        negLine.setAttribute("d", lineD);
+        negLine.setAttribute("fill", "none");
+        negLine.setAttribute("stroke", "#f87171");
+        negLine.setAttribute("stroke-width", "2.2");
+        negLine.setAttribute("stroke-linejoin", "round");
+        negLine.setAttribute("stroke-linecap", "round");
+        negLine.setAttribute("clip-path", "url(#" + uid + "-neg)");
+        svg.appendChild(negLine);
+
+        var lastV = pts[pts.length - 1];
+        var dot = document.createElementNS(ns, "circle");
+        dot.setAttribute("cx", mapX(pts.length - 1).toFixed(1));
+        dot.setAttribute("cy", mapY(lastV).toFixed(1));
+        dot.setAttribute("r", "4");
+        dot.setAttribute("fill", lastV >= 0 ? "#4ade80" : "#f87171");
+        svg.appendChild(dot);
+
+        return svg;
+    }
 
     function openPlayerProfile(userId, fallbackName, fallbackAvatar, fallbackRank) {
         var safeId = Number(userId);
@@ -6504,6 +8159,42 @@
         loadingText.className = "profile-tip-note";
         loadingText.textContent = "Loading profile...";
         container.appendChild(loadingText);
+
+        function makeStatIconSvg(kind, cls) {
+            var color = "#38bdf8";
+            var pathD = "";
+            if (kind === "won") {
+                color = "#4ade80";
+                return '<svg viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>';
+            }
+            if (kind === "lost") {
+                color = "#f87171";
+                return '<svg viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/></svg>';
+            }
+            if (kind === "profit") {
+                color = cls === "neg" ? "#f87171" : "#4ade80";
+                if (cls === "neg") {
+                    return '<svg viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/></svg>';
+                }
+                return '<svg viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>';
+            }
+            // "bet" - wager stack/coins
+            return '<svg viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="7" rx="8" ry="3"/><path d="M4 7v5c0 1.66 3.58 3 8 3s8-1.34 8-3V7"/><path d="M4 12v5c0 1.66 3.58 3 8 3s8-1.34 8-3v-5"/></svg>';
+        }
+
+        function makeStatValRow(kind, textStr, cls) {
+            var row = document.createElement("div");
+            row.className = "profile-stat-val-row";
+            var iconWrap = document.createElement("span");
+            iconWrap.className = "profile-stat-icon";
+            iconWrap.innerHTML = makeStatIconSvg(kind, cls);
+            row.appendChild(iconWrap);
+            var valEl = document.createElement("span");
+            valEl.className = "profile-stat-val" + (cls ? " " + cls : "");
+            valEl.textContent = textStr;
+            row.appendChild(valEl);
+            return row;
+        }
 
         function renderProfile(profile) {
             container.textContent = "";
@@ -6521,6 +8212,9 @@
             };
             head.appendChild(avEl);
 
+            var headMeta = document.createElement("div");
+            headMeta.className = "profile-modal-head-meta";
+
             var nameRow = document.createElement("div");
             nameRow.className = "profile-modal-name-row";
             var nameEl = document.createElement("div");
@@ -6528,10 +8222,10 @@
             nameEl.textContent = profile.displayName || profile.username || "Player";
             nameRow.appendChild(nameEl);
             if (profile.isOwner) {
-                var roleBadge = document.createElement("span");
-                roleBadge.className = "profile-modal-role";
-                roleBadge.textContent = "Owner";
-                nameRow.appendChild(roleBadge);
+                var ownerIcon = document.createElement("span");
+                ownerIcon.className = "owner-sword-icon";
+                ownerIcon.setAttribute("aria-hidden", "true");
+                nameRow.appendChild(ownerIcon);
             } else if (profile.isMod) {
                 var modIcon = document.createElement("span");
                 modIcon.className = "mod-shield-icon";
@@ -6539,42 +8233,56 @@
                 modIcon.setAttribute("aria-label", "Moderator");
                 nameRow.appendChild(modIcon);
             }
-            head.appendChild(nameRow);
+            headMeta.appendChild(nameRow);
 
-            if (profile.username) {
+            if (!profile.isOwner) {
                 var subEl = document.createElement("div");
                 subEl.className = "profile-modal-sub";
-                subEl.textContent = "@" + profile.username;
-                head.appendChild(subEl);
+                subEl.textContent = profile.isMod ? "Mod" : "User";
+                headMeta.appendChild(subEl);
             }
+
+            head.appendChild(headMeta);
             container.appendChild(head);
+
+            var profitVal = formatValue(profile.profit);
+            var totalBet = formatValue(profile.totalWagered || 0);
+            var totalWon = formatValue(profile.totalWon != null ? profile.totalWon : (totalBet > 0 ? Math.max(0, (totalBet + profitVal) / 2) : Math.max(0, profitVal)));
+            var totalLost = formatValue(profile.totalLost != null ? profile.totalLost : (totalBet > 0 ? Math.max(0, (totalBet - profitVal) / 2) : Math.max(0, -profitVal)));
+            var profitStr = profitVal.toLocaleString("en-US");
+            var profitCls = profitVal > 0 ? "pos" : profitVal < 0 ? "neg" : "";
 
             var stats = document.createElement("div");
             stats.className = "profile-modal-stats";
-            var profitVal = formatValue(profile.profit);
-            var statDefs = [
-                { label: "Wins", val: String(Math.max(0, Number(profile.wins) || 0)), cls: "" },
-                { label: "Losses", val: String(Math.max(0, Number(profile.losses) || 0)), cls: "" },
-                {
-                    label: "Profit",
-                    val: (profitVal > 0 ? "+" : "") + String(profitVal),
-                    cls: profitVal > 0 ? "pos" : profitVal < 0 ? "neg" : ""
-                }
-            ];
-            statDefs.forEach(function(st) {
+            [
+                { kind: "bet", label: "Total Bet", val: totalBet.toLocaleString("en-US"), cls: "" },
+                { kind: "profit", label: "Total Profit", val: profitStr, cls: profitCls },
+                { kind: "won", label: "Total Won", val: totalWon.toLocaleString("en-US"), cls: "pos" },
+                { kind: "lost", label: "Total Lost", val: totalLost.toLocaleString("en-US"), cls: "neg" }
+            ].forEach(function(st) {
                 var box = document.createElement("div");
                 box.className = "profile-stat-box";
+                box.appendChild(makeStatValRow(st.kind, st.val, st.cls));
                 var lbl = document.createElement("div");
                 lbl.className = "profile-stat-label";
                 lbl.textContent = st.label;
-                var valEl = document.createElement("div");
-                valEl.className = "profile-stat-val" + (st.cls ? " " + st.cls : "");
-                valEl.textContent = st.val;
                 box.appendChild(lbl);
-                box.appendChild(valEl);
                 stats.appendChild(box);
             });
             container.appendChild(stats);
+
+            var histCard = document.createElement("div");
+            histCard.className = "profile-history-card";
+            var histHead = document.createElement("div");
+            histHead.className = "profile-history-head";
+            var histTitle = document.createElement("div");
+            histTitle.className = "profile-history-title";
+            histTitle.textContent = "Game History";
+            histHead.appendChild(histTitle);
+            histHead.appendChild(makeStatValRow("profit", profitStr, profitCls));
+            histCard.appendChild(histHead);
+            histCard.appendChild(buildProfileProfitChart(profile.profitHistory, profitVal));
+            container.appendChild(histCard);
 
             var isSelf = currentUser && Number(currentUser.userId) === safeId;
             if (!isSelf) {
@@ -6585,7 +8293,7 @@
                 tipBtn.className = "btn-primary profile-tip-btn";
                 tipBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 7h-2.18c.11-.31.18-.65.18-1a3 3 0 0 0-5.5-1.65l-.5.67-.5-.68C10.96 3.54 10.05 3 9 3a3 3 0 0 0-3 3c0 .35.07.69.18 1H4a2 2 0 0 0-2 2v3h20V9a2 2 0 0 0-2-2Zm-9 0H9a1 1 0 1 1 0-2c.68 0 1.32.45 2 2Zm4 0h-2c.68-1.55 1.32-2 2-2a1 1 0 1 1 0 2ZM3 19a2 2 0 0 0 2 2h6v-7H3v5Zm10 2h6a2 2 0 0 0 2-2v-5h-8v7Z"/></svg>';
                 var tipLabel = document.createElement("span");
-                tipLabel.textContent = "Tip Player";
+                tipLabel.textContent = "Tip";
                 tipBtn.appendChild(tipLabel);
                 tipBtn.addEventListener("click", function() {
                     Swal.close();
@@ -6629,8 +8337,8 @@
             html: container,
             showConfirmButton: false,
             showCloseButton: true,
-            showCancelButton: true,
-            cancelButtonText: "Close"
+            showCancelButton: false,
+            customClass: { popup: "profile-swal-popup" }
         });
 
         fetch("/api/users/" + encodeURIComponent(String(safeId)) + "/public", {
@@ -6721,6 +8429,33 @@
         });
     }
 
+    function updateTipFooter() {
+        var total = Math.max(0, formatValue(tipSelectedValue + tipLucknotesAmount));
+        $("#tipValdiv").text("Value: " + formatValue(total));
+        $("#tipSendBtn").prop("disabled", tipSelectedIds.length === 0 && tipLucknotesAmount <= 0);
+    }
+
+    function setTipLucknotes(raw, fromInput) {
+        var bal = getUserLucknotes();
+        var rawStr = String(raw == null ? "" : raw).trim();
+        var inputEl = $("#tipLucknotesInput");
+        if (rawStr === "") {
+            tipLucknotesAmount = 0;
+            if (!fromInput) inputEl.val("");
+            updateTipFooter();
+            return;
+        }
+        var parsed = Math.floor(Number(rawStr));
+        var n = (!isFinite(parsed) || parsed < 0) ? 0 : parsed;
+        var clamped = n > bal;
+        if (clamped) n = bal;
+        tipLucknotesAmount = n;
+        if (!fromInput || clamped || parsed < 0 || !isFinite(parsed)) {
+            inputEl.val(n > 0 ? String(n) : "");
+        }
+        updateTipFooter();
+    }
+
     function openTipPicker(recipient) {
         if (!currentUser) {
             login();
@@ -6733,16 +8468,18 @@
         activeTipRecipient = recipient;
         tipSelectedIds = [];
         tipSelectedValue = 0;
+        tipLucknotesAmount = 0;
 
         $("#tipTitle").text("Tip " + (recipient.username || recipient.displayName || "Player"));
-        $("#tipSub").text("Select 1 to 8 items from your inventory");
+        $("#tipSub").text("Select up to 8 pets or enter Lucknotes");
+        $("#tipLucknotesInput").val("").prop("disabled", getUserLucknotes() <= 0);
         $("#tipValdiv").text("Value: 0");
-        $("#tipSendBtn").prop("disabled", true).text("Send Tip");
+        $("#tipSendBtn").prop("disabled", true).text("Tip");
 
         var listEl = $("#tipitemList").empty();
         var inv = Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
         if (inv.length === 0) {
-            listEl.append($('<div class="selitem-empty"></div>').text("No items in your inventory to tip."));
+            listEl.append($('<div class="selitem-empty"></div>').text(getUserLucknotes() > 0 ? "No pets — enter Lucknotes above to tip." : "No pets or Lucknotes to tip."));
         } else {
             inv.forEach(function(item) {
                 var itemId = String(item.id || "");
@@ -6786,26 +8523,31 @@
                 $(cardEl).find(".selectionbtn").removeClass("btn-secondary").addClass("btn-primary").text("Selected");
             }
         }
-        $("#tipValdiv").text("Value: " + formatValue(tipSelectedValue));
-        $("#tipSendBtn").prop("disabled", tipSelectedIds.length === 0);
+        updateTipFooter();
     }
 
     function submitTip() {
         if (isSendingTip || !activeTipRecipient || !currentUser) return;
-        if (tipSelectedIds.length === 0 || tipSelectedIds.length > 8) return;
+        if (tipSelectedIds.length === 0 && tipLucknotesAmount <= 0) return;
+        if (tipSelectedIds.length > 8) return;
 
         var target = activeTipRecipient;
         var idsToSend = tipSelectedIds.slice();
+        var lnToSend = Math.max(0, Math.floor(Number(tipLucknotesAmount) || 0));
         var count = idsToSend.length;
-        var totalVal = formatValue(tipSelectedValue);
+        var totalVal = formatValue(tipSelectedValue + lnToSend);
+        var parts = [];
+        if (count > 0) parts.push(count + " item" + (count === 1 ? "" : "s"));
+        if (lnToSend > 0) parts.push(formatValue(lnToSend) + " LN");
+        var desc = parts.join(" + ");
 
         closePopup();
         Swal.fire({
             titleText: "Confirm Tip",
-            text: "Send " + count + " item" + (count === 1 ? "" : "s") + " (" + totalVal + " Value) to " + target.username + "? This cannot be undone.",
+            text: "Tip " + desc + " (" + totalVal + " Value) to " + target.username + "? This cannot be undone.",
             icon: "question",
             showCancelButton: true,
-            confirmButtonText: "Send Tip",
+            confirmButtonText: "Tip",
             cancelButtonText: "Cancel"
         }).then(function(result) {
             if (!result || !result.value) return;
@@ -6830,7 +8572,8 @@
                 headers: headers,
                 body: JSON.stringify({
                     recipientId: target.userId,
-                    itemIds: idsToSend
+                    itemIds: idsToSend,
+                    lucknotesAmount: lnToSend
                 })
             })
             .then(function(res) { return res.json().then(function(body) { return { ok: res.ok, body: body }; }); })
@@ -6839,6 +8582,7 @@
                 activeTipRecipient = null;
                 tipSelectedIds = [];
                 tipSelectedValue = 0;
+                tipLucknotesAmount = 0;
                 Swal.close();
                 if (!resObj.ok || (resObj.body && resObj.body.error)) {
                     Swal.fire({
@@ -6856,7 +8600,7 @@
                 }
                 Swal.fire({
                     titleText: "Tip Sent",
-                    text: "Sent " + count + " item" + (count === 1 ? "" : "s") + " (" + formatValue(resObj.body.totalValue) + " Value) to " + target.username + ".",
+                    text: "Tipped " + desc + " (" + formatValue(resObj.body.totalValue) + " Value) to " + target.username + ".",
                     icon: "success",
                     confirmButtonText: "OK"
                 });
@@ -6892,8 +8636,13 @@
         if (!socket.connected) {
             socket.connect();
         }
-        socket.emit("chat message", { message: text, token: authToken || undefined });
+        var payload = { message: text, token: authToken || undefined };
+        if (activeChatReply && activeChatReply.id) {
+            payload.replyToId = activeChatReply.id;
+        }
+        socket.emit("chat message", payload);
         msgInput.val("");
+        clearChatReply();
         return false;
     });
 
@@ -7027,6 +8776,15 @@
             activeGiveaways = activeGiveaways.filter(function(x) { return x.id !== data.giveawayId; });
             renderChatGiveawayDock();
         }, 8000);
+    });
+
+    socket.on("marketplace update", function(data) {
+        if (data && Array.isArray(data.listings)) {
+            marketplaceData = data;
+            if (!$("#marketplaceView").hasClass("hidden")) {
+                renderMarketplace();
+            }
+        }
     });
 
     socket.on("giveaway win", function(data) {
