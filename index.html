@@ -80,7 +80,7 @@
             <!-- Logged In Only -->
             <button type="button" id="inventoryBagBtn" class="header-inv-pill hidden" onclick="toggleInventory()" aria-label="Inventory" title="Inventory">
                 <span class="header-inv-val-wrap">
-                    <svg class="header-inv-gem" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <svg class="header-inv-gem" width="15" height="15" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
                         <path fill="#0038ff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z" transform="translate(1 1)"/>
                         <path fill="#087bff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z"/>
                         <path fill="#38bdf8" d="M4 3h8v2H3V4h1V3zm1 2h6v2h-1v1H9v1H7V8H6V7H5V5z"/>
@@ -88,7 +88,7 @@
                         <rect x="7" y="4" width="2" height="1" fill="#ffffff"/>
                         <rect x="6" y="6" width="1" height="1" fill="#ffffff"/>
                     </svg>
-                    <span id="headerInvValue" class="header-inv-val">0</span>
+                    <span id="headerInventoryValue" class="header-inv-val">0</span>
                 </span>
                 <span class="header-inv-bag-wrap">
                     <svg class="header-inv-bag-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -450,7 +450,7 @@
     var leaderboardSort = "wagered";
     var leaderboardRewardEndsAt = 0;
     var leaderboardCountdownTimer = null;
-    var LEADERBOARD_REWARDS = { 1: 40, 2: 25, 3: 15 };
+    var LEADERBOARD_REWARDS = { 1: 400, 2: 250, 3: 150 };
     var jackpotCurrent = null;
     var jackpotHistory = [];
     var jackpotCountdownInterval = null;
@@ -2664,14 +2664,11 @@
                     petSum += sorted[j].val;
                     if (petSum >= minval) break;
                 }
-                if (petSum < minval) {
-                    picked = [];
-                }
             }
         }
 
-        if (picked.length === 0) {
-            Swal.fire({ title: "No Matching Items", text: "Could not auto-select pets for this range.", icon: "info" });
+        if (picked.length === 0 || (minval > 0 && petSum < minval)) {
+            Swal.fire({ title: "No Matching Items", text: "Could not auto-select a valid pet combo for this range.", icon: "info" });
             return;
         }
         picked.forEach(function(it) {
@@ -2904,7 +2901,7 @@
 <div id='tipitem' class="popup hidden">
     <div class="selitem-head">
         <h2 id="tipTitle">Tip</h2>
-        <div id="tipSub" class="selitem-sub">Select pets to tip</div>
+        <div id="tipSub" class="selitem-sub">Select up to 8 pets to tip</div>
     </div>
     <div id="tipitemList" class="selitem-list"></div>
     <div class="selitem-footer">
@@ -3135,9 +3132,11 @@
     }
 
     function updateHeaderInventoryValue(user) {
-        var inv = (user && Array.isArray(user.inventory)) ? user.inventory : [];
-        var total = inv.reduce(function(acc, it) { return acc + (Number(it && it.value) || 0); }, 0);
-        $("#headerInvValue").text(formatValue(total));
+        var inv = user && Array.isArray(user.inventory) ? user.inventory : [];
+        var total = inv.reduce(function(acc, it) {
+            return acc + (Number(it && it.value) || 0);
+        }, 0);
+        $("#headerInventoryValue").text(formatValue(total));
     }
 
     function hideAllMainViews() {
@@ -4155,6 +4154,7 @@
         }
         var selectedMap = {};
         var root = $('<div></div>');
+
         var summary = $('<div class="bj-picker-summary"></div>');
         var countSpan = $('<span></span>').text("Pets: 0");
         var totalSpan = $('<span class="is-bad"></span>').text("Total: 0 Val");
@@ -4189,6 +4189,7 @@
             wrap.append(card);
         });
         root.append(wrap);
+
         Swal.fire({
             title: "Post 1v1 Blackjack",
             html: root[0],
@@ -4199,7 +4200,7 @@
             preConfirm: function() {
                 var chosen = Object.keys(selectedMap).map(function(k) { return selectedMap[k]; });
                 if (chosen.length === 0) {
-                    Swal.showValidationMessage("Select at least one pet to wager.");
+                    Swal.showValidationMessage("Select at least 1 pet to wager.");
                     return false;
                 }
                 return { items: chosen };
@@ -4327,6 +4328,7 @@
             wrap.append(card);
         });
         root.append(wrap);
+
         Swal.fire({
             title: "Join 1v1 Blackjack",
             html: root[0],
@@ -4730,13 +4732,11 @@
         if (eligible.length === 0) {
             Swal.fire({
                 title: "No Eligible Pets",
-                text: "You need at least one pet to join Jackpot.",
+                text: "You need at least one pet to bet on Jackpot.",
                 icon: "info"
             });
             return;
         }
-        var root = $('<div></div>');
-        root.append($('<div style="font-size:12px;font-weight:700;color:#94a3b8;text-align:left;margin-bottom:6px;"></div>').text("Pick a pet to enter:"));
         var wrap = $('<div class="gw-picker-grid"></div>');
         eligible.forEach(function(item) {
             var card = $('<button type="button" class="gw-picker-card"></button>');
@@ -4751,10 +4751,9 @@
             });
             wrap.append(card);
         });
-        root.append(wrap);
         Swal.fire({
-            title: "Enter Jackpot",
-            html: root[0],
+            title: "Bet on Jackpot",
+            html: wrap[0],
             showConfirmButton: false,
             showCancelButton: true,
             cancelButtonText: "Close"
@@ -5073,9 +5072,16 @@
         fetch("/api/values", { method: "GET", credentials: "same-origin" })
             .then(function(res) { return res.json(); })
             .then(function(data) {
-                valuesLoadedOnce = true;
                 allValuesPets = (data && Array.isArray(data.pets)) ? data.pets : [];
+                valuesLoadedOnce = allValuesPets.length > 0;
                 renderValuesGrid();
+                if (allValuesPets.length === 0) {
+                    setTimeout(function() {
+                        if (!valuesLoadedOnce && !$("#homeView").hasClass("hidden") && !$("#homeTabValues").hasClass("hidden")) {
+                            loadPublicValues();
+                        }
+                    }, 2500);
+                }
             })
             .catch(function() {
                 valuesLoadedOnce = false;
@@ -6047,7 +6053,7 @@
         $("#statsView").addClass("hidden");
         $("#accountMenuWrap").addClass("hidden");
         $("#inventoryBagBtn").addClass("hidden").removeClass("is-active");
-        $("#headerInvValue").text("0");
+        $("#headerInventoryValue").text("0");
         $("#userAvatarImg").addClass("hidden").removeAttr("src");
         $("#dropdownAvatarImg").removeAttr("src");
         $("#loginBtn").removeClass("hidden");

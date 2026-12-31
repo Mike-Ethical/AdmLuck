@@ -8400,3 +8400,22 @@ body.auth-modal-open {
         height: 16px;
     }
 }
+
+.header-inv-pill {
+    border-radius: 999px !important;
+    padding: 0 5px 0 11px !important;
+    background-color: #131c2e !important;
+    border: none !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+}
+
+.header-inv-bag-wrap {
+    border-radius: 999px !important;
+    border: none !important;
+}
+
+.inv-card-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}

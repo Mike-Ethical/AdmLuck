@@ -5,6 +5,7 @@ import express from "express";
 import fs from "fs";
 import http from "http";
 import path from "path";
+import { Pool } from "pg";
 import { Server as SocketIOServer } from "socket.io";
 import { fileURLToPath } from "url";
 import { createServer as createViteServer } from "vite";
@@ -217,8 +218,8 @@ var RATE_MAX_REQUESTS = 30;
 var ALLOWED_AVATAR_HOST_REGEX = /^https:\/\/(tr|[tc][0-7])\.rbxcdn\.com\//;
 var ALLOWED_ITEM_IMAGE_REGEX = /^https:\/\/static\.amvgg\.com\/items\/[a-zA-Z0-9%_.~()-]+\.webp$/i;
 var AMVGG_SYNC_TTL_MS = 6 * 60 * 60 * 1e3;
-var AMVGG_VALUES_UNIT = "ridePotionX10V4";
-var VALUE_SCALE_MULTIPLIER = 10;
+var AMVGG_VALUES_UNIT = "ridePotionX100V5";
+var VALUE_SCALE_MULTIPLIER = 100;
 var PET_WEAR_MIN_RAW_VALUE = 1;
 var DEFAULT_RIDE_POTION_MULTIPLIER = 143;
 var DEFAULT_GIVEAWAY_DURATION_MS = 2 * 60 * 1e3;
@@ -261,6 +262,204 @@ var BLACKJACK_FILE = path.join(DATA_DIR, "blackjack.json");
 var AUDIT_FILE = path.join(DATA_DIR, "audit.json");
 var STATS_FILE = path.join(DATA_DIR, "stats.json");
 var BOT_SETTINGS_FILE = path.join(DATA_DIR, "bot-settings.json");
+var REMOTE_STORE_FILES = {
+  users: USERS_FILE,
+  sessions: SESSIONS_FILE,
+  chat: CHAT_FILE,
+  matches: MATCHES_FILE,
+  giveaways: GIVEAWAYS_FILE,
+  jackpot: JACKPOT_FILE,
+  blackjack: BLACKJACK_FILE,
+  audit: AUDIT_FILE,
+  stats: STATS_FILE,
+  botSettings: BOT_SETTINGS_FILE
+};
+var REMOTE_STORE_KEYS = Object.keys(REMOTE_STORE_FILES);
+var dbPool = null;
+var isPostgresReady = false;
+var isHydratingFromRemote = false;
+var pendingRemoteSaves = /* @__PURE__ */ new Map();
+var remoteFlushTimer = null;
+var remoteFlushPromise = null;
+function shouldUsePgSsl(connectionString) {
+  if (String(process.env.PGSSLMODE || "").toLowerCase() === "disable") {
+    return false;
+  }
+  try {
+    const parsed = new URL(connectionString);
+    const sslMode = String(parsed.searchParams.get("sslmode") || "").toLowerCase();
+    if (sslMode === "disable") {
+      return false;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (host === "localhost" || host === "127.0.0.1" || host === "::1") {
+      return false;
+    }
+  } catch {
+  }
+  return { rejectUnauthorized: false };
+}
+function getStorageStatus() {
+  if (isPostgresReady && dbPool) {
+    return {
+      mode: "postgres",
+      isPersistent: true,
+      label: "PostgreSQL Database",
+      warning: null
+    };
+  }
+  const hasExplicitDisk = Boolean(
+    (process.env.DATA_DIR || "").trim() || (process.env.RENDER_DISK_PATH || "").trim() || fs.existsSync("/var/data")
+  );
+  if (process.env.RENDER === "true" && !hasExplicitDisk) {
+    return {
+      mode: "ephemeral",
+      isPersistent: false,
+      label: "Temporary Storage (Resets on Deploy)",
+      warning: "Render is using temporary storage that wipes users and inventories on every deploy. Add a free Postgres DATABASE_URL environment variable (or attach a Persistent Disk at /var/data) to keep all data permanently."
+    };
+  }
+  return {
+    mode: "disk",
+    isPersistent: true,
+    label: hasExplicitDisk ? "Persistent Disk" : "Local Disk",
+    warning: null
+  };
+}
+function scheduleRemoteFlush(delayMs = 120) {
+  if (!isPostgresReady || !dbPool || remoteFlushTimer) return;
+  remoteFlushTimer = setTimeout(() => {
+    remoteFlushTimer = null;
+    void flushRemoteSaves();
+  }, delayMs);
+  remoteFlushTimer.unref?.();
+}
+function queueRemoteSave(key, data) {
+  if (!isPostgresReady || !dbPool || isHydratingFromRemote) return;
+  try {
+    pendingRemoteSaves.set(key, JSON.stringify(data));
+    scheduleRemoteFlush();
+  } catch (err) {
+    console.error(`[postgres] Failed to serialize store "${key}":`, err);
+  }
+}
+async function flushRemoteSaves() {
+  if (remoteFlushTimer) {
+    clearTimeout(remoteFlushTimer);
+    remoteFlushTimer = null;
+  }
+  if (!isPostgresReady || !dbPool) return;
+  if (remoteFlushPromise) {
+    await remoteFlushPromise;
+    if (pendingRemoteSaves.size === 0) return;
+  }
+  if (pendingRemoteSaves.size === 0) return;
+  const batch = Array.from(pendingRemoteSaves.entries());
+  pendingRemoteSaves.clear();
+  const pool = dbPool;
+  const run = (async () => {
+    const now = Date.now();
+    for (const [key, payload] of batch) {
+      try {
+        await pool.query(
+          `INSERT INTO app_state (store_key, payload, updated_at)
+           VALUES ($1, $2::jsonb, $3)
+           ON CONFLICT (store_key)
+           DO UPDATE SET payload = EXCLUDED.payload, updated_at = EXCLUDED.updated_at`,
+          [key, payload, now]
+        );
+      } catch (err) {
+        if (!pendingRemoteSaves.has(key)) {
+          pendingRemoteSaves.set(key, payload);
+        }
+        console.error(`[postgres] Failed to save store "${key}":`, err instanceof Error ? err.message : err);
+      }
+    }
+  })();
+  remoteFlushPromise = run;
+  try {
+    await run;
+  } finally {
+    if (remoteFlushPromise === run) {
+      remoteFlushPromise = null;
+    }
+  }
+}
+async function initPostgresPersistence() {
+  const databaseUrl = (process.env.DATABASE_URL || "").trim();
+  if (!databaseUrl) return;
+  const candidatePool = new Pool({
+    connectionString: databaseUrl,
+    ssl: shouldUsePgSsl(databaseUrl),
+    max: 5,
+    idleTimeoutMillis: 3e4,
+    connectionTimeoutMillis: 1e4
+  });
+  try {
+    await candidatePool.query(
+      `CREATE TABLE IF NOT EXISTS app_state (
+         store_key TEXT PRIMARY KEY,
+         payload JSONB NOT NULL,
+         updated_at BIGINT NOT NULL
+       )`
+    );
+    const { rows } = await candidatePool.query(
+      `SELECT store_key, payload FROM app_state`
+    );
+    dbPool = candidatePool;
+    isPostgresReady = true;
+    if (rows.length > 0) {
+      isHydratingFromRemote = true;
+      let hydratedCount = 0;
+      try {
+        for (const row of rows) {
+          const key = row.store_key;
+          const filePath = REMOTE_STORE_FILES[key];
+          if (!filePath || row.payload === void 0 || row.payload === null) continue;
+          writeJsonAtomic(filePath, row.payload);
+          hydratedCount += 1;
+        }
+        loadPersistentStores();
+        loadBotSettings();
+      } finally {
+        isHydratingFromRemote = false;
+      }
+      console.log(`[postgres] Restored ${hydratedCount} state store(s) from PostgreSQL.`);
+      queueRemoteSave("users", Object.fromEntries(usersStore.entries()));
+      queueRemoteSave("sessions", Object.fromEntries(sessionsStore.entries()));
+      queueRemoteSave("stats", siteStats);
+      await flushRemoteSaves();
+    } else {
+      console.log("[postgres] Connected to empty database; seeding current local state.");
+      queueRemoteSave("users", Object.fromEntries(usersStore.entries()));
+      queueRemoteSave("sessions", Object.fromEntries(sessionsStore.entries()));
+      queueRemoteSave("chat", chatHistory.slice(-CHAT_HISTORY_LIMIT));
+      queueRemoteSave("matches", Array.from(matchesStore.values()));
+      queueRemoteSave("giveaways", Array.from(giveawaysStore.values()));
+      queueRemoteSave("jackpot", {
+        nextJackpotRoundId,
+        current: currentJackpotRound,
+        history: jackpotHistory.slice(0, JACKPOT_HISTORY_LIMIT)
+      });
+      queueRemoteSave("blackjack", {
+        nextBlackjackId,
+        matches: Array.from(blackjackStore.values()).sort((a, b) => b.id - a.id).slice(0, 120)
+      });
+      queueRemoteSave("audit", auditLogs.slice(0, AUDIT_HISTORY_LIMIT));
+      queueRemoteSave("stats", siteStats);
+      queueRemoteSave("botSettings", botSettings);
+      await flushRemoteSaves();
+    }
+  } catch (err) {
+    console.error("[postgres] Connection failed; falling back to local disk storage:", err instanceof Error ? err.message : err);
+    isPostgresReady = false;
+    dbPool = null;
+    try {
+      await candidatePool.end();
+    } catch {
+    }
+  }
+}
 var JACKPOT_COUNTDOWN_MS = 30 * 1e3;
 var JACKPOT_SPIN_DURATION_MS = 6e3;
 var JACKPOT_HISTORY_LIMIT = 50;
@@ -270,16 +469,86 @@ var BLACKJACK_TURN_MS = 25 * 1e3;
 var BLACKJACK_START_DELAY_MS = 5 * 1e3;
 var BLACKJACK_MAX_PLAYERS = 2;
 var BLACKJACK_HISTORY_LIMIT = 40;
-var MAX_COINFLIP_ITEMS = 20;
 var MAX_COINFLIP_HARD_CAP = 500;
 var CHAT_HISTORY_LIMIT = 50;
 var AUDIT_HISTORY_LIMIT = 500;
 var CHAT_COOLDOWN_MS = 700;
+function collectEscrowedItemIds() {
+  const locked = /* @__PURE__ */ new Set();
+  for (const m of matchesStore.values()) {
+    if (m.status === "completed") continue;
+    for (const it of m.starterItems || []) {
+      if (it && it.id) locked.add(it.id);
+    }
+    for (const it of m.playerItems || []) {
+      if (it && it.id) locked.add(it.id);
+    }
+  }
+  if (currentJackpotRound && currentJackpotRound.status !== "completed") {
+    for (const entry of currentJackpotRound.entries || []) {
+      if (entry?.item && entry.item.id) {
+        locked.add(entry.item.id);
+      }
+    }
+  }
+  for (const bj of blackjackStore.values()) {
+    if (bj.status === "completed") continue;
+    for (const seat of bj.players || []) {
+      const seatItems = Array.isArray(seat.items) && seat.items.length > 0 ? seat.items : seat.item ? [seat.item] : [];
+      for (const it of seatItems) {
+        if (it && it.id) locked.add(it.id);
+      }
+    }
+  }
+  for (const g of giveawaysStore.values()) {
+    if (g.status !== "open") continue;
+    if (g.item && g.item.id) locked.add(g.item.id);
+  }
+  return locked;
+}
+function collectOtherUsersItemIds(excludeUserId) {
+  const owned = /* @__PURE__ */ new Set();
+  for (const u of usersStore.values()) {
+    if (u.userId === excludeUserId) continue;
+    for (const it of u.inventory || []) {
+      if (it && it.id) owned.add(it.id);
+    }
+  }
+  return owned;
+}
+function awardItemsToUser(user, items) {
+  const physical = [];
+  const otherOwned = collectOtherUsersItemIds(user.userId);
+  for (const item of items) {
+    if (!item || item.catalogId === "lucknotes") continue;
+    if (item.id && !otherOwned.has(item.id)) {
+      physical.push(item);
+    } else if (item.id && otherOwned.has(item.id)) {
+      recordAudit("security", user.userId, user.username, "Blocked duplicate item ID award", `${item.name} (${item.id})`);
+    }
+  }
+  if (physical.length > 0) {
+    user.inventory = dedupeInventoryItems([...user.inventory, ...physical]);
+  }
+}
+function resolveCatalogItemSnapshot(item) {
+  const match = (item.catalogId ? petValuesByCatalogId.get(item.catalogId) : void 0) || petValuesByNameLower.get(item.name.toLowerCase());
+  if (match) {
+    return {
+      id: item.id,
+      catalogId: match.catalogId,
+      name: match.name,
+      value: match.value,
+      imageUrl: match.imageUrl
+    };
+  }
+  return item;
+}
 var LEADERBOARD_REWARD_PERIOD_MS = 14 * 24 * 60 * 60 * 1e3;
 var LEADERBOARD_REWARDS = {
-  1: 40,
-  2: 25,
-  3: 15
+  1: 400,
+  2: 250,
+  3: 150
 };
 var pendingVerifications = /* @__PURE__ */ new Map();
 var lastPhraseByUser = /* @__PURE__ */ new Map();
@@ -397,15 +666,17 @@ function sanitizeJackpotRoundForClient(round) {
   };
 }
 function persistJackpot() {
+  const payload = {
+    nextJackpotRoundId,
+    current: currentJackpotRound,
+    history: jackpotHistory.slice(0, JACKPOT_HISTORY_LIMIT)
+  };
   try {
-    writeJsonAtomic(JACKPOT_FILE, {
-      nextJackpotRoundId,
-      current: currentJackpotRound,
-      history: jackpotHistory.slice(0, JACKPOT_HISTORY_LIMIT)
-    });
+    writeJsonAtomic(JACKPOT_FILE, payload);
   } catch (err) {
     console.error("Failed to persist jackpot store:", err);
   }
+  queueRemoteSave("jackpot", payload);
 }
 var blackjackStore = /* @__PURE__ */ new Map();
 var nextBlackjackId = 1;
@@ -450,9 +721,10 @@ function calcBlackjackScore(hand) {
 }
 function computeFairJoinRange(baseValue) {
   const safeVal = Math.max(1, roundValue(baseValue));
+  const spread = Math.max(2, Math.floor(safeVal * 0.05));
   return {
-    minJoinValue: Math.max(1, Math.ceil(safeVal * 0.95)),
-    maxJoinValue: Math.max(safeVal, Math.floor(safeVal * 1.05))
+    minJoinValue: Math.max(1, safeVal - spread),
+    maxJoinValue: safeVal + spread
   };
 }
 function getSeatItems(seat) {
@@ -609,15 +881,17 @@ function listBlackjackForClient() {
   return [...active, ...recent].map(sanitizeBlackjackForClient);
 }
 function persistBlackjack() {
+  const keep = Array.from(blackjackStore.values()).sort((a, b) => b.id - a.id).slice(0, 120);
+  const payload = {
+    nextBlackjackId,
+    matches: keep
+  };
   try {
-    const keep = Array.from(blackjackStore.values()).sort((a, b) => b.id - a.id).slice(0, 120);
-    writeJsonAtomic(BLACKJACK_FILE, {
-      nextBlackjackId,
-      matches: keep
-    });
+    writeJsonAtomic(BLACKJACK_FILE, payload);
   } catch (err) {
     console.error("Failed to persist blackjack store:", err);
   }
+  queueRemoteSave("blackjack", payload);
 }
 function clearBlackjackTurnTimers() {
   for (const t of blackjackTurnTimers.values()) {
@@ -733,27 +1007,46 @@ function writeJsonAtomic(filePath, data) {
   }
 }
 function persistUsers() {
+  const payload = Object.fromEntries(usersStore.entries());
   try {
-    writeJsonAtomic(USERS_FILE, Object.fromEntries(usersStore.entries()));
+    writeJsonAtomic(USERS_FILE, payload);
   } catch (err) {
     console.error("Failed to persist users store:", err);
   }
+  queueRemoteSave("users", payload);
 }
 function persistSessions() {
+  const payload = Object.fromEntries(sessionsStore.entries());
   try {
-    writeJsonAtomic(SESSIONS_FILE, Object.fromEntries(sessionsStore.entries()));
+    writeJsonAtomic(SESSIONS_FILE, payload);
   } catch (err) {
     console.error("Failed to persist sessions store:", err);
   }
+  queueRemoteSave("sessions", payload);
 }
 function loadPersistentStores() {
+  usersStore.clear();
+  sessionsStore.clear();
+  chatHistory.length = 0;
+  matchesStore.clear();
+  giveawaysStore.clear();
+  nextMatchId = 1;
+  nextGiveawayId = 1;
+  nextJackpotRoundId = 1;
+  jackpotHistory.length = 0;
+  currentJackpotRound = null;
+  nextBlackjackId = 1;
+  blackjackStore.clear();
+  auditLogs.length = 0;
   try {
     if (fs.existsSync(USERS_FILE)) {
       const raw = JSON.parse(fs.readFileSync(USERS_FILE, "utf-8"));
       for (const [, user] of Object.entries(raw)) {
         if (user && typeof user.userId === "number" && typeof user.username === "string") {
-          user.inventory = dedupeInventoryItems(Array.isArray(user.inventory) ? user.inventory : []);
+          const cleanInv = (Array.isArray(user.inventory) ? user.inventory : []).filter((it) => it && it.catalogId !== "lucknotes");
+          user.inventory = dedupeInventoryItems(cleanInv);
           user.history = Array.isArray(user.history) ? user.history : [];
+          delete user.lucknotes;
           user.totalWagered = typeof user.totalWagered === "number" && Number.isFinite(user.totalWagered) ? Math.max(0, Math.floor(user.totalWagered)) : 0;
           user.wins = typeof user.wins === "number" && Number.isFinite(user.wins) ? Math.max(0, Math.floor(user.wins)) : 0;
           user.matchesPlayed = typeof user.matchesPlayed === "number" && Number.isFinite(user.matchesPlayed) ? Math.max(0, Math.floor(user.matchesPlayed)) : 0;
@@ -824,6 +1117,14 @@ function loadPersistentStores() {
       if (Array.isArray(raw)) {
         for (const m of raw) {
           if (m && typeof m.id === "number" && typeof m.starterId === "number") {
+            m.starterItems = (Array.isArray(m.starterItems) ? m.starterItems : []).filter((it) => it && it.catalogId !== "lucknotes");
+            if (Array.isArray(m.playerItems)) {
+              m.playerItems = m.playerItems.filter((it) => it && it.catalogId !== "lucknotes");
+            }
+            if (m.status === "open" && m.starterItems.length === 0) {
+              if (m.id >= nextMatchId) nextMatchId = m.id + 1;
+              continue;
+            }
             const rawLim = Number(m.maxJoinItems);
             m.maxJoinItems = Number.isFinite(rawLim) && rawLim > 0 ? Math.min(MAX_COINFLIP_HARD_CAP, Math.floor(rawLim)) : 0;
             matchesStore.set(m.id, m);
@@ -866,6 +1167,10 @@ function loadPersistentStores() {
         );
       }
       if (raw.current && typeof raw.current.id === "number") {
+        raw.current.entries = (Array.isArray(raw.current.entries) ? raw.current.entries : []).filter(
+          (e) => e && e.item && e.item.catalogId !== "lucknotes"
+        );
+        recalcJackpotChances(raw.current);
         currentJackpotRound = raw.current;
         if (currentJackpotRound.id >= nextJackpotRoundId) {
           nextJackpotRoundId = currentJackpotRound.id + 1;
@@ -891,6 +1196,14 @@ function loadPersistentStores() {
       if (Array.isArray(raw.matches)) {
         for (const m of raw.matches) {
           if (m && typeof m.id === "number" && typeof m.hostId === "number") {
+            if (Array.isArray(m.players)) {
+              m.players = m.players.map((p) => {
+                const filtered = (Array.isArray(p.items) ? p.items : p.item ? [p.item] : []).filter(
+                  (it) => it && it.catalogId !== "lucknotes"
+                );
+                return { ...p, items: filtered, item: filtered[0] || p.item };
+              });
+            }
             const normalized = normalizeBlackjackMatch(m);
             blackjackStore.set(normalized.id, normalized);
             if (normalized.id >= nextBlackjackId) nextBlackjackId = normalized.id + 1;
@@ -923,18 +1236,19 @@ function loadPersistentStores() {
         siteStats.totalValueFlipped = Math.max(0, Math.floor(raw.totalValueFlipped));
       }
       if (raw.valueUnit !== AMVGG_VALUES_UNIT) {
+        const unitDelta = raw.valueUnit === "ridePotionX10V4" ? 10 : VALUE_SCALE_MULTIPLIER;
         if (siteStats.totalValueFlipped > 0) {
-          siteStats.totalValueFlipped = roundValue(siteStats.totalValueFlipped * VALUE_SCALE_MULTIPLIER);
+          siteStats.totalValueFlipped = roundValue(siteStats.totalValueFlipped * unitDelta);
         }
         let migratedUsers = false;
         for (const u of usersStore.values()) {
           let changed = false;
           if ((u.profit || 0) !== 0) {
-            u.profit = roundValue((u.profit || 0) * VALUE_SCALE_MULTIPLIER);
+            u.profit = roundValue((u.profit || 0) * unitDelta);
             changed = true;
           }
           if ((u.totalWagered || 0) !== 0) {
-            u.totalWagered = roundValue((u.totalWagered || 0) * VALUE_SCALE_MULTIPLIER);
+            u.totalWagered = roundValue((u.totalWagered || 0) * unitDelta);
             changed = true;
           }
           if (changed) {
@@ -1015,6 +1329,7 @@ function persistStats() {
   } catch (err) {
     console.error("Failed to persist site stats:", err);
   }
+  queueRemoteSave("stats", siteStats);
 }
 var botSettings = {
   botUsername: "",
@@ -1056,6 +1371,7 @@ function persistBotSettings() {
   } catch (err) {
     console.error("Failed to persist bot settings:", err);
   }
+  queueRemoteSave("botSettings", botSettings);
 }
 loadBotSettings();
 function roundValue(n) {
@@ -1148,11 +1464,13 @@ function persistValues() {
   }
 }
 function persistMatches() {
+  const payload = Array.from(matchesStore.values());
   try {
-    writeJsonAtomic(MATCHES_FILE, Array.from(matchesStore.values()));
+    writeJsonAtomic(MATCHES_FILE, payload);
   } catch (err) {
     console.error("Failed to persist matches store:", err);
   }
+  queueRemoteSave("matches", payload);
 }
 function countUserOpenMatches(userId) {
   let count = 0;
@@ -1164,25 +1482,31 @@ function countUserOpenMatches(userId) {
   return count;
 }
 function persistGiveaways() {
+  const payload = Array.from(giveawaysStore.values());
   try {
-    writeJsonAtomic(GIVEAWAYS_FILE, Array.from(giveawaysStore.values()));
+    writeJsonAtomic(GIVEAWAYS_FILE, payload);
   } catch (err) {
     console.error("Failed to persist giveaways store:", err);
   }
+  queueRemoteSave("giveaways", payload);
 }
 function persistChatHistory() {
+  const payload = chatHistory.slice(-CHAT_HISTORY_LIMIT);
   try {
-    writeJsonAtomic(CHAT_FILE, chatHistory.slice(-CHAT_HISTORY_LIMIT));
+    writeJsonAtomic(CHAT_FILE, payload);
   } catch (err) {
     console.error("Failed to persist chat history:", err);
   }
+  queueRemoteSave("chat", payload);
 }
 function persistAuditLogs() {
+  const payload = auditLogs.slice(0, AUDIT_HISTORY_LIMIT);
   try {
-    writeJsonAtomic(AUDIT_FILE, auditLogs.slice(0, AUDIT_HISTORY_LIMIT));
+    writeJsonAtomic(AUDIT_FILE, payload);
   } catch (err) {
     console.error("Failed to persist audit logs:", err);
   }
+  queueRemoteSave("audit", payload);
 }
 function recordAudit(category, actorId, actorUsername, action, details) {
   auditLogs.unshift({
@@ -1298,7 +1622,7 @@ function roundAmvggCoeff(value, maxDecimals) {
 }
 function toStraightRidePotValue(rawBaseless, ridePotMultiplier) {
   if (!Number.isFinite(rawBaseless) || rawBaseless <= 0) return 0;
-  const amvggRidePot = Math.round(20 * (ridePotMultiplier * rawBaseless)) / 20;
+  const amvggRidePot = Math.round(100 * (ridePotMultiplier * rawBaseless)) / 100;
   return Math.round(amvggRidePot * VALUE_SCALE_MULTIPLIER);
 }
 function extractNextJsArrayFromHtml(html, keyName) {
@@ -1423,7 +1747,7 @@ async function syncAmvggValues(force = false) {
       ];
       for (const def of variantDefs) {
         const val = toStraightRidePotValue(variantBaseless[def.code] ?? 0, ridePotMultiplier);
-        if (val >= VALUE_SCALE_MULTIPLIER) {
+        if (val >= 1) {
           synced.push({
             catalogId: `${pet.id}:${def.code}`,
             baseId: pet.id,
@@ -1467,10 +1791,10 @@ async function syncAmvggValues(force = false) {
     } catch {
     }
     for (const pDef of potionDefaults) {
-      const amvggPot = Math.round(20 * (ridePotMultiplier * pDef.rawValue)) / 20;
-      const scaledVal = amvggPot >= 1 ? Math.round(amvggPot * VALUE_SCALE_MULTIPLIER) : 0;
+      const amvggPot = Math.round(100 * (ridePotMultiplier * pDef.rawValue)) / 100;
+      const scaledVal = amvggPot >= 0.01 ? Math.round(amvggPot * VALUE_SCALE_MULTIPLIER) : 0;
       const imgUrl = buildAmvggImageUrl(pDef.name);
-      if (scaledVal >= VALUE_SCALE_MULTIPLIER && ALLOWED_ITEM_IMAGE_REGEX.test(imgUrl)) {
+      if (scaledVal >= 1 && ALLOWED_ITEM_IMAGE_REGEX.test(imgUrl)) {
         synced.push({
           catalogId: `${pDef.id}:np`,
           baseId: pDef.id,
@@ -1501,7 +1825,7 @@ async function syncAmvggValues(force = false) {
           if (!pwName) continue;
           const rawVal = Number(pw.value) || 0;
           if (!Number.isFinite(rawVal) || rawVal <= 0) continue;
-          const amvggRidePot = Math.round(20 * (ridePotMultiplier * rawVal)) / 20;
+          const amvggRidePot = Math.round(100 * (ridePotMultiplier * rawVal)) / 100;
           if (amvggRidePot <= PET_WEAR_MIN_RAW_VALUE) continue;
           const scaledVal = Math.round(amvggRidePot * VALUE_SCALE_MULTIPLIER);
           if (scaledVal <= VALUE_SCALE_MULTIPLIER) continue;
@@ -1614,6 +1938,66 @@ function syncUserInventoryValues() {
   }
   if (updatedGiveaways) {
     persistGiveaways();
+  }
+  if (currentJackpotRound && (currentJackpotRound.status === "open" || currentJackpotRound.status === "countdown")) {
+    let updatedJp = false;
+    for (const entry of currentJackpotRound.entries) {
+      const catalogMatch = (entry.item.catalogId ? petValuesByCatalogId.get(entry.item.catalogId) : void 0) || petValuesByNameLower.get(entry.item.name.toLowerCase());
+      if (catalogMatch && (entry.item.value !== catalogMatch.value || entry.item.imageUrl !== catalogMatch.imageUrl)) {
+        entry.item = {
+          ...entry.item,
+          catalogId: catalogMatch.catalogId,
+          name: catalogMatch.name,
+          value: catalogMatch.value,
+          imageUrl: catalogMatch.imageUrl
+        };
+        entry.value = catalogMatch.value;
+        updatedJp = true;
+      }
+    }
+    if (updatedJp) {
+      recalcJackpotChances(currentJackpotRound);
+      persistJackpot();
+    }
+  }
+  let updatedBj = false;
+  for (const bj of blackjackStore.values()) {
+    if (bj.status !== "open") continue;
+    let changed = false;
+    for (const seat of bj.players) {
+      const seatItems = getSeatItems(seat).map((item) => {
+        const catalogMatch = (item.catalogId ? petValuesByCatalogId.get(item.catalogId) : void 0) || petValuesByNameLower.get(item.name.toLowerCase());
+        if (catalogMatch && (item.value !== catalogMatch.value || item.imageUrl !== catalogMatch.imageUrl)) {
+          changed = true;
+          return {
+            ...item,
+            catalogId: catalogMatch.catalogId,
+            name: catalogMatch.name,
+            value: catalogMatch.value,
+            imageUrl: catalogMatch.imageUrl
+          };
+        }
+        return item;
+      });
+      seat.items = seatItems;
+      seat.item = seatItems[0] || seat.item;
+      const seatVal = roundValue(seatItems.reduce((sum, it) => sum + (Number(it?.value) || 0), 0));
+      if (seatVal !== seat.value) {
+        seat.value = seatVal;
+        changed = true;
+      }
+    }
+    if (changed) {
+      syncLegacyBlackjackFields(bj);
+      const { minJoinValue, maxJoinValue } = computeFairJoinRange(bj.hostValue);
+      bj.minJoinValue = minJoinValue;
+      bj.maxJoinValue = maxJoinValue;
+      blackjackStore.set(bj.id, bj);
+      updatedBj = true;
+    }
+  }
+  if (updatedBj) {
+    persistBlackjack();
   }
 }
 function seedRequestedUserPet() {
@@ -2065,12 +2449,12 @@ function extractProfitTrajectory(user) {
   for (const entry of chronological) {
     const text = entry.text || "";
     let delta = 0;
-    const winMatch = text.match(/Won coinflip \(\+([0-9.]+)\s+Value/i);
-    const lossMatch = text.match(/Lost coinflip \(-([0-9.]+)\s+Value/i);
+    const winMatch = text.match(/Won (?:coinflip|jackpot|blackjack)\s*\(\+([0-9.,]+)\s*(?:Value|Val)/i);
+    const lossMatch = text.match(/Lost (?:coinflip|jackpot|blackjack)\s*\(-([0-9.,]+)\s*(?:Value|Val)/i);
     if (winMatch) {
-      delta = Number(winMatch[1]) || 0;
+      delta = Number(winMatch[1].replace(/,/g, "")) || 0;
     } else if (lossMatch) {
-      delta = -(Number(lossMatch[1]) || 0);
+      delta = -(Number(lossMatch[1].replace(/,/g, "")) || 0);
     }
     if (delta !== 0) {
       deltas.push({ label: entry.timestamp || "", delta });
@@ -2356,10 +2740,18 @@ function isOriginAllowedForRequest(originHeader, req) {
   }
 }
 async function startServer() {
+  await initPostgresPersistence();
   const app = express();
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
-  app.use(express.json({ limit: "16kb" }));
+  const defaultJsonParser = express.json({ limit: "16kb" });
+  app.use((req, res, next) => {
+    if (req.method === "POST" && req.path === "/api/admin/backup/import") {
+      next();
+      return;
+    }
+    defaultJsonParser(req, res, next);
+  });
   app.use(express.urlencoded({ extended: false, limit: "16kb" }));
   app.get("/healthz", (_req, res) => {
     res.status(200).json({ status: "ok", uptime: Math.floor(process.uptime()) });
@@ -2918,17 +3310,7 @@ async function startServer() {
   let emitUserSocket = () => {
   };
   function resolveCatalogItem(item) {
-    const match = (item.catalogId ? petValuesByCatalogId.get(item.catalogId) : void 0) || petValuesByNameLower.get(item.name.toLowerCase());
-    if (match) {
-      return {
-        id: item.id,
-        catalogId: match.catalogId,
-        name: match.name,
-        value: match.value,
-        imageUrl: match.imageUrl
-      };
-    }
-    return item;
+    return resolveCatalogItemSnapshot(item);
   }
   function getNextBotId(existingIds) {
     const used = new Set(existingIds.filter((id2) => id2 < 0));
@@ -2994,6 +3376,7 @@ async function startServer() {
     const potValue = roundValue((Number(m.starterValue) || 0) + (Number(m.playerValue) || 0));
     const serverSeedHash = m.serverSeedHash || (m.serverSeed ? crypto.createHash("sha256").update(m.serverSeed).digest("hex") : void 0);
     const starterChancePct = typeof m.starterChancePct === "number" ? m.starterChancePct : potValue > 0 && hasPlayers ? Number(((Number(m.starterValue) || 0) / potValue * 100).toFixed(2)) : 50;
+    const joinRange = !hasPlayers && !isCompleted ? computeFairJoinRange(m.starterValue) : { minJoinValue: m.minJoinValue, maxJoinValue: m.maxJoinValue };
     return {
       id: m.id,
       starterId: m.starterId,
@@ -3002,8 +3385,8 @@ async function startServer() {
       starterSide: m.starterSide,
       starterItems: m.starterItems,
       starterValue: m.starterValue,
-      minJoinValue: m.minJoinValue,
-      maxJoinValue: m.maxJoinValue,
+      minJoinValue: joinRange.minJoinValue,
+      maxJoinValue: joinRange.maxJoinValue,
       maxJoinItems: Number.isFinite(Number(m.maxJoinItems)) && Number(m.maxJoinItems) > 0 ? Math.min(MAX_COINFLIP_HARD_CAP, Math.floor(Number(m.maxJoinItems))) : 0,
       status: m.status,
       playerId: hasPlayers ? m.playerId : void 0,
@@ -3069,9 +3452,13 @@ async function startServer() {
       return;
     }
     const side = Number(rawSide);
-    const rawItemIds = req.body?.itemIds;
-    if (!Array.isArray(rawItemIds) || rawItemIds.length === 0 || rawItemIds.length > MAX_COINFLIP_HARD_CAP) {
-      res.status(400).json({ error: "Select at least 1 pet." });
+    const rawItemIds = Array.isArray(req.body?.itemIds) ? req.body.itemIds : [];
+    if (rawItemIds.length > MAX_COINFLIP_HARD_CAP) {
+      res.status(400).json({ error: `Select at most ${MAX_COINFLIP_HARD_CAP} pets.` });
+      return;
+    }
+    if (rawItemIds.length === 0) {
+      res.status(400).json({ error: "Select at least 1 pet to wager." });
       return;
     }
     const rawMaxJoinItems = req.body?.maxJoinItems;
@@ -3105,10 +3492,15 @@ async function startServer() {
           status: 400
         };
       }
+      const escrowedIds = collectEscrowedItemIds();
       const selectedItems = [];
       const remainingItems = [];
       for (const invItem of dedupeInventoryItems(freshUser.inventory)) {
         if (requestedIds.has(invItem.id)) {
+          if (escrowedIds.has(invItem.id)) {
+            recordAudit("security", freshUser.userId, freshUser.username, "Blocked escrowed/invalid item in match create", invItem.id);
+            return { error: "One or more selected items are already in use.", status: 409 };
+          }
           selectedItems.push(resolveCatalogItem(invItem));
         } else {
           remainingItems.push(invItem);
@@ -3205,7 +3597,7 @@ async function startServer() {
         return { error: "Account unavailable.", status: 403 };
       }
       matchesStore.delete(match.id);
-      freshUser.inventory = dedupeInventoryItems([...freshUser.inventory, ...match.starterItems]);
+      awardItemsToUser(freshUser, match.starterItems);
       freshUser.updatedAt = Date.now();
       usersStore.set(freshUser.userId, freshUser);
       persistUsers();
@@ -3236,21 +3628,26 @@ async function startServer() {
     if (!Array.isArray(potItems) || potItems.length < 3 || winnerUserId <= 0 || winnerUserId === PRIMARY_OWNER_ID) {
       return { winnerItems: potItems, taxedItem: null };
     }
-    let minIdx = 0;
-    for (let i = 1; i < potItems.length; i++) {
-      if (potItems[i].value < potItems[minIdx].value) {
+    let minIdx = -1;
+    for (let i = 0; i < potItems.length; i++) {
+      if (minIdx === -1 || potItems[i].value < potItems[minIdx].value) {
         minIdx = i;
       }
     }
+    if (minIdx === -1) {
+      return { winnerItems: potItems, taxedItem: null };
+    }
     const lowest = potItems[minIdx];
-    if (!lowest || lowest.value <= 0 || lowest.value > 30) {
+    const maxTaxVal = 3 * VALUE_SCALE_MULTIPLIER;
+    const minTotalPot = 21 * VALUE_SCALE_MULTIPLIER;
+    if (!lowest || lowest.value <= 0 || lowest.value > maxTaxVal) {
       return { winnerItems: potItems, taxedItem: null };
     }
     const totalPotValue = roundValue(potItems.reduce((sum, item) => sum + item.value, 0));
     if (totalPotValue <= 0) {
       return { winnerItems: potItems, taxedItem: null };
     }
-    const qualifies = lowest.value === 30 ? totalPotValue >= 210 : lowest.value <= totalPotValue * 0.25;
+    const qualifies = lowest.value === maxTaxVal ? totalPotValue >= minTotalPot : lowest.value <= totalPotValue * 0.25;
     if (!qualifies) {
       return { winnerItems: potItems, taxedItem: null };
     }
@@ -3352,7 +3749,7 @@ async function startServer() {
       const timeLabel = new Date(now).toISOString().slice(0, 16).replace("T", " ");
       if (isBot) {
         if (starterWon) {
-          starter.inventory = dedupeInventoryItems([...starter.inventory, ...winnerItems]);
+          awardItemsToUser(starter, winnerItems);
           starter.profit = roundValue(starter.profit + wonValue);
           starter.wins = (starter.wins || 0) + 1;
           starter.history.unshift({
@@ -3374,7 +3771,7 @@ async function startServer() {
       } else if (joiner) {
         const winnerUser = starterWon ? starter : joiner;
         const loserUser = starterWon ? joiner : starter;
-        winnerUser.inventory = dedupeInventoryItems([...winnerUser.inventory, ...winnerItems]);
+        awardItemsToUser(winnerUser, winnerItems);
         winnerUser.profit = roundValue(winnerUser.profit + wonValue);
         loserUser.profit = roundValue(loserUser.profit - lostValue);
         starter.totalWagered = roundValue((starter.totalWagered || 0) + match.starterValue);
@@ -3463,9 +3860,13 @@ async function startServer() {
     }
     const previewRawLimit = Number(previewMatch.maxJoinItems);
     const previewMaxJoinItems = Number.isFinite(previewRawLimit) && previewRawLimit > 0 ? Math.min(MAX_COINFLIP_HARD_CAP, Math.floor(previewRawLimit)) : 0;
-    const rawItemIds = req.body?.itemIds;
-    if (!Array.isArray(rawItemIds) || rawItemIds.length === 0 || rawItemIds.length > MAX_COINFLIP_HARD_CAP) {
-      res.status(400).json({ error: "Select at least 1 pet." });
+    const rawItemIds = Array.isArray(req.body?.itemIds) ? req.body.itemIds : [];
+    if (rawItemIds.length > MAX_COINFLIP_HARD_CAP) {
+      res.status(400).json({ error: `Select at most ${MAX_COINFLIP_HARD_CAP} pets.` });
+      return;
+    }
+    if (rawItemIds.length === 0) {
+      res.status(400).json({ error: "Select at least 1 pet to join." });
       return;
     }
     if (previewMaxJoinItems > 0 && rawItemIds.length > previewMaxJoinItems) {
@@ -3505,10 +3906,15 @@ async function startServer() {
         if (matchMaxJoinItems > 0 && requestedIds.size > matchMaxJoinItems) {
           return { error: `This coinflip allows a maximum of ${matchMaxJoinItems} pet${matchMaxJoinItems === 1 ? "" : "s"} to join.`, status: 400 };
         }
+        const escrowedIds = collectEscrowedItemIds();
         const selectedItems = [];
         const remainingItems = [];
         for (const invItem of dedupeInventoryItems(joiner.inventory)) {
           if (requestedIds.has(invItem.id)) {
+            if (escrowedIds.has(invItem.id)) {
+              recordAudit("security", joiner.userId, joiner.username, `Blocked escrowed/invalid item in join #${match.id}`, invItem.id);
+              return { error: "One or more selected items are already in use.", status: 409 };
+            }
             selectedItems.push(resolveCatalogItem(invItem));
           } else {
             remainingItems.push(invItem);
@@ -3853,10 +4259,10 @@ async function startServer() {
           const netGain = roundValue(totalPot - wagered);
           u.wins = (u.wins || 0) + 1;
           u.profit = roundValue((u.profit || 0) + netGain);
-          u.inventory = dedupeInventoryItems([...u.inventory, ...allItems]);
+          awardItemsToUser(u, allItems);
           u.history.unshift({
             timestamp: timeLabel,
-            text: `Won Jackpot #${round.id} (${roundValue(totalPot)} Val pot, ${allItems.length} pets)`
+            text: `Won Jackpot #${round.id} (${roundValue(totalPot)} Val pot, ${allItems.length} entries)`
           });
         } else {
           u.profit = roundValue((u.profit || 0) - wagered);
@@ -3987,7 +4393,7 @@ async function startServer() {
     }
     const itemId = typeof req.body?.itemId === "string" ? req.body.itemId.trim() : "";
     if (!itemId || itemId.length > 128) {
-      res.status(400).json({ error: "Invalid pet selected." });
+      res.status(400).json({ error: "Select a pet to join Jackpot." });
       return;
     }
     const avatarUrl = await ensureUserAvatar(user);
@@ -4004,9 +4410,14 @@ async function startServer() {
       if (round.status !== "open" && round.status !== "countdown") {
         return { error: "Round is spinning right now. Join the next round!", status: 409 };
       }
+      const escrowedIds = collectEscrowedItemIds();
       const idx = freshUser.inventory.findIndex((i) => i.id === itemId);
       if (idx === -1) {
         return { error: "That pet is no longer in your inventory.", status: 404 };
+      }
+      if (escrowedIds.has(itemId)) {
+        recordAudit("security", freshUser.userId, freshUser.username, "Blocked escrowed/invalid item in Jackpot", itemId);
+        return { error: "That item is already in use.", status: 409 };
       }
       const [rawItem] = freshUser.inventory.splice(idx, 1);
       freshUser.inventory = dedupeInventoryItems(freshUser.inventory);
@@ -4097,7 +4508,7 @@ async function startServer() {
       const botId = getNextBotId(existingIds);
       const botNum = Math.abs(botId);
       const botName = botNum === 1 ? "AdmBot" : `AdmBot #${botNum}`;
-      const avgVal = round.entries.length > 0 ? Math.max(1, roundValue(round.totalValue / round.entries.length)) : 10;
+      const avgVal = round.entries.length > 0 ? Math.max(1, roundValue(round.totalValue / round.entries.length)) : 100;
       const botItem = buildTestBotItem(avgVal, round.entries[0]?.item);
       const petValue = Math.max(1, roundValue(botItem.value));
       const color = JACKPOT_COLORS[countUniqueJackpotPlayers(round) % JACKPOT_COLORS.length];
@@ -4235,7 +4646,7 @@ async function startServer() {
         if (!u) continue;
         if (seat.userId === winner.userId) {
           const gain = roundValue(Math.max(0, potVal - seat.value));
-          u.inventory = dedupeInventoryItems([...u.inventory, ...allItems]);
+          awardItemsToUser(u, allItems);
           u.wins = (u.wins || 0) + 1;
           u.matchesPlayed = (u.matchesPlayed || 0) + 1;
           u.totalWagered = roundValue((u.totalWagered || 0) + seat.value);
@@ -4254,12 +4665,12 @@ async function startServer() {
     } else {
       m.winnerId = 0;
       m.winnerUsername = "Tie";
-      m.resultText = survivors.length === 0 ? "All busted \u2022 Pets refunded" : `Tie (${winners.map((w) => w.username).join(", ")}) \u2022 Pets refunded`;
+      m.resultText = survivors.length === 0 ? "All busted \u2022 Wagers refunded" : `Tie (${winners.map((w) => w.username).join(", ")}) \u2022 Wagers refunded`;
       for (const seat of m.players) {
         const u = usersStore.get(seat.userId);
         if (!u) continue;
-        u.inventory = dedupeInventoryItems([...u.inventory, ...getSeatItems(seat)]);
-        u.history.unshift({ timestamp: timeLabel, text: `Blackjack #${m.id} tie - pets refunded` });
+        awardItemsToUser(u, getSeatItems(seat));
+        u.history.unshift({ timestamp: timeLabel, text: `Blackjack #${m.id} tie - wagers refunded` });
         u.history = u.history.slice(0, 50);
         u.updatedAt = now;
         usersStore.set(u.userId, u);
@@ -4457,8 +4868,12 @@ async function startServer() {
       return;
     }
     const rawItemIds = Array.isArray(req.body?.itemIds) ? req.body.itemIds : typeof req.body?.itemId === "string" && req.body.itemId.trim() ? [req.body.itemId.trim()] : [];
-    if (rawItemIds.length === 0 || rawItemIds.length > MAX_COINFLIP_ITEMS) {
-      res.status(400).json({ error: `Select between 1 and ${MAX_COINFLIP_ITEMS} pets.` });
+    if (rawItemIds.length > 500) {
+      res.status(400).json({ error: "Too many pets selected at once." });
+      return;
+    }
+    if (rawItemIds.length === 0) {
+      res.status(400).json({ error: "Select at least 1 pet to post." });
       return;
     }
     const requestedIds = /* @__PURE__ */ new Set();
@@ -4483,10 +4898,15 @@ async function startServer() {
       if (isUserInActiveBlackjack(freshUser.userId)) {
         return { error: "Finish your current Blackjack match first.", status: 409 };
       }
+      const escrowedIds = collectEscrowedItemIds();
       const selectedItems = [];
       const remainingItems = [];
       for (const invItem of dedupeInventoryItems(freshUser.inventory)) {
         if (requestedIds.has(invItem.id)) {
+          if (escrowedIds.has(invItem.id)) {
+            recordAudit("security", freshUser.userId, freshUser.username, "Blocked escrowed/invalid item in Blackjack create", invItem.id);
+            return { error: "One or more selected items are already in use.", status: 409 };
+          }
           selectedItems.push(resolveCatalogItem(invItem));
         } else {
           remainingItems.push(invItem);
@@ -4497,7 +4917,7 @@ async function startServer() {
       }
       const val = roundValue(selectedItems.reduce((sum, item) => sum + Math.max(0, roundValue(item.value)), 0));
       if (val < 1) {
-        return { error: "Total pet value must be at least 1.", status: 400 };
+        return { error: "Total wager value must be at least 1.", status: 400 };
       }
       freshUser.inventory = remainingItems;
       const { minJoinValue, maxJoinValue } = computeFairJoinRange(val);
@@ -4585,7 +5005,7 @@ async function startServer() {
       for (const seat of m.players) {
         const seatUser = usersStore.get(seat.userId);
         if (seatUser) {
-          seatUser.inventory = dedupeInventoryItems([...seatUser.inventory, ...getSeatItems(seat)]);
+          awardItemsToUser(seatUser, getSeatItems(seat));
           seatUser.updatedAt = now;
           usersStore.set(seatUser.userId, seatUser);
         }
@@ -4614,8 +5034,8 @@ async function startServer() {
     }
     const matchId = Number(req.body?.matchId);
     const rawItemIds = Array.isArray(req.body?.itemIds) ? req.body.itemIds : typeof req.body?.itemId === "string" && req.body.itemId.trim() ? [req.body.itemId.trim()] : [];
-    if (!Number.isInteger(matchId) || matchId <= 0 || rawItemIds.length === 0 || rawItemIds.length > MAX_COINFLIP_ITEMS) {
-      res.status(400).json({ error: `Select between 1 and ${MAX_COINFLIP_ITEMS} pets to join.` });
+    if (!Number.isInteger(matchId) || matchId <= 0 || rawItemIds.length > 500 || rawItemIds.length === 0) {
+      res.status(400).json({ error: "Select pets to join." });
       return;
     }
     const requestedIds = /* @__PURE__ */ new Set();
@@ -4656,10 +5076,15 @@ async function startServer() {
       if (isUserInActiveBlackjack(freshUser.userId)) {
         return { error: "Finish your current Blackjack match first.", status: 409 };
       }
+      const escrowedIds = collectEscrowedItemIds();
       const selectedItems = [];
       const remainingItems = [];
       for (const invItem of dedupeInventoryItems(freshUser.inventory)) {
         if (requestedIds.has(invItem.id)) {
+          if (escrowedIds.has(invItem.id)) {
+            recordAudit("security", freshUser.userId, freshUser.username, "Blocked escrowed/invalid item in Blackjack join", invItem.id);
+            return { error: "One or more selected items are already in use.", status: 409 };
+          }
           selectedItems.push(resolveCatalogItem(invItem));
         } else {
           remainingItems.push(invItem);
@@ -4674,7 +5099,7 @@ async function startServer() {
       m.maxJoinValue = maxJoinValue;
       if (val < minJoinValue || val > maxJoinValue) {
         return {
-          error: `Total pet value (${val}) must be between ${minJoinValue} and ${maxJoinValue} Val.`,
+          error: `Total wager value (${val}) must be between ${minJoinValue} and ${maxJoinValue} Val.`,
           status: 400
         };
       }
@@ -4923,10 +5348,15 @@ async function startServer() {
       if (!freshUser || freshUser.banned && !isOwnerUser(freshUser.userId)) {
         return { error: "Account unavailable.", status: 403 };
       }
+      const escrowedIds = collectEscrowedItemIds();
       const idx = freshUser.inventory.findIndex((i) => i.id === itemId);
       if (idx === -1) {
         recordAudit("security", freshUser.userId, freshUser.username, "Blocked duplicate giveaway item", itemId);
         return { error: "Item is no longer in your inventory.", status: 404 };
+      }
+      if (escrowedIds.has(itemId)) {
+        recordAudit("security", freshUser.userId, freshUser.username, "Blocked escrowed/invalid item giveaway", itemId);
+        return { error: "That item is already in use.", status: 409 };
       }
       const [rawItem] = freshUser.inventory.splice(idx, 1);
       freshUser.inventory = dedupeInventoryItems(freshUser.inventory);
@@ -5026,6 +5456,8 @@ async function startServer() {
     const losses = Math.max(0, matchesPlayed - wins);
     const profit = roundValue(Number(target.profit) || 0);
     const totalWagered = roundValue(Number(target.totalWagered) || 0);
+    const totalWon = totalWagered > 0 ? Math.max(0, roundValue((totalWagered + profit) / 2)) : Math.max(0, profit);
+    const totalLost = totalWagered > 0 ? Math.max(0, roundValue((totalWagered - profit) / 2)) : Math.max(0, -profit);
     const profitHistory = extractProfitTrajectory(target);
     const viewer = getAuthenticatedUserFromRequest(req);
     const viewerCanModerate = Boolean(viewer && (isOwnerUser(viewer.userId) || isModUser(viewer.userId)));
@@ -5043,6 +5475,8 @@ async function startServer() {
         losses,
         matchesPlayed,
         totalWagered,
+        totalWon,
+        totalLost,
         profit,
         profitHistory,
         joinedAt: target.createdAt || 0
@@ -5088,8 +5522,8 @@ async function startServer() {
       res.status(404).json({ error: "Recipient not found." });
       return;
     }
-    const rawItemIds = req.body?.itemIds;
-    if (!Array.isArray(rawItemIds) || rawItemIds.length === 0 || rawItemIds.length > 8) {
+    const rawItemIds = Array.isArray(req.body?.itemIds) ? req.body.itemIds : [];
+    if (rawItemIds.length < 1 || rawItemIds.length > 8) {
       res.status(400).json({ error: "Select between 1 and 8 items to tip." });
       return;
     }
@@ -5129,11 +5563,16 @@ async function startServer() {
       if (freshSender.userId === freshRecipient.userId) {
         return { error: "You cannot tip yourself.", status: 400 };
       }
+      const escrowedIds = collectEscrowedItemIds();
       const senderItems = dedupeInventoryItems(freshSender.inventory);
       const selectedItems = [];
       const remainingItems = [];
       for (const invItem of senderItems) {
         if (requestedIds.has(invItem.id)) {
+          if (escrowedIds.has(invItem.id)) {
+            recordAudit("security", freshSender.userId, freshSender.username, "Blocked escrowed/invalid item tip", invItem.id);
+            return { error: "One or more selected items are already in use.", status: 409 };
+          }
           const resolved = resolveCatalogItem(invItem);
           const safeVal = roundValue(resolved.value);
           if (!Number.isFinite(safeVal) || safeVal < 0) {
@@ -5158,9 +5597,6 @@ async function startServer() {
         0,
         roundValue(selectedItems.reduce((sum, item) => sum + Math.max(0, roundValue(item.value)), 0))
       );
-      if (!Number.isFinite(totalValue)) {
-        return { error: "Invalid tip total.", status: 400 };
-      }
       const recipientCopies = selectedItems.map((item) => ({
         id: crypto.randomUUID(),
         catalogId: item.catalogId,
@@ -5170,11 +5606,11 @@ async function startServer() {
       }));
       const now = Date.now();
       const timeLabel = new Date(now).toISOString().slice(0, 16).replace("T", " ");
-      const itemSummary = `${selectedItems.length} item${selectedItems.length === 1 ? "" : "s"}`;
+      const summaryText = `${selectedItems.length} item${selectedItems.length === 1 ? "" : "s"}`;
       freshSender.inventory = remainingItems;
       freshSender.history.unshift({
         timestamp: timeLabel,
-        text: `Tipped ${itemSummary} (${totalValue} Value) to ${freshRecipient.username}`
+        text: `Tipped ${summaryText} (${totalValue} Value) to ${freshRecipient.username}`
       });
       freshSender.history = freshSender.history.slice(0, 50);
       freshSender.updatedAt = now;
@@ -5182,7 +5618,7 @@ async function startServer() {
       freshRecipient.inventory = dedupeInventoryItems([...recipientExisting, ...recipientCopies]);
       freshRecipient.history.unshift({
         timestamp: timeLabel,
-        text: `Received tip of ${itemSummary} (${totalValue} Value) from ${freshSender.username}`
+        text: `Received tip of ${summaryText} (${totalValue} Value) from ${freshSender.username}`
       });
       freshRecipient.history = freshRecipient.history.slice(0, 50);
       freshRecipient.updatedAt = now;
@@ -5194,12 +5630,13 @@ async function startServer() {
         freshSender.userId,
         freshSender.username,
         `Tipped ${freshRecipient.username}`,
-        `${selectedItems.map((i) => i.name).join(", ")} (${totalValue} Value)`
+        `${summaryText} (${totalValue} Value)`
       );
       return {
         sender: freshSender,
         recipient: freshRecipient,
         count: selectedItems.length,
+        summaryText,
         totalValue,
         now
       };
@@ -5222,7 +5659,7 @@ async function startServer() {
       displayname: "AdmLuck",
       rank: 3,
       thumbnail: "",
-      message: `${outcome.sender.username} tipped ${outcome.recipient.username} ${outcome.count} item${outcome.count === 1 ? "" : "s"} (${outcome.totalValue} Value)`,
+      message: `${outcome.sender.username} tipped ${outcome.recipient.username} ${outcome.summaryText} (${outcome.totalValue} Value)`,
       timestamp: outcome.now
     };
     chatHistory.push(noticeMsg);
@@ -5363,6 +5800,7 @@ async function startServer() {
       openGiveaways,
       chatHistory: chatHistory.slice(-50),
       botSettings,
+      storage: getStorageStatus(),
       stats: {
         totalUsers: usersStore.size,
         bannedUsers: users.filter((u) => u.banned).length,
@@ -5491,6 +5929,7 @@ async function startServer() {
       res.status(outcome.status ?? 400).json({ error: outcome.error });
       return;
     }
+    emitUserSocket(outcome.target.userId, "inventory updated", { user: sanitizeUser(outcome.target) });
     res.status(200).json({ status: "ok", user: sanitizeUserForAdmin(outcome.target) });
   });
   app.post("/api/admin/inventory/remove", async (req, res) => {
@@ -5529,6 +5968,7 @@ async function startServer() {
       res.status(outcome.status ?? 400).json({ error: outcome.error });
       return;
     }
+    emitUserSocket(outcome.target.userId, "inventory updated", { user: sanitizeUser(outcome.target) });
     res.status(200).json({ status: "ok", user: sanitizeUserForAdmin(outcome.target) });
   });
   app.post("/api/admin/inventory/clear", async (req, res) => {
@@ -5556,6 +5996,7 @@ async function startServer() {
       res.status(outcome.status ?? 400).json({ error: outcome.error });
       return;
     }
+    emitUserSocket(outcome.target.userId, "inventory updated", { user: sanitizeUser(outcome.target) });
     res.status(200).json({ status: "ok", user: sanitizeUserForAdmin(outcome.target) });
   });
   app.post("/api/admin/users/ban", async (req, res) => {
@@ -5844,7 +6285,7 @@ async function startServer() {
       matchesStore.delete(match.id);
       const starter = usersStore.get(match.starterId);
       if (starter) {
-        starter.inventory = dedupeInventoryItems([...starter.inventory, ...match.starterItems]);
+        awardItemsToUser(starter, match.starterItems);
         starter.updatedAt = Date.now();
         usersStore.set(starter.userId, starter);
         persistUsers();
@@ -5885,6 +6326,145 @@ async function startServer() {
     recordAudit("chat", owner.userId, owner.username, `Deleted message from ${removed.displayname}`, removed.message);
     res.status(200).json({ status: "ok" });
   });
+  app.get("/api/admin/backup/export", (req, res) => {
+    const owner = requireOwner(req, res);
+    if (!owner) return;
+    const dateStamp = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    const snapshot = {
+      format: "admluck-backup",
+      version: 1,
+      exportedAt: Date.now(),
+      stores: {
+        users: Object.fromEntries(usersStore.entries()),
+        matches: Array.from(matchesStore.values()),
+        giveaways: Array.from(giveawaysStore.values()),
+        jackpot: {
+          nextJackpotRoundId,
+          current: currentJackpotRound,
+          history: jackpotHistory.slice(0, JACKPOT_HISTORY_LIMIT)
+        },
+        blackjack: {
+          nextBlackjackId,
+          matches: Array.from(blackjackStore.values()).sort((a, b) => b.id - a.id).slice(0, 120)
+        },
+        chat: chatHistory.slice(-CHAT_HISTORY_LIMIT),
+        audit: auditLogs.slice(0, AUDIT_HISTORY_LIMIT),
+        stats: siteStats,
+        botSettings
+      }
+    };
+    recordAudit("admin", owner.userId, owner.username, "Exported site backup", `${usersStore.size} users, ${matchesStore.size} matches`);
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="admluck-backup-${dateStamp}.json"`);
+    res.setHeader("Cache-Control", "no-store");
+    res.status(200).send(JSON.stringify(snapshot, null, 2));
+  });
+  app.post(
+    "/api/admin/backup/import",
+    (req, res, next) => {
+      const owner = requireOwner(req, res);
+      if (!owner) return;
+      req.__ownerUser = owner;
+      next();
+    },
+    express.json({ limit: "10mb" }),
+    async (req, res) => {
+      const owner = req.__ownerUser || requireOwner(req, res);
+      if (!owner) return;
+      const body = req.body;
+      if (!body || body.format !== "admluck-backup" || !body.stores || typeof body.stores !== "object" || Array.isArray(body.stores)) {
+        res.status(400).json({ error: "Invalid backup file. Export a backup from the Owner Panel first." });
+        return;
+      }
+      const stores = body.stores;
+      const rawUsers = stores.users;
+      if (!rawUsers || typeof rawUsers !== "object" || Array.isArray(rawUsers)) {
+        res.status(400).json({ error: "Backup is missing valid user data." });
+        return;
+      }
+      const userEntries = Object.entries(rawUsers);
+      if (userEntries.length > 5e4) {
+        res.status(400).json({ error: "Backup contains too many users." });
+        return;
+      }
+      const sanitizedUsers = {};
+      for (const [key, val] of userEntries) {
+        if (!val || typeof val !== "object" || Array.isArray(val)) continue;
+        const u = val;
+        if (typeof u.userId !== "number" || !Number.isInteger(u.userId) || u.userId <= 0) continue;
+        if (typeof u.username !== "string" || !u.username.trim()) continue;
+        sanitizedUsers[String(u.userId || key)] = {
+          ...u,
+          userId: u.userId,
+          username: u.username.trim().slice(0, 40),
+          displayName: typeof u.displayName === "string" && u.displayName.trim() ? u.displayName.trim().slice(0, 40) : u.username.trim().slice(0, 40),
+          role: isOwnerUser(u.userId) ? "owner" : u.role === "mod" ? "mod" : "user",
+          banned: Boolean(u.banned) && !isOwnerUser(u.userId),
+          mutedUntil: !isOwnerUser(u.userId) && typeof u.mutedUntil === "number" ? u.mutedUntil : 0,
+          inventory: dedupeInventoryItems((Array.isArray(u.inventory) ? u.inventory : []).filter((it) => it && it.catalogId !== "lucknotes")),
+          history: Array.isArray(u.history) ? u.history : []
+        };
+      }
+      if (!sanitizedUsers[String(owner.userId)]) {
+        sanitizedUsers[String(owner.userId)] = { ...owner, role: "owner", banned: false, mutedUntil: 0 };
+      }
+      const preservedSessions = Object.fromEntries(sessionsStore.entries());
+      const validMatches = Array.isArray(stores.matches) ? stores.matches.slice(-5e3) : Array.from(matchesStore.values());
+      const validGiveaways = Array.isArray(stores.giveaways) ? stores.giveaways.slice(-2e3) : Array.from(giveawaysStore.values());
+      const validChat = Array.isArray(stores.chat) ? stores.chat.slice(-CHAT_HISTORY_LIMIT) : chatHistory.slice(-CHAT_HISTORY_LIMIT);
+      const validAudit = Array.isArray(stores.audit) ? stores.audit.slice(0, AUDIT_HISTORY_LIMIT) : auditLogs.slice(0, AUDIT_HISTORY_LIMIT);
+      const validJackpot = stores.jackpot && typeof stores.jackpot === "object" && !Array.isArray(stores.jackpot) ? stores.jackpot : { nextJackpotRoundId, current: currentJackpotRound, history: jackpotHistory.slice(0, JACKPOT_HISTORY_LIMIT) };
+      const validBlackjack = stores.blackjack && typeof stores.blackjack === "object" && !Array.isArray(stores.blackjack) ? stores.blackjack : { nextBlackjackId, matches: Array.from(blackjackStore.values()).slice(0, 120) };
+      const validStats = stores.stats && typeof stores.stats === "object" && !Array.isArray(stores.stats) ? stores.stats : siteStats;
+      const validBotSettings = stores.botSettings && typeof stores.botSettings === "object" && !Array.isArray(stores.botSettings) ? stores.botSettings : botSettings;
+      try {
+        clearJackpotTimers();
+        clearBlackjackTurnTimers();
+        for (const t of coinflipFinalizeTimers.values()) {
+          clearTimeout(t);
+        }
+        coinflipFinalizeTimers.clear();
+        writeJsonAtomic(USERS_FILE, sanitizedUsers);
+        writeJsonAtomic(SESSIONS_FILE, preservedSessions);
+        writeJsonAtomic(MATCHES_FILE, validMatches);
+        writeJsonAtomic(GIVEAWAYS_FILE, validGiveaways);
+        writeJsonAtomic(JACKPOT_FILE, validJackpot);
+        writeJsonAtomic(BLACKJACK_FILE, validBlackjack);
+        writeJsonAtomic(CHAT_FILE, validChat);
+        writeJsonAtomic(AUDIT_FILE, validAudit);
+        writeJsonAtomic(STATS_FILE, validStats);
+        writeJsonAtomic(BOT_SETTINGS_FILE, validBotSettings);
+        loadPersistentStores();
+        loadBotSettings();
+        syncUserInventoryValues();
+        for (const key of REMOTE_STORE_KEYS) {
+          const filePath = REMOTE_STORE_FILES[key];
+          if (fs.existsSync(filePath)) {
+            queueRemoteSave(key, JSON.parse(fs.readFileSync(filePath, "utf-8")));
+          }
+        }
+        await flushRemoteSaves();
+        recordAudit(
+          "admin",
+          owner.userId,
+          owner.username,
+          "Imported site backup",
+          `Restored ${usersStore.size} users and ${matchesStore.size} matches`
+        );
+        res.status(200).json({
+          status: "ok",
+          restored: {
+            users: usersStore.size,
+            matches: matchesStore.size,
+            giveaways: giveawaysStore.size
+          }
+        });
+      } catch (err) {
+        console.error("[backup] Import failed:", err);
+        res.status(500).json({ error: "Could not apply backup file." });
+      }
+    }
+  );
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "Not found." });
   });
@@ -6091,10 +6671,12 @@ async function startServer() {
     socket.on("chat message", async (rawPayload) => {
       let rawMessage = rawPayload;
       let overrideToken;
+      let rawReplyToId;
       if (rawPayload && typeof rawPayload === "object" && !Array.isArray(rawPayload)) {
         const obj = rawPayload;
         rawMessage = obj.message;
         overrideToken = obj.token;
+        rawReplyToId = obj.replyToId;
       }
       const user = resolveUserFromSocket(socket, overrideToken);
       if (!user) {
@@ -6134,6 +6716,19 @@ async function startServer() {
       lastMessageAtByUser.set(user.userId, now);
       const avatarUrl = await ensureUserAvatar(user);
       const filteredMessage = filterChatMessage(trimmed);
+      let replyTo;
+      if (typeof rawReplyToId === "string" && rawReplyToId.trim().length > 0 && rawReplyToId.trim().length <= 128) {
+        const targetId = rawReplyToId.trim();
+        const targetMsg = chatHistory.find((m) => m.id === targetId && !m.giveaway);
+        if (targetMsg) {
+          replyTo = {
+            id: targetMsg.id,
+            userid: targetMsg.userid,
+            displayname: targetMsg.displayname,
+            message: String(targetMsg.message || "").slice(0, 100)
+          };
+        }
+      }
       const chatMsg = {
         id: crypto.randomUUID(),
         userid: user.userId,
@@ -6141,7 +6736,8 @@ async function startServer() {
         rank: getUserRank(user.userId),
         thumbnail: ALLOWED_AVATAR_HOST_REGEX.test(avatarUrl) ? avatarUrl : "",
         message: filteredMessage,
-        timestamp: now
+        timestamp: now,
+        ...replyTo ? { replyTo } : {}
       };
       chatHistory.push(chatMsg);
       if (chatHistory.length > CHAT_HISTORY_LIMIT) {
@@ -6156,10 +6752,14 @@ async function startServer() {
       emitOnlineCount();
     });
   });
-  if (process.env.RENDER === "true" && !process.env.DATA_DIR && !process.env.RENDER_DISK_PATH && !fs.existsSync("/var/data")) {
-    console.warn("[storage] Running on Render without a persistent disk mounted at /var/data or DATA_DIR set. Data will reset on redeploy/restart.");
+  const storageStatus = getStorageStatus();
+  if (!storageStatus.isPersistent) {
+    console.warn(`[storage] ${storageStatus.warning}`);
   }
-  const shutdown = (signal) => {
+  let isShuttingDown = false;
+  const shutdown = async (signal) => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
     console.log(`[server] Received ${signal}, flushing state and shutting down...`);
     try {
       persistUsers();
@@ -6171,6 +6771,8 @@ async function startServer() {
       persistChatHistory();
       persistStats();
       persistAuditLogs();
+      persistBotSettings();
+      await flushRemoteSaves();
     } catch (err) {
       console.error("[server] Error flushing state on shutdown:", err);
     }
@@ -6180,15 +6782,25 @@ async function startServer() {
       clearTimeout(t);
     }
     coinflipFinalizeTimers.clear();
+    if (dbPool) {
+      try {
+        await dbPool.end();
+      } catch {
+      }
+    }
     io.close(() => {
       httpServer.close(() => process.exit(0));
     });
     setTimeout(() => process.exit(0), 5e3).unref();
   };
-  process.once("SIGTERM", () => shutdown("SIGTERM"));
-  process.once("SIGINT", () => shutdown("SIGINT"));
+  process.once("SIGTERM", () => {
+    void shutdown("SIGTERM");
+  });
+  process.once("SIGINT", () => {
+    void shutdown("SIGINT");
+  });
   httpServer.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server listening on http://localhost:${PORT} (data dir: ${DATA_DIR})`);
+    console.log(`Server listening on http://localhost:${PORT} (storage: ${storageStatus.label}, data dir: ${DATA_DIR})`);
   });
 }
 startServer().catch((err) => {

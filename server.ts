@@ -71,8 +71,8 @@ const RATE_MAX_REQUESTS = 30;
 const ALLOWED_AVATAR_HOST_REGEX = /^https:\/\/(tr|[tc][0-7])\.rbxcdn\.com\//;
 const ALLOWED_ITEM_IMAGE_REGEX = /^https:\/\/static\.amvgg\.com\/items\/[a-zA-Z0-9%_.~()-]+\.webp$/i;
 const AMVGG_SYNC_TTL_MS = 6 * 60 * 60 * 1000;
-const AMVGG_VALUES_UNIT = 'ridePotionX10V4';
-const VALUE_SCALE_MULTIPLIER = 10;
+const AMVGG_VALUES_UNIT = 'ridePotionX100V5';
+const VALUE_SCALE_MULTIPLIER = 100;
 const PET_WEAR_MIN_RAW_VALUE = 1;
 const DEFAULT_RIDE_POTION_MULTIPLIER = 143;
 const DEFAULT_GIVEAWAY_DURATION_MS = 2 * 60 * 1000;
@@ -651,7 +651,7 @@ function awardItemsToUser(user: StoredUser, items: InventoryItem[]) {
   const physical: InventoryItem[] = [];
   const otherOwned = collectOtherUsersItemIds(user.userId);
   for (const item of items) {
-    if (!item) continue;
+    if (!item || item.catalogId === 'lucknotes') continue;
     if (item.id && !otherOwned.has(item.id)) {
       physical.push(item);
     } else if (item.id && otherOwned.has(item.id)) {
@@ -694,9 +694,9 @@ interface SiteStats {
 
 const LEADERBOARD_REWARD_PERIOD_MS = 14 * 24 * 60 * 60 * 1000;
 const LEADERBOARD_REWARDS: Record<number, number> = {
-  1: 40,
-  2: 25,
-  3: 15,
+  1: 400,
+  2: 250,
+  3: 150,
 };
 
 type AuditCategory = 'match' | 'giveaway' | 'tip' | 'admin' | 'auth' | 'security' | 'chat';
@@ -1273,8 +1273,10 @@ function loadPersistentStores() {
       const raw = JSON.parse(fs.readFileSync(USERS_FILE, 'utf-8')) as Record<string, StoredUser>;
       for (const [, user] of Object.entries(raw)) {
         if (user && typeof user.userId === 'number' && typeof user.username === 'string') {
-          user.inventory = dedupeInventoryItems(Array.isArray(user.inventory) ? user.inventory : []);
+          const cleanInv = (Array.isArray(user.inventory) ? user.inventory : []).filter((it) => it && it.catalogId !== 'lucknotes');
+          user.inventory = dedupeInventoryItems(cleanInv);
           user.history = Array.isArray(user.history) ? user.history : [];
+          delete (user as Partial<StoredUser> & { lucknotes?: number }).lucknotes;
           user.totalWagered = typeof user.totalWagered === 'number' && Number.isFinite(user.totalWagered) ? Math.max(0, Math.floor(user.totalWagered)) : 0;
           user.wins = typeof user.wins === 'number' && Number.isFinite(user.wins) ? Math.max(0, Math.floor(user.wins)) : 0;
           user.matchesPlayed = typeof user.matchesPlayed === 'number' && Number.isFinite(user.matchesPlayed) ? Math.max(0, Math.floor(user.matchesPlayed)) : 0;
@@ -1364,6 +1366,14 @@ function loadPersistentStores() {
       if (Array.isArray(raw)) {
         for (const m of raw) {
           if (m && typeof m.id === 'number' && typeof m.starterId === 'number') {
+            m.starterItems = (Array.isArray(m.starterItems) ? m.starterItems : []).filter((it) => it && it.catalogId !== 'lucknotes');
+            if (Array.isArray(m.playerItems)) {
+              m.playerItems = m.playerItems.filter((it) => it && it.catalogId !== 'lucknotes');
+            }
+            if (m.status === 'open' && m.starterItems.length === 0) {
+              if (m.id >= nextMatchId) nextMatchId = m.id + 1;
+              continue;
+            }
             const rawLim = Number(m.maxJoinItems);
             m.maxJoinItems = Number.isFinite(rawLim) && rawLim > 0 ? Math.min(MAX_COINFLIP_HARD_CAP, Math.floor(rawLim)) : 0;
             matchesStore.set(m.id, m);
@@ -1410,6 +1420,10 @@ function loadPersistentStores() {
         );
       }
       if (raw.current && typeof raw.current.id === 'number') {
+        raw.current.entries = (Array.isArray(raw.current.entries) ? raw.current.entries : []).filter(
+          (e) => e && e.item && e.item.catalogId !== 'lucknotes'
+        );
+        recalcJackpotChances(raw.current);
         currentJackpotRound = raw.current;
         if (currentJackpotRound.id >= nextJackpotRoundId) {
           nextJackpotRoundId = currentJackpotRound.id + 1;
@@ -1438,6 +1452,14 @@ function loadPersistentStores() {
       if (Array.isArray(raw.matches)) {
         for (const m of raw.matches) {
           if (m && typeof m.id === 'number' && typeof m.hostId === 'number') {
+            if (Array.isArray(m.players)) {
+              m.players = m.players.map((p) => {
+                const filtered = (Array.isArray(p.items) ? p.items : p.item ? [p.item] : []).filter(
+                  (it) => it && it.catalogId !== 'lucknotes'
+                );
+                return { ...p, items: filtered, item: filtered[0] || p.item };
+              });
+            }
             const normalized = normalizeBlackjackMatch(m);
             blackjackStore.set(normalized.id, normalized);
             if (normalized.id >= nextBlackjackId) nextBlackjackId = normalized.id + 1;
@@ -1472,18 +1494,19 @@ function loadPersistentStores() {
         siteStats.totalValueFlipped = Math.max(0, Math.floor(raw.totalValueFlipped));
       }
       if (raw.valueUnit !== AMVGG_VALUES_UNIT) {
+        const unitDelta = raw.valueUnit === 'ridePotionX10V4' ? 10 : VALUE_SCALE_MULTIPLIER;
         if (siteStats.totalValueFlipped > 0) {
-          siteStats.totalValueFlipped = roundValue(siteStats.totalValueFlipped * VALUE_SCALE_MULTIPLIER);
+          siteStats.totalValueFlipped = roundValue(siteStats.totalValueFlipped * unitDelta);
         }
         let migratedUsers = false;
         for (const u of usersStore.values()) {
           let changed = false;
           if ((u.profit || 0) !== 0) {
-            u.profit = roundValue((u.profit || 0) * VALUE_SCALE_MULTIPLIER);
+            u.profit = roundValue((u.profit || 0) * unitDelta);
             changed = true;
           }
           if ((u.totalWagered || 0) !== 0) {
-            u.totalWagered = roundValue((u.totalWagered || 0) * VALUE_SCALE_MULTIPLIER);
+            u.totalWagered = roundValue((u.totalWagered || 0) * unitDelta);
             changed = true;
           }
           if (changed) {
@@ -1910,7 +1933,7 @@ function roundAmvggCoeff(value: number, maxDecimals: number): number {
 
 function toStraightRidePotValue(rawBaseless: number, ridePotMultiplier: number): number {
   if (!Number.isFinite(rawBaseless) || rawBaseless <= 0) return 0;
-  const amvggRidePot = Math.round(20 * (ridePotMultiplier * rawBaseless)) / 20;
+  const amvggRidePot = Math.round(100 * (ridePotMultiplier * rawBaseless)) / 100;
   return Math.round(amvggRidePot * VALUE_SCALE_MULTIPLIER);
 }
 
@@ -2065,7 +2088,7 @@ async function syncAmvggValues(force = false): Promise<AmvggPetValue[]> {
 
       for (const def of variantDefs) {
         const val = toStraightRidePotValue(variantBaseless[def.code] ?? 0, ridePotMultiplier);
-        if (val >= VALUE_SCALE_MULTIPLIER) {
+        if (val >= 1) {
           synced.push({
             catalogId: `${pet.id}:${def.code}`,
             baseId: pet.id,
@@ -2117,10 +2140,10 @@ async function syncAmvggValues(force = false): Promise<AmvggPetValue[]> {
     }
 
     for (const pDef of potionDefaults) {
-      const amvggPot = Math.round(20 * (ridePotMultiplier * pDef.rawValue)) / 20;
-      const scaledVal = amvggPot >= 1 ? Math.round(amvggPot * VALUE_SCALE_MULTIPLIER) : 0;
+      const amvggPot = Math.round(100 * (ridePotMultiplier * pDef.rawValue)) / 100;
+      const scaledVal = amvggPot >= 0.01 ? Math.round(amvggPot * VALUE_SCALE_MULTIPLIER) : 0;
       const imgUrl = buildAmvggImageUrl(pDef.name);
-      if (scaledVal >= VALUE_SCALE_MULTIPLIER && ALLOWED_ITEM_IMAGE_REGEX.test(imgUrl)) {
+      if (scaledVal >= 1 && ALLOWED_ITEM_IMAGE_REGEX.test(imgUrl)) {
         synced.push({
           catalogId: `${pDef.id}:np`,
           baseId: pDef.id,
@@ -2134,7 +2157,7 @@ async function syncAmvggValues(force = false): Promise<AmvggPetValue[]> {
       }
     }
 
-    // Sync Pet Wears strictly worth > 1 raw value (Elvebredd / Ride Pot scale, so > 10 scaled on site)
+    // Sync Pet Wears strictly worth > 1 raw value (Elvebredd / Ride Pot scale, so > 100 scaled on site)
     try {
       const pwRes = await fetch('https://amvgg.com/values/petwear', {
         method: 'GET',
@@ -2157,7 +2180,7 @@ async function syncAmvggValues(force = false): Promise<AmvggPetValue[]> {
           if (!pwName) continue;
           const rawVal = Number(pw.value) || 0;
           if (!Number.isFinite(rawVal) || rawVal <= 0) continue;
-          const amvggRidePot = Math.round(20 * (ridePotMultiplier * rawVal)) / 20;
+          const amvggRidePot = Math.round(100 * (ridePotMultiplier * rawVal)) / 100;
           if (amvggRidePot <= PET_WEAR_MIN_RAW_VALUE) continue;
           const scaledVal = Math.round(amvggRidePot * VALUE_SCALE_MULTIPLIER);
           if (scaledVal <= VALUE_SCALE_MULTIPLIER) continue;
@@ -2285,6 +2308,72 @@ function syncUserInventoryValues() {
   }
   if (updatedGiveaways) {
     persistGiveaways();
+  }
+
+  if (currentJackpotRound && (currentJackpotRound.status === 'open' || currentJackpotRound.status === 'countdown')) {
+    let updatedJp = false;
+    for (const entry of currentJackpotRound.entries) {
+      const catalogMatch =
+        (entry.item.catalogId ? petValuesByCatalogId.get(entry.item.catalogId) : undefined) ||
+        petValuesByNameLower.get(entry.item.name.toLowerCase());
+      if (catalogMatch && (entry.item.value !== catalogMatch.value || entry.item.imageUrl !== catalogMatch.imageUrl)) {
+        entry.item = {
+          ...entry.item,
+          catalogId: catalogMatch.catalogId,
+          name: catalogMatch.name,
+          value: catalogMatch.value,
+          imageUrl: catalogMatch.imageUrl,
+        };
+        entry.value = catalogMatch.value;
+        updatedJp = true;
+      }
+    }
+    if (updatedJp) {
+      recalcJackpotChances(currentJackpotRound);
+      persistJackpot();
+    }
+  }
+
+  let updatedBj = false;
+  for (const bj of blackjackStore.values()) {
+    if (bj.status !== 'open') continue;
+    let changed = false;
+    for (const seat of bj.players) {
+      const seatItems = getSeatItems(seat).map((item) => {
+        const catalogMatch =
+          (item.catalogId ? petValuesByCatalogId.get(item.catalogId) : undefined) ||
+          petValuesByNameLower.get(item.name.toLowerCase());
+        if (catalogMatch && (item.value !== catalogMatch.value || item.imageUrl !== catalogMatch.imageUrl)) {
+          changed = true;
+          return {
+            ...item,
+            catalogId: catalogMatch.catalogId,
+            name: catalogMatch.name,
+            value: catalogMatch.value,
+            imageUrl: catalogMatch.imageUrl,
+          };
+        }
+        return item;
+      });
+      seat.items = seatItems;
+      seat.item = seatItems[0] || seat.item;
+      const seatVal = roundValue(seatItems.reduce((sum, it) => sum + (Number(it?.value) || 0), 0));
+      if (seatVal !== seat.value) {
+        seat.value = seatVal;
+        changed = true;
+      }
+    }
+    if (changed) {
+      syncLegacyBlackjackFields(bj);
+      const { minJoinValue, maxJoinValue } = computeFairJoinRange(bj.hostValue);
+      bj.minJoinValue = minJoinValue;
+      bj.maxJoinValue = maxJoinValue;
+      blackjackStore.set(bj.id, bj);
+      updatedBj = true;
+    }
+  }
+  if (updatedBj) {
+    persistBlackjack();
   }
 }
 
@@ -4070,7 +4159,9 @@ async function startServer() {
       return { winnerItems: potItems, taxedItem: null };
     }
     const lowest = potItems[minIdx];
-    if (!lowest || lowest.value <= 0 || lowest.value > 30) {
+    const maxTaxVal = 3 * VALUE_SCALE_MULTIPLIER;
+    const minTotalPot = 21 * VALUE_SCALE_MULTIPLIER;
+    if (!lowest || lowest.value <= 0 || lowest.value > maxTaxVal) {
       return { winnerItems: potItems, taxedItem: null };
     }
     const totalPotValue = roundValue(potItems.reduce((sum, item) => sum + item.value, 0));
@@ -4078,8 +4169,8 @@ async function startServer() {
       return { winnerItems: potItems, taxedItem: null };
     }
     const qualifies =
-      lowest.value === 30
-        ? totalPotValue >= 210
+      lowest.value === maxTaxVal
+        ? totalPotValue >= minTotalPot
         : lowest.value <= totalPotValue * 0.25;
     if (!qualifies) {
       return { winnerItems: potItems, taxedItem: null };
@@ -4764,14 +4855,13 @@ async function startServer() {
         u.matchesPlayed = (u.matchesPlayed || 0) + 1;
         u.totalWagered = roundValue((u.totalWagered || 0) + wagered);
         if (uid === winnerId) {
-          const payoutVal = roundValue(allItems.reduce((sum, it) => sum + it.value, 0));
-          const netGain = roundValue(payoutVal - wagered);
+          const netGain = roundValue(totalPot - wagered);
           u.wins = (u.wins || 0) + 1;
           u.profit = roundValue((u.profit || 0) + netGain);
           awardItemsToUser(u, allItems);
           u.history.unshift({
             timestamp: timeLabel,
-            text: `Won Jackpot #${round.id} (${payoutVal} Val pot, ${allItems.length} entries)`,
+            text: `Won Jackpot #${round.id} (${roundValue(totalPot)} Val pot, ${allItems.length} entries)`,
           });
         } else {
           u.profit = roundValue((u.profit || 0) - wagered);
@@ -5057,7 +5147,7 @@ async function startServer() {
       const botName = botNum === 1 ? 'AdmBot' : `AdmBot #${botNum}`;
       const avgVal = round.entries.length > 0
         ? Math.max(1, roundValue(round.totalValue / round.entries.length))
-        : 10;
+        : 100;
       const botItem = buildTestBotItem(avgVal, round.entries[0]?.item);
       const petValue = Math.max(1, roundValue(botItem.value));
       const color = JACKPOT_COLORS[countUniqueJackpotPlayers(round) % JACKPOT_COLORS.length];
@@ -5211,8 +5301,7 @@ async function startServer() {
         const u = usersStore.get(seat.userId);
         if (!u) continue;
         if (seat.userId === winner.userId) {
-          const payoutVal = roundValue(allItems.reduce((sum, it) => sum + it.value, 0));
-          const gain = roundValue(Math.max(0, payoutVal - seat.value));
+          const gain = roundValue(Math.max(0, potVal - seat.value));
           awardItemsToUser(u, allItems);
           u.wins = (u.wins || 0) + 1;
           u.matchesPlayed = (u.matchesPlayed || 0) + 1;
@@ -6256,9 +6345,6 @@ async function startServer() {
         0,
         roundValue(selectedItems.reduce((sum, item) => sum + Math.max(0, roundValue(item.value)), 0))
       );
-      if (!Number.isFinite(totalValue) || totalValue < 0) {
-        return { error: 'Invalid tip total.', status: 400 as const };
-      }
 
       // Mint brand-new unique item IDs on recipient copy to prevent cross-user ID collisions/replays
       const recipientCopies: InventoryItem[] = selectedItems.map((item) => ({
@@ -6281,10 +6367,8 @@ async function startServer() {
       freshSender.history = freshSender.history.slice(0, 50);
       freshSender.updatedAt = now;
 
-      if (recipientCopies.length > 0) {
-        const recipientExisting = dedupeInventoryItems(freshRecipient.inventory);
-        freshRecipient.inventory = dedupeInventoryItems([...recipientExisting, ...recipientCopies]);
-      }
+      const recipientExisting = dedupeInventoryItems(freshRecipient.inventory);
+      freshRecipient.inventory = dedupeInventoryItems([...recipientExisting, ...recipientCopies]);
       freshRecipient.history.unshift({
         timestamp: timeLabel,
         text: `Received tip of ${summaryText} (${totalValue} Value) from ${freshSender.username}`,
@@ -7169,7 +7253,7 @@ async function startServer() {
           role: isOwnerUser(u.userId) ? 'owner' : u.role === 'mod' ? 'mod' : 'user',
           banned: Boolean(u.banned) && !isOwnerUser(u.userId),
           mutedUntil: !isOwnerUser(u.userId) && typeof u.mutedUntil === 'number' ? u.mutedUntil : 0,
-          inventory: dedupeInventoryItems(Array.isArray(u.inventory) ? u.inventory : []),
+          inventory: dedupeInventoryItems((Array.isArray(u.inventory) ? u.inventory : []).filter((it) => it && it.catalogId !== 'lucknotes')),
           history: Array.isArray(u.history) ? u.history : [],
         };
       }
