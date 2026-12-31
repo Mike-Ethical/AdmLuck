@@ -648,13 +648,14 @@
     <div id="homeTabValues" class="home-panel">
         <div class="values-toolbar">
             <div class="values-search-row">
-                <input id="valuesSearchInput" type="search" class="values-search-input" placeholder="Search pets or pet wear..." oninput="onValuesSearchInput()" autocomplete="off">
+                <input id="valuesSearchInput" type="search" class="values-search-input" placeholder="Search pets, potions, or pet wear..." oninput="onValuesSearchInput()" autocomplete="off">
                 <span id="valuesCountPill" class="values-count-pill">Loading...</span>
             </div>
             <div class="values-filter-row">
                 <span class="values-filter-label">Type:</span>
                 <button type="button" class="variant-chip is-active" data-cat="all" onclick="setGlobalValueCategory('all')">All</button>
                 <button type="button" class="variant-chip" data-cat="pet" onclick="setGlobalValueCategory('pet')">Pets</button>
+                <button type="button" class="variant-chip" data-cat="potion" onclick="setGlobalValueCategory('potion')">Potions</button>
                 <button type="button" class="variant-chip" data-cat="petwear" onclick="setGlobalValueCategory('petwear')">Pet Wear</button>
                 <span id="valuesPetFilterControls" style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
                     <span class="values-filter-label" style="margin-left:8px;">Tier:</span>
@@ -990,6 +991,7 @@
         <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="users" onclick="switchOwnerTab('users')">Players &amp; Inventories</button>
         <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="roles" onclick="switchOwnerTab('roles')">Roles</button>
         <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="live" onclick="switchOwnerTab('live')">Open Matches &amp; Chat</button>
+        <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="tax" onclick="switchOwnerTab('tax')">Coinflip Tax</button>
         <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="bot" onclick="switchOwnerTab('bot')">Deposit Bot</button>
     </div>
 
@@ -1039,6 +1041,41 @@
         <div id="ownerOpenMatchesList" class="owner-list" style="max-height:240px;"></div>
         <h3 style="margin:8px 0 0;font-size:16px;color:#fff;">Recent Chat Messages</h3>
         <div id="ownerChatList" class="owner-list" style="max-height:260px;"></div>
+    </div>
+
+    <div id="ownerTabTax" class="owner-card hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
+            <h3 style="margin:0;font-size:16px;color:#fff;">Coinflip Tax Manager</h3>
+            <span id="ownerTaxSummaryBadge" style="font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:#101726;border:1px solid rgba(255,255,255,0.12);color:#9fb0cf;">Collected: 0 pets (0 Val)</span>
+        </div>
+        <p style="margin:0 0 12px;font-size:12.5px;color:#8fa1c2;line-height:1.45;">Automatically taxes the lowest-value pet from eligible Coinflip pots and sends it to the tax recipient's inventory.</p>
+        <div class="owner-bot-form">
+            <label class="owner-bot-label" for="ownerTaxEnabledSelect">Tax Status</label>
+            <select id="ownerTaxEnabledSelect" class="owner-select">
+                <option value="true">Enabled</option>
+                <option value="false">Disabled</option>
+            </select>
+
+            <label class="owner-bot-label" for="ownerTaxMinItemsInput">Minimum Pets in Pot (2 - 30)</label>
+            <input id="ownerTaxMinItemsInput" type="number" min="2" max="30" step="1" class="owner-input" value="3">
+
+            <label class="owner-bot-label" for="ownerTaxMaxValInput">Max Tax Pet Value</label>
+            <input id="ownerTaxMaxValInput" type="number" min="1" max="1000000" step="1" class="owner-input" value="300">
+
+            <label class="owner-bot-label" for="ownerTaxSharePctInput">Max Pot Share % (1 - 50)</label>
+            <input id="ownerTaxSharePctInput" type="number" min="1" max="50" step="1" class="owner-input" value="25">
+
+            <label class="owner-bot-label" for="ownerTaxMinPotInput">Min Pot Value When Pet Equals Max Tax</label>
+            <input id="ownerTaxMinPotInput" type="number" min="0" max="10000000" step="1" class="owner-input" value="2100">
+
+            <label class="owner-bot-label" for="ownerTaxRecipientInput">Recipient Roblox Username</label>
+            <input id="ownerTaxRecipientInput" type="text" maxlength="20" class="owner-input" placeholder="e.g. pinkisnotsus_lol">
+
+            <div class="owner-toolbar" style="margin-top:8px;">
+                <button type="button" id="ownerSaveTaxBtn" onclick="saveOwnerCoinflipTax()" class="btn-primary" style="padding:8px 16px;font-size:13px;">Save Tax Settings</button>
+                <button type="button" onclick="resetOwnerCoinflipTaxDefaults()" class="btn-secondary" style="padding:8px 14px;font-size:13px;">Reset Defaults</button>
+            </div>
+        </div>
     </div>
 
     <div id="ownerTabBot" class="owner-card hidden">
@@ -5008,11 +5045,11 @@
     var perPetOverride = {};
 
     function setGlobalValueCategory(cat) {
-        globalValueCategory = (cat === "pet" || cat === "petwear") ? cat : "all";
+        globalValueCategory = (cat === "pet" || cat === "petwear" || cat === "potion") ? cat : "all";
         valuesDisplayLimit = 60;
         $('.variant-chip[data-cat]').removeClass("is-active");
         $('.variant-chip[data-cat="' + globalValueCategory + '"]').addClass("is-active");
-        $("#valuesPetFilterControls").toggle(globalValueCategory !== "petwear");
+        $("#valuesPetFilterControls").toggle(globalValueCategory !== "petwear" && globalValueCategory !== "potion");
         renderValuesGrid();
     }
 
@@ -5091,16 +5128,23 @@
     }
 
     function renderValuesGrid() {
-        var q = String($("#valuesSearchInput").val() || "").trim().toLowerCase();
+        var q = String($("#valuesSearchInput").val() || "").trim().toLowerCase().replace(/-/g, " ");
+        var tokens = q ? q.split(/\s+/).filter(Boolean) : [];
         var filtered = allValuesPets.filter(function(p) {
             var cat = p.category || "pet";
             if (globalValueCategory === "pet" && cat !== "pet") return false;
+            if (globalValueCategory === "potion" && cat !== "potion") return false;
             if (globalValueCategory === "petwear" && cat !== "petwear") return false;
-            if (q && !String(p.name || "").toLowerCase().includes(q)) return false;
+            if (tokens.length > 0) {
+                var hay = (String(p.name || "") + " " + cat).toLowerCase().replace(/-/g, " ");
+                for (var i = 0; i < tokens.length; i++) {
+                    if (hay.indexOf(tokens[i]) === -1) return false;
+                }
+            }
             return true;
         });
 
-        var countLabel = globalValueCategory === "petwear" ? "pet wears" : (globalValueCategory === "pet" ? "pets" : "items");
+        var countLabel = globalValueCategory === "petwear" ? "pet wears" : (globalValueCategory === "potion" ? "potions" : (globalValueCategory === "pet" ? "pets" : "items"));
         $("#valuesCountPill").text(filtered.length + " " + countLabel);
 
         var grid = $("#valuesGrid").empty();
@@ -5194,10 +5238,63 @@
         $("#ownerTabUsers").toggleClass("hidden", tab !== "users");
         $("#ownerTabRoles").toggleClass("hidden", tab !== "roles");
         $("#ownerTabLive").toggleClass("hidden", tab !== "live");
+        $("#ownerTabTax").toggleClass("hidden", tab !== "tax");
         $("#ownerTabBot").toggleClass("hidden", tab !== "bot");
         if (tab === "roles") {
             renderOwnerRoles();
         }
+    }
+
+    function applyCoinflipTaxToUI(tax) {
+        if (!tax) return;
+        $("#ownerTaxEnabledSelect").val(tax.enabled === false ? "false" : "true");
+        $("#ownerTaxMinItemsInput").val(String(tax.minItems != null ? tax.minItems : 3));
+        $("#ownerTaxMaxValInput").val(String(tax.maxTaxValue != null ? tax.maxTaxValue : 300));
+        $("#ownerTaxSharePctInput").val(String(tax.maxSharePct != null ? tax.maxSharePct : 25));
+        $("#ownerTaxMinPotInput").val(String(tax.minTotalPot != null ? tax.minTotalPot : 2100));
+        $("#ownerTaxRecipientInput").val(String(tax.recipientUsername || "pinkisnotsus_lol"));
+        var petsCnt = Number(tax.totalTaxedPets) || 0;
+        var valTotal = Number(tax.totalTaxedValue) || 0;
+        $("#ownerTaxSummaryBadge").text("Collected: " + petsCnt + " pet" + (petsCnt === 1 ? "" : "s") + " (" + formatValue(valTotal) + " Val)");
+    }
+
+    function resetOwnerCoinflipTaxDefaults() {
+        $("#ownerTaxEnabledSelect").val("true");
+        $("#ownerTaxMinItemsInput").val("3");
+        $("#ownerTaxMaxValInput").val("300");
+        $("#ownerTaxSharePctInput").val("25");
+        $("#ownerTaxMinPotInput").val("2100");
+        $("#ownerTaxRecipientInput").val("pinkisnotsus_lol");
+    }
+
+    function saveOwnerCoinflipTax() {
+        var btn = $("#ownerSaveTaxBtn").prop("disabled", true);
+        var payload = {
+            enabled: $("#ownerTaxEnabledSelect").val() !== "false",
+            minItems: parseInt($("#ownerTaxMinItemsInput").val(), 10),
+            maxTaxValue: Number($("#ownerTaxMaxValInput").val()),
+            maxSharePct: Number($("#ownerTaxSharePctInput").val()),
+            minTotalPot: Number($("#ownerTaxMinPotInput").val()),
+            recipientUsername: String($("#ownerTaxRecipientInput").val() || "").trim()
+        };
+        ownerFetch("/api/admin/coinflip-tax", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        }).then(function(res) {
+            btn.prop("disabled", false);
+            if (!res.ok || !res.data || res.data.error) {
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not save Coinflip tax settings.", icon: "error" });
+                return;
+            }
+            if (res.data.coinflipTax) {
+                applyCoinflipTaxToUI(res.data.coinflipTax);
+            }
+            Swal.fire({ title: "Saved!", text: "Coinflip tax settings updated.", icon: "success", timer: 1400, showConfirmButton: false });
+        }).catch(function() {
+            btn.prop("disabled", false);
+            Swal.fire({ title: "Error", text: "Could not save Coinflip tax settings.", icon: "error" });
+        });
     }
 
     function saveOwnerBotSettings() {
@@ -5257,6 +5354,9 @@
                 };
                 $("#ownerBotUsernameInput").val(currentBotSettings.botUsername);
                 $("#ownerBotJoinUrlInput").val(currentBotSettings.botJoinUrl);
+            }
+            if (res.data.coinflipTax) {
+                applyCoinflipTaxToUI(res.data.coinflipTax);
             }
             if (res.data.storage) {
                 var st = res.data.storage;
@@ -5485,8 +5585,9 @@
             return;
         }
 
-        var code = getOwnerVariantCode();
-        var chosen = group.variants[code];
+        var isSingleVariantGroup = group.category === "petwear" || group.category === "potion";
+        var code = isSingleVariantGroup ? "np" : getOwnerVariantCode();
+        var chosen = isSingleVariantGroup ? (group.variants.np || group.variants.fr) : group.variants[code];
         if (!chosen && autoPickAvailable) {
             var order = ["fr", "nfr", "mfr", "r", "f", "np", "nr", "nf", "n", "mr", "mf", "m"];
             for (var i = 0; i < order.length; i++) {

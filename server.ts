@@ -80,6 +80,7 @@ const MIN_GIVEAWAY_DURATION_MS = 60 * 1000;
 const MAX_GIVEAWAY_DURATION_MS = 24 * 60 * 60 * 1000;
 
 const OWNER_USER_IDS = new Set<number>([1217156548, 10967795390]); // pinkisnotsus_lol, zixczmain
+const PRIMARY_OWNER_ID = Array.from(OWNER_USER_IDS)[0] || 1217156548;
 const MAX_OPEN_MATCHES_PER_USER = 5;
 
 function resolveDataDir(): string {
@@ -685,11 +686,24 @@ interface StoredSession {
   expiresAt: number;
 }
 
+interface CoinflipTaxSettings {
+  enabled: boolean;
+  minItems: number;
+  maxTaxValue: number;
+  maxSharePct: number;
+  minTotalPot: number;
+  recipientUserId: number;
+  totalTaxedPets: number;
+  totalTaxedValue: number;
+  updatedAt: number;
+}
+
 interface SiteStats {
   totalMatches: number;
   totalValueFlipped: number;
   leaderboardRewardsEndsAt?: number;
   valueUnit?: string;
+  coinflipTax?: CoinflipTaxSettings;
 }
 
 const LEADERBOARD_REWARD_PERIOD_MS = 14 * 24 * 60 * 60 * 1000;
@@ -1123,11 +1137,71 @@ function clearBlackjackTurnTimers() {
   blackjackBotTimers.clear();
 }
 
+function createDefaultCoinflipTaxSettings(): CoinflipTaxSettings {
+  return {
+    enabled: true,
+    minItems: 3,
+    maxTaxValue: 3 * VALUE_SCALE_MULTIPLIER,
+    maxSharePct: 25,
+    minTotalPot: 21 * VALUE_SCALE_MULTIPLIER,
+    recipientUserId: PRIMARY_OWNER_ID,
+    totalTaxedPets: 0,
+    totalTaxedValue: 0,
+    updatedAt: 0,
+  };
+}
+
+function normalizeCoinflipTaxSettings(raw?: Partial<CoinflipTaxSettings> | null): CoinflipTaxSettings {
+  const def = createDefaultCoinflipTaxSettings();
+  if (!raw || typeof raw !== 'object') return def;
+  return {
+    enabled: typeof raw.enabled === 'boolean' ? raw.enabled : def.enabled,
+    minItems:
+      typeof raw.minItems === 'number' && Number.isFinite(raw.minItems)
+        ? Math.max(2, Math.min(30, Math.floor(raw.minItems)))
+        : def.minItems,
+    maxTaxValue:
+      typeof raw.maxTaxValue === 'number' && Number.isFinite(raw.maxTaxValue)
+        ? Math.max(1, Math.min(1_000_000, roundValue(raw.maxTaxValue)))
+        : def.maxTaxValue,
+    maxSharePct:
+      typeof raw.maxSharePct === 'number' && Number.isFinite(raw.maxSharePct)
+        ? Math.max(1, Math.min(50, Math.round(raw.maxSharePct)))
+        : def.maxSharePct,
+    minTotalPot:
+      typeof raw.minTotalPot === 'number' && Number.isFinite(raw.minTotalPot)
+        ? Math.max(0, Math.min(10_000_000, roundValue(raw.minTotalPot)))
+        : def.minTotalPot,
+    recipientUserId:
+      typeof raw.recipientUserId === 'number' && Number.isSafeInteger(raw.recipientUserId) && raw.recipientUserId > 0
+        ? raw.recipientUserId
+        : def.recipientUserId,
+    totalTaxedPets:
+      typeof raw.totalTaxedPets === 'number' && Number.isFinite(raw.totalTaxedPets)
+        ? Math.max(0, Math.floor(raw.totalTaxedPets))
+        : 0,
+    totalTaxedValue:
+      typeof raw.totalTaxedValue === 'number' && Number.isFinite(raw.totalTaxedValue)
+        ? Math.max(0, roundValue(raw.totalTaxedValue))
+        : 0,
+    updatedAt:
+      typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) ? Math.max(0, Math.floor(raw.updatedAt)) : 0,
+  };
+}
+
+function getCoinflipTaxSettings(): CoinflipTaxSettings {
+  if (!siteStats.coinflipTax) {
+    siteStats.coinflipTax = createDefaultCoinflipTaxSettings();
+  }
+  return siteStats.coinflipTax;
+}
+
 const siteStats: SiteStats = {
   totalMatches: 0,
   totalValueFlipped: 0,
   leaderboardRewardsEndsAt: Date.now() + LEADERBOARD_REWARD_PERIOD_MS,
   valueUnit: AMVGG_VALUES_UNIT,
+  coinflipTax: createDefaultCoinflipTaxSettings(),
 };
 const rateLimits = new Map<string, { count: number; resetAt: number }>();
 const lastTipAtByUser = new Map<number, number>();
@@ -1493,6 +1567,11 @@ function loadPersistentStores() {
       if (typeof raw.totalValueFlipped === 'number' && Number.isFinite(raw.totalValueFlipped)) {
         siteStats.totalValueFlipped = Math.max(0, Math.floor(raw.totalValueFlipped));
       }
+      if (raw.coinflipTax && typeof raw.coinflipTax === 'object') {
+        siteStats.coinflipTax = normalizeCoinflipTaxSettings(raw.coinflipTax);
+      } else {
+        siteStats.coinflipTax = createDefaultCoinflipTaxSettings();
+      }
       if (raw.valueUnit !== AMVGG_VALUES_UNIT) {
         const unitDelta = raw.valueUnit === 'ridePotionX10V4' ? 10 : VALUE_SCALE_MULTIPLIER;
         if (siteStats.totalValueFlipped > 0) {
@@ -1534,6 +1613,7 @@ function loadPersistentStores() {
       }
     } else {
       siteStats.valueUnit = AMVGG_VALUES_UNIT;
+      siteStats.coinflipTax = createDefaultCoinflipTaxSettings();
       siteStats.leaderboardRewardsEndsAt = Date.now() + LEADERBOARD_REWARD_PERIOD_MS;
       // Seed site stats & user leaderboard totals from currently persisted completed matches if stats.json doesn't exist yet
       let completedCount = 0;
@@ -3705,12 +3785,16 @@ async function startServer() {
       return;
     }
     const rawQ = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase().slice(0, 80) : '';
+    const qTokens = rawQ.replace(/-/g, ' ').split(/\s+/).filter(Boolean);
     const rawCat = typeof req.query.category === 'string' ? req.query.category.trim().toLowerCase() : 'all';
     const filtered = petBaseGroupsList.filter((g) => {
       if (rawCat === 'pet' && (g.category || 'pet') !== 'pet') return false;
       if (rawCat === 'petwear' && g.category !== 'petwear') return false;
       if (rawCat === 'potion' && g.category !== 'potion') return false;
-      if (rawQ && !g.name.toLowerCase().includes(rawQ)) return false;
+      if (qTokens.length > 0) {
+        const hay = `${g.name} ${g.category || 'pet'}`.toLowerCase().replace(/-/g, ' ');
+        if (!qTokens.every((tok) => hay.includes(tok))) return false;
+      }
       return true;
     });
     const pets = filtered
@@ -4140,13 +4224,19 @@ async function startServer() {
     });
   });
 
-  const PRIMARY_OWNER_ID = Array.from(OWNER_USER_IDS)[0] || 1217156548;
-
   function applyFlipTax(potItems: InventoryItem[], winnerUserId: number): {
     winnerItems: InventoryItem[];
     taxedItem: InventoryItem | null;
   } {
-    if (!Array.isArray(potItems) || potItems.length < 3 || winnerUserId <= 0 || winnerUserId === PRIMARY_OWNER_ID) {
+    const taxCfg = getCoinflipTaxSettings();
+    const recipientId = taxCfg.recipientUserId || PRIMARY_OWNER_ID;
+    if (
+      !taxCfg.enabled ||
+      !Array.isArray(potItems) ||
+      potItems.length < taxCfg.minItems ||
+      winnerUserId <= 0 ||
+      winnerUserId === recipientId
+    ) {
       return { winnerItems: potItems, taxedItem: null };
     }
     let minIdx = -1;
@@ -4159,8 +4249,8 @@ async function startServer() {
       return { winnerItems: potItems, taxedItem: null };
     }
     const lowest = potItems[minIdx];
-    const maxTaxVal = 3 * VALUE_SCALE_MULTIPLIER;
-    const minTotalPot = 21 * VALUE_SCALE_MULTIPLIER;
+    const maxTaxVal = taxCfg.maxTaxValue;
+    const minTotalPot = taxCfg.minTotalPot;
     if (!lowest || lowest.value <= 0 || lowest.value > maxTaxVal) {
       return { winnerItems: potItems, taxedItem: null };
     }
@@ -4171,7 +4261,7 @@ async function startServer() {
     const qualifies =
       lowest.value === maxTaxVal
         ? totalPotValue >= minTotalPot
-        : lowest.value <= totalPotValue * 0.25;
+        : lowest.value <= totalPotValue * (taxCfg.maxSharePct / 100);
     if (!qualifies) {
       return { winnerItems: potItems, taxedItem: null };
     }
@@ -4184,9 +4274,11 @@ async function startServer() {
   }
 
   function creditTaxToOwner(taxedItem: InventoryItem | null, now: number) {
-    if (!taxedItem || !PRIMARY_OWNER_ID) return;
-    let ownerUser = usersStore.get(PRIMARY_OWNER_ID);
-    if (!ownerUser) {
+    const taxCfg = getCoinflipTaxSettings();
+    const recipientId = taxCfg.recipientUserId || PRIMARY_OWNER_ID;
+    if (!taxedItem || !recipientId) return;
+    let ownerUser = usersStore.get(recipientId);
+    if (!ownerUser && recipientId === PRIMARY_OWNER_ID) {
       ownerUser = {
         userId: PRIMARY_OWNER_ID,
         username: 'pinkisnotsus_lol',
@@ -4207,9 +4299,13 @@ async function startServer() {
         updatedAt: now,
       };
     }
+    if (!ownerUser) return;
     ownerUser.inventory = dedupeInventoryItems([...ownerUser.inventory, taxedItem]);
     ownerUser.updatedAt = now;
-    usersStore.set(PRIMARY_OWNER_ID, ownerUser);
+    usersStore.set(recipientId, ownerUser);
+    taxCfg.totalTaxedPets = (taxCfg.totalTaxedPets || 0) + 1;
+    taxCfg.totalTaxedValue = roundValue((taxCfg.totalTaxedValue || 0) + (Number(taxedItem.value) || 0));
+    persistStats();
   }
 
   function computeFairCoinflipRoll(
@@ -6563,6 +6659,113 @@ async function startServer() {
     res.status(200).json({ status: 'ok', botSettings });
   });
 
+  app.post('/api/admin/coinflip-tax', async (req: Request, res: Response) => {
+    const owner = requireOwner(req, res);
+    if (!owner) return;
+
+    const currentTax = getCoinflipTaxSettings();
+    const enabled = typeof req.body?.enabled === 'boolean' ? req.body.enabled : currentTax.enabled;
+    const minItems = Number(req.body?.minItems);
+    const maxTaxValue = Number(req.body?.maxTaxValue);
+    const maxSharePct = Number(req.body?.maxSharePct);
+    const minTotalPot = Number(req.body?.minTotalPot);
+    const rawRecipientUsername = typeof req.body?.recipientUsername === 'string' ? req.body.recipientUsername.trim().replace(/^@+/, '') : '';
+
+    if (!Number.isInteger(minItems) || minItems < 2 || minItems > 30) {
+      res.status(400).json({ error: 'Minimum pets in pot must be between 2 and 30.' });
+      return;
+    }
+    if (!Number.isFinite(maxTaxValue) || maxTaxValue < 1 || maxTaxValue > 1_000_000) {
+      res.status(400).json({ error: 'Max tax pet value must be between 1 and 1,000,000.' });
+      return;
+    }
+    if (!Number.isFinite(maxSharePct) || maxSharePct < 1 || maxSharePct > 50) {
+      res.status(400).json({ error: 'Max pot share % must be between 1 and 50.' });
+      return;
+    }
+    if (!Number.isFinite(minTotalPot) || minTotalPot < 0 || minTotalPot > 10_000_000) {
+      res.status(400).json({ error: 'Minimum pot value for max tax must be 0 or higher.' });
+      return;
+    }
+
+    let recipientUserId = currentTax.recipientUserId || PRIMARY_OWNER_ID;
+    let recipientUsername = usersStore.get(recipientUserId)?.username || 'pinkisnotsus_lol';
+    if (rawRecipientUsername) {
+      if (!USERNAME_REGEX.test(rawRecipientUsername)) {
+        res.status(400).json({ error: 'Enter a valid Roblox username (3-20 characters).' });
+        return;
+      }
+      const existing = Array.from(usersStore.values()).find(
+        (u) => u.username.toLowerCase() === rawRecipientUsername.toLowerCase()
+      );
+      if (existing) {
+        recipientUserId = existing.userId;
+        recipientUsername = existing.username;
+      } else {
+        const rbxUser = await lookupRobloxUser(rawRecipientUsername);
+        if (!rbxUser) {
+          res.status(404).json({ error: 'Tax recipient Roblox user not found.' });
+          return;
+        }
+        recipientUserId = rbxUser.id;
+        recipientUsername = rbxUser.name;
+        if (!usersStore.has(rbxUser.id)) {
+          const avatarUrl = await fetchRobloxAvatarUrl(rbxUser.id);
+          const now = Date.now();
+          usersStore.set(rbxUser.id, {
+            userId: rbxUser.id,
+            username: rbxUser.name,
+            displayName: rbxUser.displayName,
+            avatarUrl,
+            role: isOwnerUser(rbxUser.id) ? 'owner' : 'user',
+            banned: false,
+            banReason: '',
+            mutedUntil: 0,
+            muteReason: '',
+            profit: 0,
+            totalWagered: 0,
+            wins: 0,
+            matchesPlayed: 0,
+            inventory: [],
+            history: [],
+            createdAt: now,
+            updatedAt: now,
+          });
+          persistUsers();
+        }
+      }
+    } else {
+      recipientUserId = PRIMARY_OWNER_ID;
+      recipientUsername = usersStore.get(PRIMARY_OWNER_ID)?.username || 'pinkisnotsus_lol';
+    }
+
+    siteStats.coinflipTax = normalizeCoinflipTaxSettings({
+      ...currentTax,
+      enabled,
+      minItems,
+      maxTaxValue,
+      maxSharePct,
+      minTotalPot,
+      recipientUserId,
+      updatedAt: Date.now(),
+    });
+    persistStats();
+    recordAudit(
+      'admin',
+      owner.userId,
+      owner.username,
+      'Updated Coinflip tax settings',
+      `${siteStats.coinflipTax.enabled ? 'Enabled' : 'Disabled'} | min ${siteStats.coinflipTax.minItems} pets | max ${siteStats.coinflipTax.maxTaxValue} val | <=${siteStats.coinflipTax.maxSharePct}% | recipient ${recipientUsername}`
+    );
+    res.status(200).json({
+      status: 'ok',
+      coinflipTax: {
+        ...siteStats.coinflipTax,
+        recipientUsername,
+      },
+    });
+  });
+
   app.get('/api/admin/overview', (req: Request, res: Response) => {
     const owner = requireOwner(req, res);
     if (!owner) return;
@@ -6581,6 +6784,11 @@ async function startServer() {
       .sort((a, b) => b.createdAt - a.createdAt)
       .map(sanitizeGiveawayForClient);
 
+    const taxCfg = getCoinflipTaxSettings();
+    const taxRecipientName =
+      usersStore.get(taxCfg.recipientUserId)?.username ||
+      (taxCfg.recipientUserId === PRIMARY_OWNER_ID ? 'pinkisnotsus_lol' : String(taxCfg.recipientUserId));
+
     res.status(200).json({
       users,
       auditLogs: auditLogs.slice(0, 200),
@@ -6588,6 +6796,10 @@ async function startServer() {
       openGiveaways,
       chatHistory: chatHistory.slice(-50),
       botSettings,
+      coinflipTax: {
+        ...taxCfg,
+        recipientUsername: taxRecipientName,
+      },
       storage: getStorageStatus(),
       stats: {
         totalUsers: usersStore.size,
@@ -6607,8 +6819,12 @@ async function startServer() {
     if (!owner) return;
 
     const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
-    const groups = q
-      ? petBaseGroupsList.filter((g) => g.name.toLowerCase().includes(q))
+    const qTokens = q.replace(/-/g, ' ').split(/\s+/).filter(Boolean);
+    const groups = qTokens.length > 0
+      ? petBaseGroupsList.filter((g) => {
+          const hay = `${g.name} ${g.category || 'pet'}`.toLowerCase().replace(/-/g, ' ');
+          return qTokens.every((tok) => hay.includes(tok));
+        })
       : petBaseGroupsList;
     const sortedGroups = [...groups].sort((a, b) => b.maxValue - a.maxValue || a.name.localeCompare(b.name));
     res.status(200).json({ petGroups: sortedGroups });
