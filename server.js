@@ -218,7 +218,7 @@ var RATE_MAX_REQUESTS = 30;
 var ALLOWED_AVATAR_HOST_REGEX = /^https:\/\/(tr|[tc][0-7])\.rbxcdn\.com\//;
 var ALLOWED_ITEM_IMAGE_REGEX = /^https:\/\/static\.amvgg\.com\/items\/[a-zA-Z0-9%_.~()-]+\.webp$/i;
 var AMVGG_SYNC_TTL_MS = 6 * 60 * 60 * 1e3;
-var AMVGG_VALUES_UNIT = "ridePotionX100V5";
+var AMVGG_VALUES_UNIT = "ridePotionX100V6";
 var VALUE_SCALE_MULTIPLIER = 100;
 var PET_WEAR_MIN_RAW_VALUE = 1;
 var DEFAULT_RIDE_POTION_MULTIPLIER = 143;
@@ -1277,28 +1277,30 @@ function loadPersistentStores() {
         siteStats.coinflipTax = createDefaultCoinflipTaxSettings();
       }
       if (raw.valueUnit !== AMVGG_VALUES_UNIT) {
-        const unitDelta = raw.valueUnit === "ridePotionX10V4" ? 10 : VALUE_SCALE_MULTIPLIER;
-        if (siteStats.totalValueFlipped > 0) {
-          siteStats.totalValueFlipped = roundValue(siteStats.totalValueFlipped * unitDelta);
-        }
-        let migratedUsers = false;
-        for (const u of usersStore.values()) {
-          let changed = false;
-          if ((u.profit || 0) !== 0) {
-            u.profit = roundValue((u.profit || 0) * unitDelta);
-            changed = true;
+        const unitDelta = raw.valueUnit === "ridePotionX100V5" ? 1 : raw.valueUnit === "ridePotionX10V4" ? 10 : VALUE_SCALE_MULTIPLIER;
+        if (unitDelta !== 1) {
+          if (siteStats.totalValueFlipped > 0) {
+            siteStats.totalValueFlipped = roundValue(siteStats.totalValueFlipped * unitDelta);
           }
-          if ((u.totalWagered || 0) !== 0) {
-            u.totalWagered = roundValue((u.totalWagered || 0) * unitDelta);
-            changed = true;
+          let migratedUsers = false;
+          for (const u of usersStore.values()) {
+            let changed = false;
+            if ((u.profit || 0) !== 0) {
+              u.profit = roundValue((u.profit || 0) * unitDelta);
+              changed = true;
+            }
+            if ((u.totalWagered || 0) !== 0) {
+              u.totalWagered = roundValue((u.totalWagered || 0) * unitDelta);
+              changed = true;
+            }
+            if (changed) {
+              usersStore.set(u.userId, u);
+              migratedUsers = true;
+            }
           }
-          if (changed) {
-            usersStore.set(u.userId, u);
-            migratedUsers = true;
+          if (migratedUsers) {
+            persistUsers();
           }
-        }
-        if (migratedUsers) {
-          persistUsers();
         }
         siteStats.valueUnit = AMVGG_VALUES_UNIT;
         persistStats();
@@ -1452,7 +1454,7 @@ function setPetValuesCache(items) {
       const variantCode = VALID_VARIANT_CODES.has(rawVar) ? rawVar : "fr";
       const baseName = (item.baseName || deriveBaseNameFromItemName(item.name)).trim();
       const rawCat = item.category;
-      const category = rawCat === "petwear" || rawCat === "potion" ? rawCat : "pet";
+      const category = rawCat === "petwear" || rawCat === "potion" || rawCat === "item" ? rawCat : "pet";
       const normalized = {
         catalogId: item.catalogId,
         baseId: inferredBaseId,
@@ -1844,6 +1846,51 @@ async function syncAmvggValues(force = false) {
           variant: "np",
           category: "potion",
           name: pDef.name,
+          value: scaledVal,
+          imageUrl: imgUrl
+        });
+      }
+    }
+    const specialGiftDefaults = [
+      { id: "66e8f5c3e8981c25c181c9ca", name: "Pet Handler Pro Certificate", rawValue: 0.013 }
+    ];
+    try {
+      const giftsRes = await fetch("https://amvgg.com/values/gifts", {
+        method: "GET",
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+          Accept: "text/html"
+        },
+        signal: AbortSignal.timeout(1e4)
+      });
+      if (giftsRes.ok) {
+        const giftsHtml = await giftsRes.text();
+        const giftItems = extractNextJsArrayFromHtml(giftsHtml, "items");
+        for (const gDef of specialGiftDefaults) {
+          const found = giftItems.find(
+            (x) => x && typeof x.name === "string" && x.name.trim().toLowerCase() === gDef.name.toLowerCase()
+          );
+          if (found) {
+            if (typeof found.id === "string" && found.id) gDef.id = found.id;
+            const numVal = Number(found.value);
+            if (Number.isFinite(numVal) && numVal > 0) gDef.rawValue = numVal;
+          }
+        }
+      }
+    } catch {
+    }
+    for (const gDef of specialGiftDefaults) {
+      const amvggGift = Math.round(100 * (ridePotMultiplier * gDef.rawValue)) / 100;
+      const scaledVal = amvggGift >= 0.01 ? Math.round(amvggGift * VALUE_SCALE_MULTIPLIER) : 0;
+      const imgUrl = buildAmvggImageUrl(gDef.name);
+      if (scaledVal >= 1 && ALLOWED_ITEM_IMAGE_REGEX.test(imgUrl)) {
+        synced.push({
+          catalogId: `${gDef.id}:np`,
+          baseId: gDef.id,
+          baseName: gDef.name,
+          variant: "np",
+          category: "item",
+          name: gDef.name,
           value: scaledVal,
           imageUrl: imgUrl
         });

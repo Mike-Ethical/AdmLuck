@@ -5064,7 +5064,7 @@
 
     function getVariantValueInfo(pet, state) {
         if (!pet || !pet.variants) return null;
-        if (pet.category === "petwear" || pet.category === "potion") {
+        if (pet.category === "petwear" || pet.category === "potion" || pet.category === "item") {
             var single = pet.variants.np || pet.variants.fr;
             if (single && typeof single.value === "number") {
                 return { code: "np", value: single.value };
@@ -5158,7 +5158,7 @@
         visible.forEach(function(pet) {
             var baseId = String(pet.baseId || pet.name || "");
             var cat = pet.category || "pet";
-            var isSingleVariant = cat === "petwear" || cat === "potion";
+            var isSingleVariant = cat === "petwear" || cat === "potion" || cat === "item";
             var state = perPetOverride[baseId] || {
                 tier: globalValueFilter.tier,
                 f: globalValueFilter.f,
@@ -5190,7 +5190,7 @@
                 card.append(
                     $('<div class="values-cat-tag"></div>')
                         .addClass(cat === "petwear" ? "is-petwear" : "is-potion")
-                        .text(cat === "petwear" ? "PET WEAR" : "POTION")
+                        .text(cat === "petwear" ? "PET WEAR" : (cat === "potion" ? "POTION" : "CERTIFICATE"))
                 );
             } else {
                 var toggles = $('<div class="values-mini-toggles"></div>');
@@ -5585,7 +5585,7 @@
             return;
         }
 
-        var isSingleVariantGroup = group.category === "petwear" || group.category === "potion";
+        var isSingleVariantGroup = group.category === "petwear" || group.category === "potion" || group.category === "item";
         var code = isSingleVariantGroup ? "np" : getOwnerVariantCode();
         var chosen = isSingleVariantGroup ? (group.variants.np || group.variants.fr) : group.variants[code];
         if (!chosen && autoPickAvailable) {
