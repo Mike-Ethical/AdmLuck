@@ -3159,7 +3159,7 @@
 
     function getCfFilteredInventory() {
         var rawInv = currentUser && Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
-        var base = typeof filterItemsForMinElve === "function" ? filterItemsForMinElve(rawInv) : rawInv.slice();
+        var base = rawInv.slice();
         if (cfCreateState.requirePositiveValue) {
             base = base.filter(function(item) { return (Number(item && item.value) || 0) > 0; });
         }
@@ -3202,6 +3202,9 @@
     function toggleCfCreateItem(itemId) {
         var id = String(itemId || "");
         if (!id) return;
+        var rawInv = currentUser && Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
+        var targetItem = rawInv.find(function(it) { return it && String(it.id) === id; });
+        if (targetItem && isItemWithdrawOnlyMinElve(targetItem)) return;
         if (cfCreateState.singleSelect) {
             if (cfCreateState.selectedIds.length === 1 && cfCreateState.selectedIds[0] === id) {
                 cfCreateState.selectedIds = [];
@@ -3232,7 +3235,9 @@
     function toggleCfCreateSelectAll() {
         if (cfCreateState.singleSelect) return;
         var res = getCfFilteredInventory();
-        var visibleIds = res.filtered.map(function(it) { return String(it.id); });
+        var visibleIds = res.filtered
+            .filter(function(it) { return !isItemWithdrawOnlyMinElve(it); })
+            .map(function(it) { return String(it.id); });
         if (visibleIds.length === 0) return;
         var allVisibleSelected = visibleIds.every(function(id) {
             return cfCreateState.selectedIds.indexOf(id) >= 0;
@@ -3261,7 +3266,7 @@
         base.forEach(function(it) {
             if (it && it.id) idSet[String(it.id)] = it;
         });
-        cfCreateState.selectedIds = cfCreateState.selectedIds.filter(function(id) { return Boolean(idSet[id]); });
+        cfCreateState.selectedIds = cfCreateState.selectedIds.filter(function(id) { return Boolean(idSet[id]) && !isItemWithdrawOnlyMinElve(idSet[id]); });
 
         var totalInvVal = base.reduce(function(sum, it) { return sum + (Number(it && it.value) || 0); }, 0);
         var selectedVal = cfCreateState.selectedIds.reduce(function(sum, id) {
@@ -3317,23 +3322,33 @@
             var grid = $('<div class="cf-create-grid"></div>');
             filtered.forEach(function(item) {
                 var id = String(item.id);
-                var isSelected = cfCreateState.selectedIds.indexOf(id) >= 0;
+                var withdrawOnly = isItemWithdrawOnlyMinElve(item);
+                var isSelected = !withdrawOnly && cfCreateState.selectedIds.indexOf(id) >= 0;
                 var shortName = formatShortPetName(item.name || "Pet");
                 var card = $('<button type="button" class="cf-create-card"></button>')
                     .toggleClass("is-selected", isSelected)
-                    .on("click", function() { toggleCfCreateItem(id); });
+                    .toggleClass("is-withdraw-only", withdrawOnly)
+                    .prop("disabled", withdrawOnly);
+                if (!withdrawOnly) {
+                    card.on("click", function() { toggleCfCreateItem(id); });
+                }
 
                 if (isSafeItemImageUrl(item.imageUrl) || isSafeAvatarUrl(item.imageUrl)) {
                     card.append(createPetImg("cf-create-card-img", item.imageUrl, shortName, undefined, item.name || shortName));
                 }
                 card.append($('<div class="cf-create-card-name"></div>').text(shortName));
                 card.append($('<div class="cf-create-card-val"></div>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(item.value || 0))) + '</span>'));
+                if (withdrawOnly) {
+                    card.append($('<div class="cf-card-withdraw-note"></div>').text("Withdraw only · can't be played"));
+                }
                 grid.append(card);
             });
             bodyEl.append(grid);
         }
 
-        var visibleIds = filtered.map(function(it) { return String(it.id); });
+        var visibleIds = filtered
+            .filter(function(it) { return !isItemWithdrawOnlyMinElve(it); })
+            .map(function(it) { return String(it.id); });
         var allVisibleSelected = visibleIds.length > 0 && visibleIds.every(function(id) {
             return cfCreateState.selectedIds.indexOf(id) >= 0;
         });
@@ -3952,8 +3967,7 @@
     }
 
     function updateHeaderInventoryValue(user) {
-        var rawInv = user && Array.isArray(user.inventory) ? user.inventory : [];
-        var inv = typeof filterItemsForMinElve === "function" ? filterItemsForMinElve(rawInv) : rawInv;
+        var inv = user && Array.isArray(user.inventory) ? user.inventory : [];
         var total = inv.reduce(function(acc, it) {
             return acc + (Number(it && it.value) || 0);
         }, 0);
@@ -6673,6 +6687,10 @@
     var globalValueFilter = { tier: "base", f: false, r: false };
     var perPetOverride = {};
 
+    function isItemWithdrawOnlyMinElve(item) {
+        return Boolean(siteMinOneElve) && (!item || (Number(item.value) || 0) < 100);
+    }
+
     function filterItemsForMinElve(items) {
         var list = Array.isArray(items) ? items : [];
         if (!siteMinOneElve) return list.slice();
@@ -6729,7 +6747,7 @@
             applyMinElveStateUpdate(Boolean(res.data.minOneElve));
             Swal.fire({
                 title: res.data.minOneElve ? "Min 1 Elve ON" : "Min 1 Elve OFF",
-                text: res.data.minOneElve ? "Items below 1 Elve are now hidden everywhere." : "All item values are now visible.",
+                text: res.data.minOneElve ? "Items below 1 Elve are now withdraw only and can't be played." : "All item values can now be played.",
                 icon: "success",
                 timer: 1400,
                 showConfirmButton: false
@@ -8254,13 +8272,14 @@
     function renderInventory(user) {
         updateHeaderInventoryValue(user);
         var itemsContainer = $("#inventoryItems").empty();
-        var inv = filterItemsForMinElve(user && Array.isArray(user.inventory) ? user.inventory : []);
+        var inv = user && Array.isArray(user.inventory) ? user.inventory : [];
         if (inv.length === 0) {
             itemsContainer.append($("<div class=\"inv-empty-state\"></div>").text("No items in your inventory yet."));
         } else {
             inv.forEach(function(item) {
                 var shortName = formatShortPetName(item.name || "Item");
-                var card = $("<div class=\"inv-card\"></div>");
+                var withdrawOnly = isItemWithdrawOnlyMinElve(item);
+                var card = $("<div class=\"inv-card\"></div>").toggleClass("is-withdraw-only", withdrawOnly);
                 if (isSafeItemImageUrl(item.imageUrl) || isSafeAvatarUrl(item.imageUrl)) {
                     card.append(createPetImg("inv-card-img", item.imageUrl, shortName, undefined, item.name || shortName));
                 }
@@ -8268,6 +8287,9 @@
                 var info = $("<div class=\"inv-card-info\"></div>");
                 info.append($("<div class=\"inv-card-name\"></div>").text(shortName));
                 info.append($('<div class="inv-card-value"></div>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(item.value))) + '</span>'));
+                if (withdrawOnly) {
+                    info.append($('<div class="inv-withdraw-only-note"></div>').text("Withdraw only · can't be played"));
+                }
                 var actions = $("<div class=\"inv-card-actions\"></div>");
                 actions.append(
                     $("<a href=\"https://discord.gg/T3YEf7SDA7\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"btn-primary inv-action-btn\">Withdraw</a>")

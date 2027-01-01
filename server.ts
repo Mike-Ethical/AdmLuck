@@ -837,6 +837,7 @@ interface SiteStats {
   valueUnit?: string;
   coinflipTax?: CoinflipTaxSettings;
   minOneElve?: boolean;
+  rpsBotReconcileV1?: boolean;
 }
 
 const LEADERBOARD_REWARD_PERIOD_MS = 14 * 24 * 60 * 60 * 1000;
@@ -1940,6 +1941,7 @@ function loadPersistentStores() {
         siteStats.coinflipTax = createDefaultCoinflipTaxSettings();
       }
       siteStats.minOneElve = Boolean(raw.minOneElve);
+      siteStats.rpsBotReconcileV1 = Boolean(raw.rpsBotReconcileV1);
       if (raw.valueUnit !== AMVGG_VALUES_UNIT) {
         const unitDelta =
           raw.valueUnit === 'ridePotionX100V5'
@@ -3517,7 +3519,7 @@ function sanitizeUser(user: StoredUser) {
     totalWagered: roundValue(Number(user.totalWagered) || 0),
     lastDepositAt: typeof user.lastDepositAt === 'number' && user.lastDepositAt > 0 ? user.lastDepositAt : 0,
     profitHistory: extractProfitTrajectory(user),
-    inventory: (user.inventory || []).filter(isItemVisibleUnderMinElve),
+    inventory: user.inventory || [],
     history: user.history,
   };
 }
@@ -3808,8 +3810,124 @@ function isOriginAllowedForRequest(originHeader: string, req?: http.IncomingMess
   }
 }
 
+async function reconcileRpsBotMatchesOnce() {
+  if (siteStats.rpsBotReconcileV1) return;
+  const allRps = Array.from(rpsStore.values());
+  const botItemIds = new Set<string>();
+  const refundsByUser = new Map<number, { matchId: number; items: InventoryItem[] }[]>();
+  const botMatchIds: number[] = [];
+
+  for (const m of allRps) {
+    const joinerIsBot = Boolean(
+      Number(m.joinerId) <= 0 ||
+      String(m.joinerUsername || '').toLowerCase().includes('bot') ||
+      (m.players?.[1] && Number(m.players[1].userId) <= 0)
+    );
+    if (!joinerIsBot) continue;
+    botMatchIds.push(m.id);
+
+    const joinerSeat = m.players?.[1];
+    const jItems = joinerSeat ? getRpsSeatItems(joinerSeat) : (m.joinerItem ? [m.joinerItem] : []);
+    for (const it of jItems) {
+      if (it && it.id) botItemIds.add(String(it.id));
+    }
+
+    if (m.status === 'completed' && Number(m.winnerId) !== Number(m.hostId) && Number(m.hostId) > 0) {
+      const hostSeat = m.players?.[0];
+      const hItems = hostSeat ? getRpsSeatItems(hostSeat) : (m.hostItem ? [m.hostItem] : []);
+      if (hItems.length > 0) {
+        const list = refundsByUser.get(Number(m.hostId)) || [];
+        list.push({ matchId: m.id, items: hItems });
+        refundsByUser.set(Number(m.hostId), list);
+      }
+    }
+  }
+
+  const ownedItemIds = new Set<string>();
+  for (const u of usersStore.values()) {
+    for (const it of u.inventory || []) {
+      if (it && it.id) ownedItemIds.add(String(it.id));
+    }
+  }
+
+  let removedCount = 0;
+  let refundedCount = 0;
+  let changedUsers = false;
+
+  // 1. Remove all RPS Call Bot won items from non-owner inventories (never touch owner)
+  for (const u of usersStore.values()) {
+    if (isOwnerUser(u.userId) || u.role === 'owner') continue;
+    const inv = Array.isArray(u.inventory) ? u.inventory : [];
+    const kept: InventoryItem[] = [];
+    for (const it of inv) {
+      const idStr = it && it.id ? String(it.id) : '';
+      if (idStr && (botItemIds.has(idStr) || idStr.startsWith('bot-'))) {
+        removedCount += 1;
+        ownedItemIds.delete(idStr);
+        continue;
+      }
+      kept.push(it);
+    }
+    if (kept.length !== inv.length) {
+      u.inventory = kept;
+      u.history = Array.isArray(u.history) ? u.history : [];
+      u.history.unshift({
+        timestamp: new Date().toLocaleString(),
+        text: `Removed ${inv.length - kept.length} RPS Bot item(s).`,
+      });
+      usersStore.set(u.userId, u);
+      changedUsers = true;
+    }
+  }
+
+  // 2. Refund all lost items from RPS Call Bot losses (deduplicated globally, never touch owner)
+  for (const [hostId, matchRefunds] of refundsByUser.entries()) {
+    if (isOwnerUser(hostId)) continue;
+    const u = usersStore.get(hostId);
+    if (!u || u.role === 'owner') continue;
+    u.inventory = Array.isArray(u.inventory) ? u.inventory : [];
+    u.history = Array.isArray(u.history) ? u.history : [];
+    let userRefunded = 0;
+    for (const entry of matchRefunds) {
+      let matchRefunded = 0;
+      for (const it of entry.items) {
+        if (!it || !it.id) continue;
+        const idStr = String(it.id);
+        if (ownedItemIds.has(idStr)) continue;
+        u.inventory.push(it);
+        ownedItemIds.add(idStr);
+        matchRefunded += 1;
+        userRefunded += 1;
+        refundedCount += 1;
+      }
+      if (matchRefunded > 0) {
+        u.history.unshift({
+          timestamp: new Date().toLocaleString(),
+          text: `Refunded ${matchRefunded} pet(s) from RPS Bot match #${entry.matchId} loss.`,
+        });
+      }
+    }
+    if (userRefunded > 0) {
+      usersStore.set(hostId, u);
+      changedUsers = true;
+    }
+  }
+
+  for (const id of botMatchIds) {
+    rpsStore.delete(id);
+  }
+
+  siteStats.rpsBotReconcileV1 = true;
+  if (changedUsers) persistUsers();
+  if (botMatchIds.length > 0) persistRps();
+  persistStats();
+  await flushRemoteSaves();
+  console.log(`[reconcile] RPS Bot cleanup complete: removed ${removedCount} bot item(s), refunded ${refundedCount} lost item(s), removed ${botMatchIds.length} bot match(es).`);
+}
+
 async function startServer() {
   await initPostgresPersistence();
+  await reconcileRpsBotMatchesOnce();
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
