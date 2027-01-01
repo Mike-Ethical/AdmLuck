@@ -177,6 +177,7 @@
                 <p id="chatcount">0</p>
             </div>
         </div>
+        <div id="chatRainDock" class="chat-rain-dock hidden" aria-label="Active pet rains"></div>
         <div id="chatGiveawayDock" class="chat-gw-dock hidden" aria-label="Active giveaways"></div>
         <div id="chatcontainer">
 
@@ -463,6 +464,8 @@
     var blackjackLoadedOnce = false;
     var activeGiveaways = [];
     var activeGiveawayIdx = 0;
+    var activeRains = [];
+    var activeRainIdx = 0;
     var PIXEL_GEM_ICON_HTML = '<svg class="val-gem-icon" width="15" height="15" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0038ff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z" transform="translate(1 1)"/><path fill="#087bff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z"/><path fill="#38bdf8" d="M4 3h8v2H3V4h1V3zm1 2h6v2h-1v1H9v1H7V8H6V7H5V5z"/><rect x="4" y="3" width="3" height="2" fill="#ffffff"/><rect x="7" y="4" width="2" height="1" fill="#ffffff"/><rect x="6" y="6" width="1" height="1" fill="#ffffff"/></svg>';
     var initialLoadDone = { session: false, matches: false };
 
@@ -973,7 +976,7 @@
 <div id="ownerView" class="owner-wrapper hidden">
     <div class="owner-header-bar">
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <h2 class="inventory-heading" style="margin:0;">Owner Panel</h2>
+            <h2 id="ownerPanelHeading" class="inventory-heading" style="margin:0;">Owner Panel</h2>
             <span id="ownerStorageBadge" style="font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:#101726;border:1px solid rgba(255,255,255,0.12);color:#9fb0cf;"></span>
         </div>
         <div class="owner-toolbar">
@@ -989,9 +992,10 @@
     <div class="owner-tabs">
         <button type="button" class="btn-secondary owner-tab-btn is-active" data-owner-tab="logs" onclick="switchOwnerTab('logs')">Activity Log</button>
         <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="users" onclick="switchOwnerTab('users')">Players &amp; Inventories</button>
+        <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="rain" onclick="switchOwnerTab('rain')">Pet Rain</button>
         <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="roles" onclick="switchOwnerTab('roles')">Roles</button>
         <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="live" onclick="switchOwnerTab('live')">Open Matches &amp; Chat</button>
-        <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="tax" onclick="switchOwnerTab('tax')">Coinflip Tax</button>
+        <button type="button" class="btn-secondary owner-tab-btn hidden" data-owner-tab="tax" onclick="switchOwnerTab('tax')">Game Tax</button>
         <button type="button" class="btn-secondary owner-tab-btn" data-owner-tab="bot" onclick="switchOwnerTab('bot')">Deposit Bot</button>
     </div>
 
@@ -1029,6 +1033,7 @@
         <div class="owner-toolbar" style="flex-wrap:wrap;">
             <input id="ownerRoleUsernameInput" type="text" class="owner-input" placeholder="Roblox username..." style="flex:1;min-width:160px;">
             <select id="ownerRoleSelect" class="owner-select" aria-label="Role">
+                <option value="coowner">Co-Owner (Owner Panel except Tax)</option>
                 <option value="mod">Chat Mod (icon only, mute)</option>
             </select>
             <button type="button" id="ownerAddRoleBtn" onclick="ownerAddRoleByUsername()" class="btn-primary" style="padding:7px 14px;font-size:13px;">Add Role</button>
@@ -1045,10 +1050,10 @@
 
     <div id="ownerTabTax" class="owner-card hidden">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
-            <h3 style="margin:0;font-size:16px;color:#fff;">Coinflip Tax Manager</h3>
+            <h3 style="margin:0;font-size:16px;color:#fff;">Game Tax Manager</h3>
             <span id="ownerTaxSummaryBadge" style="font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:#101726;border:1px solid rgba(255,255,255,0.12);color:#9fb0cf;">Collected: 0 pets (0 Val)</span>
         </div>
-        <p style="margin:0 0 12px;font-size:12.5px;color:#8fa1c2;line-height:1.45;">Automatically taxes the lowest-value pet from eligible Coinflip pots and sends it to the tax recipient's inventory.</p>
+        <p style="margin:0 0 12px;font-size:12.5px;color:#8fa1c2;line-height:1.45;">Automatically taxes the lowest-value pet from eligible Coinflip, Jackpot, and Blackjack pots and sends it to the tax recipient's inventory.</p>
         <div class="owner-bot-form">
             <label class="owner-bot-label" for="ownerTaxEnabledSelect">Tax Status</label>
             <select id="ownerTaxEnabledSelect" class="owner-select">
@@ -1076,6 +1081,62 @@
                 <button type="button" onclick="resetOwnerCoinflipTaxDefaults()" class="btn-secondary" style="padding:8px 14px;font-size:13px;">Reset Defaults</button>
             </div>
         </div>
+    </div>
+
+    <div id="ownerTabRain" class="owner-card hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px;">
+            <h3 style="margin:0;font-size:16px;color:#fff;">Create Pet Rain</h3>
+            <span id="ownerRainQueueMeta" style="font-size:12px;font-weight:700;color:#38bdf8;">0 pets queued (0 Val)</span>
+        </div>
+        <p style="margin:0 0 10px;font-size:12.5px;color:#8fa1c2;line-height:1.45;">Pick one or more pets to drop in chat, set an end time, and choose whether players must have deposited in the last 3 days (receiving pets from an Owner/Co-Owner counts as deposited).</p>
+        <div class="owner-toolbar">
+            <input id="ownerRainPetSearch" type="text" class="owner-input" placeholder="Search pet for rain..." style="width:170px;" oninput="handleOwnerRainSearchInput(this.value)">
+            <select id="ownerRainPetSelect" class="owner-select" style="flex:1;min-width:190px;min-height:40px;" onchange="handleOwnerRainPetChange()"></select>
+            <input id="ownerRainPetCount" type="number" min="1" max="25" value="1" class="owner-input" style="width:64px;min-height:40px;" aria-label="Quantity">
+            <button id="ownerRainAddPetBtn" type="button" onclick="ownerAddPetToRainQueue()" class="btn-primary" style="padding:8px 16px;font-size:13.5px;min-height:40px;">+ Add Pet</button>
+        </div>
+        <div class="owner-variant-bar">
+            <div class="owner-var-group">
+                <button type="button" class="owner-var-btn owner-rain-var-tier-btn is-active" data-rain-tier="reg" onclick="setOwnerRainTier('reg')"><span>Normal</span></button>
+                <button type="button" class="owner-var-btn owner-rain-var-tier-btn is-neon" data-rain-tier="neon" onclick="setOwnerRainTier('neon')"><img class="owner-var-btn-icon" src="img/NeonIcon.webp" alt=""><span>Neon</span></button>
+                <button type="button" class="owner-var-btn owner-rain-var-tier-btn is-mega" data-rain-tier="mega" onclick="setOwnerRainTier('mega')"><img class="owner-var-btn-icon" src="img/MegaIcon.webp" alt=""><span>Mega</span></button>
+            </div>
+            <div class="owner-var-group">
+                <button type="button" class="owner-var-btn owner-rain-var-fly-btn is-fly is-active" onclick="toggleOwnerRainFly()"><img class="owner-var-btn-icon" src="img/FlyIcon.webp" alt=""><span>Fly</span></button>
+                <button type="button" class="owner-var-btn owner-rain-var-ride-btn is-ride is-active" onclick="toggleOwnerRainRide()"><img class="owner-var-btn-icon" src="img/RideIcon.webp" alt=""><span>Ride</span></button>
+            </div>
+            <span id="ownerRainVariantPreview" class="owner-var-preview"></span>
+        </div>
+        <div id="ownerRainQueueList" class="owner-rain-queue"></div>
+        <div class="owner-rain-config">
+            <div class="owner-rain-time-row">
+                <div style="display:flex;flex-direction:column;gap:5px;flex:1;min-width:220px;">
+                    <label class="owner-bot-label" for="ownerRainEndInput">End Time</label>
+                    <input id="ownerRainEndInput" type="datetime-local" class="owner-input">
+                </div>
+                <div style="display:flex;flex-direction:column;gap:5px;">
+                    <span class="owner-bot-label">Quick Presets</span>
+                    <div class="owner-toolbar" style="gap:6px;">
+                        <button type="button" class="btn-secondary owner-rain-preset-btn" onclick="setOwnerRainPresetMinutes(1)">+1m</button>
+                        <button type="button" class="btn-secondary owner-rain-preset-btn" onclick="setOwnerRainPresetMinutes(5)">+5m</button>
+                        <button type="button" class="btn-secondary owner-rain-preset-btn" onclick="setOwnerRainPresetMinutes(10)">+10m</button>
+                        <button type="button" class="btn-secondary owner-rain-preset-btn" onclick="setOwnerRainPresetMinutes(30)">+30m</button>
+                        <button type="button" class="btn-secondary owner-rain-preset-btn" onclick="setOwnerRainPresetMinutes(60)">+1h</button>
+                        <button type="button" class="btn-secondary owner-rain-preset-btn" onclick="setOwnerRainPresetMinutes(180)">+3h</button>
+                    </div>
+                </div>
+            </div>
+            <label class="owner-rain-check">
+                <input id="ownerRainRequireDeposit" type="checkbox" checked>
+                <span>Require deposit in last 3 days (receiving pets from Owner/Co-Owner counts as deposited)</span>
+            </label>
+            <div class="owner-toolbar" style="margin-top:4px;">
+                <button type="button" id="ownerCreateRainBtn" onclick="createOwnerRain()" class="btn-primary" style="padding:9px 18px;font-size:14px;">Start Pet Rain</button>
+                <button type="button" onclick="clearOwnerRainQueue()" class="btn-secondary" style="padding:9px 14px;font-size:13px;">Clear Pets</button>
+            </div>
+        </div>
+        <h3 style="margin:14px 0 6px;font-size:15px;color:#fff;border-top:1px solid #26385c;padding-top:12px;">Active &amp; Recent Pet Rains</h3>
+        <div id="ownerRainsList" class="owner-list" style="max-height:260px;"></div>
     </div>
 
     <div id="ownerTabBot" class="owner-card hidden">
@@ -2205,6 +2266,172 @@
         renderChatGiveawayDock();
     }
 
+    function renderChatRainDock() {
+        var dock = $("#chatRainDock");
+        if (!dock.length) return;
+        dock.empty();
+        if (!Array.isArray(activeRains) || activeRains.length === 0) {
+            dock.addClass("hidden");
+            return;
+        }
+        if (activeRainIdx >= activeRains.length) activeRainIdx = 0;
+        if (activeRainIdx < 0) activeRainIdx = activeRains.length - 1;
+        var r = activeRains[activeRainIdx];
+        if (!r) {
+            dock.addClass("hidden");
+            return;
+        }
+        dock.removeClass("hidden");
+
+        var card = $('<div class="chat-rain-dock-card"></div>').attr("data-rain-id", r.id);
+
+        if (activeRains.length > 1) {
+            var prevBtn = $('<button type="button" class="chat-gw-swipe-btn" aria-label="Previous rain">&#8249;</button>').on("click", function() {
+                activeRainIdx = (activeRainIdx - 1 + activeRains.length) % activeRains.length;
+                renderChatRainDock();
+            });
+            card.append(prevBtn);
+        }
+
+        var items = Array.isArray(r.items) ? r.items : [];
+        var leadItem = items[0] || null;
+        if (leadItem && isSafeItemImageUrl(leadItem.imageUrl)) {
+            var thumbWrap = $('<div class="chat-rain-dock-thumb-wrap"></div>');
+            thumbWrap.append(createPetImg("chat-gw-dock-pet", leadItem.imageUrl, leadItem.name || "Pet", undefined, leadItem.name || "Pet"));
+            if (items.length > 1) {
+                thumbWrap.append($('<span class="chat-rain-dock-qty"></span>').text("x" + items.length));
+            }
+            card.append(thumbWrap);
+        }
+
+        var info = $('<div class="chat-gw-dock-info"></div>');
+        var topLine = $('<div class="chat-gw-dock-top"></div>');
+        topLine.append($('<span class="chat-rain-pill">RAIN</span>'));
+        var titleLabel = items.length === 1 && leadItem
+            ? formatShortPetName(leadItem.name)
+            : (items.length + " Pets");
+        topLine.append($('<span class="chat-gw-dock-name"></span>').text(titleLabel));
+        topLine.append($('<span class="chat-gw-dock-val"></span>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(r.totalValue || 0))) + '</span>'));
+        if (activeRains.length > 1) {
+            topLine.append($('<span class="chat-gw-dock-count"></span>').text((activeRainIdx + 1) + "/" + activeRains.length));
+        }
+        info.append(topLine);
+
+        var subLine = $('<div class="chat-gw-dock-sub"></div>');
+        var timerId = "chatRainDockTimer" + r.id;
+        var timerEl = $('<span class="chat-gw-dock-timer"></span>').attr("id", timerId);
+        if (r.status !== "open") {
+            timerEl.text(r.endedText || "Ended");
+        }
+        subLine.append(timerEl);
+        if (r.requireDeposit3Days) {
+            subLine.append($('<span class="chat-rain-req-tag" title="Must have deposited within the last 3 days"></span>').text("3d Dep"));
+        }
+        subLine.append($('<span class="chat-gw-dock-joined"></span>').text((Number(r.participantsCount) || 0) + " in"));
+        info.append(subLine);
+        card.append(info);
+
+        var alreadyJoined = Boolean(
+            currentUser && Array.isArray(r.participantIds) && r.participantIds.includes(Number(currentUser.userId))
+        );
+        var joinBtn = $('<button type="button" class="btn-primary chat-gw-dock-join chat-rain-join-btn"></button>');
+        if (r.status !== "open") {
+            joinBtn.text("Ended").prop("disabled", true);
+        } else if (alreadyJoined) {
+            joinBtn.text("Joined").prop("disabled", true);
+        } else {
+            joinBtn.text("Join").on("click", function() {
+                joinRain(r.id);
+            });
+        }
+        card.append(joinBtn);
+
+        if (activeRains.length > 1) {
+            var nextBtn = $('<button type="button" class="chat-gw-swipe-btn" aria-label="Next rain">&#8250;</button>').on("click", function() {
+                activeRainIdx = (activeRainIdx + 1) % activeRains.length;
+                renderChatRainDock();
+            });
+            card.append(nextBtn);
+        }
+
+        dock.append(card);
+        if (r.status === "open") {
+            countDown(r.endsAt, "#" + timerId);
+        }
+    }
+
+    function upsertRainRow(r) {
+        if (!r || typeof r.id !== "number") return;
+        if (r.status !== "open") {
+            activeRains = activeRains.filter(function(x) { return x.id !== r.id; });
+            renderChatRainDock();
+            return;
+        }
+        var idx = activeRains.findIndex(function(x) { return x.id === r.id; });
+        if (idx >= 0) {
+            activeRains[idx] = r;
+        } else {
+            activeRains.unshift(r);
+            activeRainIdx = 0;
+        }
+        renderChatRainDock();
+    }
+
+    function loadRains() {
+        fetch("/api/rains", {
+            method: "GET",
+            credentials: "same-origin"
+        })
+        .then(function(res) {
+            if (!res.ok) return null;
+            return res.json();
+        })
+        .then(function(data) {
+            activeRains = [];
+            if (data && Array.isArray(data.rains)) {
+                activeRains = data.rains.filter(function(r) { return r && r.status === "open"; });
+            }
+            activeRainIdx = 0;
+            renderChatRainDock();
+        })
+        .catch(function() {});
+    }
+
+    function joinRain(rainId) {
+        if (!currentUser) {
+            login();
+            return;
+        }
+        fetch("/api/rain/join", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ rainId: rainId })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.error) {
+                Swal.fire({ title: "Cannot Join Rain", text: data.error, icon: "error" });
+            } else {
+                var joinedRain = activeRains.find(function(x) { return x.id === rainId; });
+                if (joinedRain) {
+                    if (!Array.isArray(joinedRain.participantIds)) joinedRain.participantIds = [];
+                    if (currentUser && !joinedRain.participantIds.includes(Number(currentUser.userId))) {
+                        joinedRain.participantIds.push(Number(currentUser.userId));
+                    }
+                    if (data.rain && typeof data.rain.participantsCount === "number") {
+                        joinedRain.participantsCount = data.rain.participantsCount;
+                    }
+                }
+                renderChatRainDock();
+                Swal.fire({ title: "Joined!", text: "You entered the Pet Rain!", icon: "success", timer: 1600, showConfirmButton: false });
+            }
+        })
+        .catch(function() {
+            Swal.fire({ title: "Error", text: "Failed to join Pet Rain.", icon: "error" });
+        });
+    }
+
     function loadGiveaways() {
         fetch("/api/giveaways", {
             method: "GET",
@@ -2228,6 +2455,7 @@
 
     function loadMatches() {
         loadGiveaways();
+        loadRains();
         loadRecentFlipsBar();
         fetch("/api/matches", {
             method: "GET",
@@ -3142,6 +3370,10 @@
     var ownerSearchQuery = "";
     var ownerSearchTimer = null;
     var ownerVariantState = { tier: "reg", fly: true, ride: true };
+    var ownerRainQueue = [];
+    var ownerRainSelectedBaseId = "";
+    var ownerRainSearchTimer = null;
+    var ownerRainVariantState = { tier: "reg", fly: true, ride: true };
 
     function getUserAvatarSrc(user) {
         if (!user) return "";
@@ -3570,7 +3802,11 @@
                 var card = $('<div class="lb-podium-card"></div>').addClass("rank-" + rank);
                 card.append($('<div class="lb-podium-rank-badge"></div>').text("#" + rank));
                 card.append(createAvatarImg("lb-podium-avatar", avSrc, entry.username || "Player"));
-                var podiumName = $('<div class="lb-podium-name"></div>').toggleClass("is-owner", Boolean(entry.isOwner)).toggleClass("is-mod", !entry.isOwner && Boolean(entry.isMod)).text(entry.username || "Player");
+                var podiumName = $('<div class="lb-podium-name"></div>')
+                    .toggleClass("is-owner", Boolean(entry.isOwner))
+                    .toggleClass("is-coowner", !entry.isOwner && Boolean(entry.isCoOwner))
+                    .toggleClass("is-mod", !entry.isOwner && !entry.isCoOwner && Boolean(entry.isMod))
+                    .text(entry.username || "Player");
                 card.append(podiumName);
                 var stats = $('<div class="lb-podium-stats"></div>');
                 var profitVal = formatValue(entry.profit);
@@ -3578,7 +3814,7 @@
                 stats.append($('<div class="lb-podium-profit"></div>').toggleClass("is-neg", profitVal < 0).text((profitVal > 0 ? "+" : "") + profitVal + " Profit • " + (entry.wins || 0) + "W"));
                 card.append(stats);
                 card.on("click", function() {
-                    openPlayerProfile(entry.userId, entry.username, entry.avatarUrl, entry.isOwner ? 2 : (entry.isMod ? 1 : 0));
+                    openPlayerProfile(entry.userId, entry.username, entry.avatarUrl, entry.isOwner ? 2 : (entry.isCoOwner ? 4 : (entry.isMod ? 1 : 0)));
                 });
                 podium.append(card);
             });
@@ -3591,13 +3827,19 @@
                 tr.append($('<div class="lb-rank-num"></div>').text("#" + rank));
                 var userCell = $('<div class="lb-user-cell"></div>');
                 userCell.append(createAvatarImg("lb-avatar", avSrc, entry.username || "Player"));
-                userCell.append($('<span class="lb-username"></span>').toggleClass("is-owner", Boolean(entry.isOwner)).toggleClass("is-mod", !entry.isOwner && Boolean(entry.isMod)).text(entry.username || "Player"));
+                userCell.append(
+                    $('<span class="lb-username"></span>')
+                        .toggleClass("is-owner", Boolean(entry.isOwner))
+                        .toggleClass("is-coowner", !entry.isOwner && Boolean(entry.isCoOwner))
+                        .toggleClass("is-mod", !entry.isOwner && !entry.isCoOwner && Boolean(entry.isMod))
+                        .text(entry.username || "Player")
+                );
                 tr.append(userCell);
                 tr.append($('<div class="lb-val-cell" style="text-align:right;"></div>').text(formatValue(entry.totalWagered)));
                 tr.append($('<div class="lb-profit-cell" style="text-align:right;"></div>').toggleClass("is-neg", profitVal < 0).text((profitVal > 0 ? "+" : "") + profitVal));
                 tr.append($('<div class="lb-wins-cell" style="text-align:right;"></div>').text((entry.wins || 0) + " (" + (entry.winRate || 0) + "%)"));
                 tr.on("click", function() {
-                    openPlayerProfile(entry.userId, entry.username, entry.avatarUrl, entry.isOwner ? 2 : (entry.isMod ? 1 : 0));
+                    openPlayerProfile(entry.userId, entry.username, entry.avatarUrl, entry.isOwner ? 2 : (entry.isCoOwner ? 4 : (entry.isMod ? 1 : 0)));
                 });
                 body.append(tr);
             });
@@ -3910,7 +4152,7 @@
             }
 
             var actions = $('<div class="bj-match-actions"></div>');
-            var isOwnerBj = Boolean(currentUser && currentUser.isOwner);
+            var isOwnerBj = Boolean(currentUser && (currentUser.isOwner || currentUser.isCoOwner));
             if (isOpen) {
                 if (isHost) {
                     actions.append($('<button type="button" class="bj-btn-ghost"></button>').text("Cancel").on("click", function() {
@@ -5001,11 +5243,39 @@
             .catch(function() {});
     }
 
+    function canAccessOwnerPanel(user) {
+        return Boolean(user && (user.isOwner || user.isCoOwner));
+    }
+
+    function syncOwnerPanelAccessUI() {
+        var isOwner = Boolean(currentUser && currentUser.isOwner);
+        var canPanel = canAccessOwnerPanel(currentUser);
+        $("#ownerPanelHeading").text(isOwner ? "Owner Panel" : "Co-Owner Panel");
+        $('[data-owner-tab="tax"]').toggleClass("hidden", !isOwner);
+        var coOpt = $('#ownerRoleSelect option[value="coowner"]');
+        if (coOpt.length) {
+            coOpt.prop("disabled", !isOwner).toggleClass("hidden", !isOwner);
+            if (!isOwner && $("#ownerRoleSelect").val() === "coowner") {
+                $("#ownerRoleSelect").val("mod");
+            }
+        }
+        if (!isOwner) {
+            $("#ownerTabTax").addClass("hidden");
+            if (ownerActiveTab === "tax") {
+                switchOwnerTab("logs");
+            }
+        }
+        if (!canPanel) {
+            $("#ownerView").addClass("hidden");
+        }
+    }
+
     function showOwnerView() {
-        if (!currentUser || !currentUser.isOwner) return;
+        if (!canAccessOwnerPanel(currentUser)) return;
         closeAccountMenu();
         closeMobileDrawers();
         hideAllMainViews();
+        syncOwnerPanelAccessUI();
         $("#ownerView").removeClass("hidden");
         animateViewElement("#ownerView");
         $(".leftsidebar").addClass("inv-sidebar-hidden");
@@ -5016,7 +5286,7 @@
     }
 
     function toggleOwnerPanel() {
-        if (!currentUser || !currentUser.isOwner) return;
+        if (!canAccessOwnerPanel(currentUser)) return;
         if ($("#ownerView").hasClass("hidden") || $(".main").hasClass("desktop-only")) {
             showOwnerView();
         } else {
@@ -5231,17 +5501,26 @@
     }
 
     function switchOwnerTab(tab) {
+        if (tab === "tax" && (!currentUser || !currentUser.isOwner)) {
+            tab = "logs";
+        }
         ownerActiveTab = tab;
         $(".owner-tab-btn").removeClass("is-active");
         $('[data-owner-tab="' + tab + '"]').addClass("is-active");
         $("#ownerTabLogs").toggleClass("hidden", tab !== "logs");
         $("#ownerTabUsers").toggleClass("hidden", tab !== "users");
+        $("#ownerTabRain").toggleClass("hidden", tab !== "rain");
         $("#ownerTabRoles").toggleClass("hidden", tab !== "roles");
         $("#ownerTabLive").toggleClass("hidden", tab !== "live");
-        $("#ownerTabTax").toggleClass("hidden", tab !== "tax");
+        $("#ownerTabTax").toggleClass("hidden", tab !== "tax" || !currentUser || !currentUser.isOwner);
         $("#ownerTabBot").toggleClass("hidden", tab !== "bot");
         if (tab === "roles") {
             renderOwnerRoles();
+        } else if (tab === "rain") {
+            initOwnerRainEndTime();
+            renderOwnerRainPetOptions();
+            renderOwnerRainQueue();
+            renderOwnerRainsList();
         }
     }
 
@@ -5284,16 +5563,16 @@
         }).then(function(res) {
             btn.prop("disabled", false);
             if (!res.ok || !res.data || res.data.error) {
-                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not save Coinflip tax settings.", icon: "error" });
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not save game tax settings.", icon: "error" });
                 return;
             }
             if (res.data.coinflipTax) {
                 applyCoinflipTaxToUI(res.data.coinflipTax);
             }
-            Swal.fire({ title: "Saved!", text: "Coinflip tax settings updated.", icon: "success", timer: 1400, showConfirmButton: false });
+            Swal.fire({ title: "Saved!", text: "Game tax settings updated.", icon: "success", timer: 1400, showConfirmButton: false });
         }).catch(function() {
             btn.prop("disabled", false);
-            Swal.fire({ title: "Error", text: "Could not save Coinflip tax settings.", icon: "error" });
+            Swal.fire({ title: "Error", text: "Could not save game tax settings.", icon: "error" });
         });
     }
 
@@ -5340,7 +5619,8 @@
     }
 
     function loadOwnerOverview() {
-        if (!currentUser || !currentUser.isOwner) return;
+        if (!canAccessOwnerPanel(currentUser)) return;
+        syncOwnerPanelAccessUI();
         ownerFetch("/api/admin/overview").then(function(res) {
             if (!res.ok || !res.data || res.data.error) {
                 Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not load Owner Panel.", icon: "error" });
@@ -5376,6 +5656,7 @@
             renderOwnerUsers();
             renderOwnerRoles();
             renderOwnerLive();
+            renderOwnerRainsList();
             if (ownerSelectedUserId) {
                 renderOwnerUserDetail();
             }
@@ -5385,11 +5666,12 @@
         }
     }
 
-    function loadOwnerPets(query) {
+    function loadOwnerPets(query, target) {
         ownerFetch("/api/admin/pets?q=" + encodeURIComponent(query || "")).then(function(res) {
             if (res.ok && res.data && Array.isArray(res.data.petGroups)) {
                 ownerPetsCache = res.data.petGroups;
-                renderOwnerPetOptions();
+                if (!target || target === "users") renderOwnerPetOptions();
+                if (!target || target === "rain") renderOwnerRainPetOptions();
             }
         });
     }
@@ -5401,6 +5683,7 @@
         [
             ["Players", s.totalUsers],
             ["Open Matches", s.openMatches],
+            ["Open Rains", s.openRains],
             ["Open Giveaways", s.openGiveaways],
             ["Banned", s.bannedUsers],
             ["Muted", s.mutedUsers],
@@ -5478,6 +5761,7 @@
 
             var badges = $('<div style="display:flex;gap:4px;flex-shrink:0;"></div>');
             if (u.isOwner) badges.append($('<span class="owner-badge owner-badge-owner">OWNER</span>'));
+            else if (u.isCoOwner) badges.append($('<span class="owner-badge owner-badge-coowner">CO-OWNER</span>'));
             if (u.banned) badges.append($('<span class="owner-badge owner-badge-banned">BANNED</span>'));
             if (u.mutedUntil === -1 || u.mutedUntil > Date.now()) badges.append($('<span class="owner-badge owner-badge-muted">MUTED</span>'));
             row.append(badges);
@@ -5488,25 +5772,35 @@
     function renderOwnerRoles() {
         var list = $("#ownerRolesList").empty();
         if (!ownerOverviewData || !Array.isArray(ownerOverviewData.users)) return;
-        var mods = ownerOverviewData.users.filter(function(u) { return u && u.isMod && !u.isOwner; });
-        if (mods.length === 0) {
-            list.append($('<div class="inv-empty-state"></div>').text("No Chat Mods yet."));
+        var viewerIsOwner = Boolean(currentUser && currentUser.isOwner);
+        var staff = ownerOverviewData.users
+            .filter(function(u) { return u && !u.isOwner && (u.isCoOwner || u.isMod); })
+            .sort(function(a, b) { return Number(b.isCoOwner) - Number(a.isCoOwner) || String(a.username || "").localeCompare(String(b.username || "")); });
+        if (staff.length === 0) {
+            list.append($('<div class="inv-empty-state"></div>').text("No Co-Owners or Chat Mods yet."));
             return;
         }
-        mods.forEach(function(u) {
+        staff.forEach(function(u) {
             var row = $('<div class="owner-role-row"></div>');
             var left = $('<div class="owner-role-user"></div>');
             if (isSafeAvatarUrl(u.avatarUrl)) {
-                left.append(createAvatarImg("match-avatar", u.avatarUrl, u.username || "Mod"));
+                left.append(createAvatarImg("match-avatar", u.avatarUrl, u.username || "Staff"));
             }
             left.append($('<span></span>').text(u.username));
-            left.append($('<span class="mod-shield-icon" title="Chat Mod" aria-label="Chat Mod"></span>'));
+            if (u.isCoOwner) {
+                left.append($('<span class="owner-badge owner-badge-coowner">CO-OWNER</span>'));
+            } else {
+                left.append($('<span class="mod-shield-icon" title="Chat Mod" aria-label="Chat Mod"></span>'));
+                left.append($('<span class="owner-badge owner-badge-mod">MOD</span>'));
+            }
             row.append(left);
-            row.append(
-                $('<button type="button" class="btn-secondary owner-mod-btn is-mod">Remove</button>').on("click", function() {
-                    ownerSetMod(u.userId, false);
-                })
-            );
+            if (!u.isCoOwner || viewerIsOwner) {
+                row.append(
+                    $('<button type="button" class="btn-secondary owner-mod-btn is-mod">Remove</button>').on("click", function() {
+                        ownerSetRole(u.userId, "user");
+                    })
+                );
+            }
             list.append(row);
         });
     }
@@ -5514,26 +5808,30 @@
     function ownerAddRoleByUsername() {
         var input = $("#ownerRoleUsernameInput");
         var username = String(input.val() || "").trim();
+        var selectedRole = String($("#ownerRoleSelect").val() || "mod");
+        if (!currentUser || !currentUser.isOwner) {
+            selectedRole = "mod";
+        }
         if (!username) {
-            Swal.fire({ title: "Enter Username", text: "Type a Roblox username to add the Chat Mod role.", icon: "info" });
+            Swal.fire({ title: "Enter Username", text: "Type a Roblox username to assign a role.", icon: "info" });
             return;
         }
         var btn = $("#ownerAddRoleBtn").prop("disabled", true);
         ownerFetch("/api/admin/users/mod", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ username: username, isMod: true })
+            body: JSON.stringify({ username: username, role: selectedRole })
         }).then(function(res) {
             btn.prop("disabled", false);
             if (!res.ok || !res.data || res.data.error) {
-                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not add role.", icon: "error" });
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not update role.", icon: "error" });
                 return;
             }
             input.val("");
             loadOwnerOverview();
         }).catch(function() {
             btn.prop("disabled", false);
-            Swal.fire({ title: "Error", text: "Could not add role.", icon: "error" });
+            Swal.fire({ title: "Error", text: "Could not update role.", icon: "error" });
         });
     }
 
@@ -5650,32 +5948,59 @@
         var titleWrap = $('<div></div>');
         var h3 = $('<h3 style="margin:0;color:#fff;font-size:18px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;"></h3>');
         h3.append($('<span></span>').text(u.username));
-        if (u.isMod && !u.isOwner) {
+        if (u.isOwner) {
+            h3.append($('<span class="owner-badge owner-badge-owner">OWNER</span>'));
+        } else if (u.isCoOwner) {
+            h3.append($('<span class="owner-badge owner-badge-coowner">CO-OWNER</span>'));
+        } else if (u.isMod) {
             h3.append($('<span class="mod-shield-icon" title="Moderator" aria-label="Moderator"></span>'));
         }
         h3.append($('<span style="color:#8c96ad;font-size:13px;font-weight:600;"></span>').text("(ID: " + u.userId + ")"));
         titleWrap.append(h3);
         var isMuted = u.mutedUntil === -1 || u.mutedUntil > Date.now();
-        var statusLine = "Profit: " + formatValue(u.profit) + " | Inventory: " + u.inventoryCount + " pets (" + formatValue(u.inventoryValue) + " Val)";
+        var depAgeMs = u.lastDepositAt ? (Date.now() - Number(u.lastDepositAt)) : -1;
+        var depText = depAgeMs >= 0
+            ? (depAgeMs <= 3 * 24 * 60 * 60 * 1000 ? "Rain Eligible (Deposited " + formatEndedAgo(u.lastDepositAt) + ")" : "Last Deposit " + formatEndedAgo(u.lastDepositAt))
+            : "No deposit recorded";
+        var statusLine = "Profit: " + formatValue(u.profit) + " | Inventory: " + u.inventoryCount + " pets (" + formatValue(u.inventoryValue) + " Val) | " + depText;
         if (u.banned) statusLine += " | BANNED (" + (u.banReason || "No reason") + ")";
         if (isMuted) statusLine += " | MUTED (" + (u.muteReason || "Muted") + ")";
         titleWrap.append($('<div style="font-size:12px;color:#94a3b8;margin-top:2px;"></div>').text(statusLine));
         top.append(titleWrap);
 
-        if (!u.isOwner) {
+        var viewerIsOwner = Boolean(currentUser && currentUser.isOwner);
+        var canManageTarget = !u.isOwner && (viewerIsOwner || !u.isCoOwner);
+        if (canManageTarget) {
             var modBtns = $('<div class="owner-toolbar"></div>');
-            if (u.isMod) {
-                var remModBtn = $('<button type="button" class="btn-secondary owner-mod-btn is-mod"></button>')
-                    .append($('<span class="mod-shield-icon" aria-hidden="true"></span>'))
-                    .append($('<span></span>').text("Remove Mod"))
-                    .on("click", function() { ownerSetMod(u.userId, false); });
-                modBtns.append(remModBtn);
-            } else {
-                var giveModBtn = $('<button type="button" class="btn-secondary owner-mod-btn"></button>')
-                    .append($('<span class="mod-shield-icon" aria-hidden="true"></span>'))
-                    .append($('<span></span>').text("Give Mod"))
-                    .on("click", function() { ownerSetMod(u.userId, true); });
-                modBtns.append(giveModBtn);
+            if (viewerIsOwner) {
+                if (u.isCoOwner) {
+                    modBtns.append(
+                        $('<button type="button" class="btn-secondary owner-coowner-btn is-coowner"></button>')
+                            .append($('<span></span>').text("Remove Co-Owner"))
+                            .on("click", function() { ownerSetRole(u.userId, "user"); })
+                    );
+                } else {
+                    modBtns.append(
+                        $('<button type="button" class="btn-secondary owner-coowner-btn"></button>')
+                            .append($('<span></span>').text("Give Co-Owner"))
+                            .on("click", function() { ownerSetRole(u.userId, "coowner"); })
+                    );
+                }
+            }
+            if (!u.isCoOwner) {
+                if (u.isMod) {
+                    var remModBtn = $('<button type="button" class="btn-secondary owner-mod-btn is-mod"></button>')
+                        .append($('<span class="mod-shield-icon" aria-hidden="true"></span>'))
+                        .append($('<span></span>').text("Remove Mod"))
+                        .on("click", function() { ownerSetRole(u.userId, "user"); });
+                    modBtns.append(remModBtn);
+                } else {
+                    var giveModBtn = $('<button type="button" class="btn-secondary owner-mod-btn"></button>')
+                        .append($('<span class="mod-shield-icon" aria-hidden="true"></span>'))
+                        .append($('<span></span>').text("Give Mod"))
+                        .on("click", function() { ownerSetRole(u.userId, "mod"); });
+                    modBtns.append(giveModBtn);
+                }
             }
             if (u.banned) {
                 modBtns.append($('<button type="button" class="btn-primary" style="padding:6px 12px;font-size:12px;">Unban</button>').on("click", function() {
@@ -5693,14 +6018,15 @@
                     ownerMuteUser(u.userId, 0, "");
                 }));
             } else {
+                var actorRoleStr = viewerIsOwner ? "Owner" : "Co-Owner";
                 modBtns.append($('<button type="button" class="btn-secondary" style="padding:6px 12px;font-size:12px;">Mute 10m</button>').on("click", function() {
-                    ownerMuteUser(u.userId, 10, "Muted 10m by Owner");
+                    ownerMuteUser(u.userId, 10, "Muted 10m by " + actorRoleStr);
                 }));
                 modBtns.append($('<button type="button" class="btn-secondary" style="padding:6px 12px;font-size:12px;">Mute 24h</button>').on("click", function() {
-                    ownerMuteUser(u.userId, 1440, "Muted 24h by Owner");
+                    ownerMuteUser(u.userId, 1440, "Muted 24h by " + actorRoleStr);
                 }));
                 modBtns.append($('<button type="button" class="btn-secondary" style="padding:6px 12px;font-size:12px;">Mute Perm</button>').on("click", function() {
-                    ownerMuteUser(u.userId, -1, "Permanently muted by Owner");
+                    ownerMuteUser(u.userId, -1, "Permanently muted by " + actorRoleStr);
                 }));
             }
             top.append(modBtns);
@@ -5842,6 +6168,329 @@
         }
     }
 
+    function toDatetimeLocalValue(ms) {
+        var d = new Date(ms);
+        var pad = function(n) { return (n < 10 ? "0" : "") + n; };
+        return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    }
+
+    function initOwnerRainEndTime() {
+        var input = $("#ownerRainEndInput");
+        if (!input.length) return;
+        if (!input.val()) {
+            input.val(toDatetimeLocalValue(Date.now() + 10 * 60 * 1000));
+        }
+    }
+
+    function setOwnerRainPresetMinutes(mins) {
+        var target = Date.now() + (Number(mins) || 10) * 60 * 1000;
+        $("#ownerRainEndInput").val(toDatetimeLocalValue(target));
+    }
+
+    function handleOwnerRainSearchInput(val) {
+        if (ownerRainSearchTimer) clearTimeout(ownerRainSearchTimer);
+        ownerRainSearchTimer = setTimeout(function() {
+            loadOwnerPets(String(val || ""), "rain");
+        }, 160);
+    }
+
+    function getOwnerRainVariantCode() {
+        var t = ownerRainVariantState.tier;
+        var f = ownerRainVariantState.fly;
+        var r = ownerRainVariantState.ride;
+        if (t === "mega") {
+            if (f && r) return "mfr";
+            if (f) return "mf";
+            if (r) return "mr";
+            return "m";
+        }
+        if (t === "neon") {
+            if (f && r) return "nfr";
+            if (f) return "nf";
+            if (r) return "nr";
+            return "n";
+        }
+        if (f && r) return "fr";
+        if (f) return "f";
+        if (r) return "r";
+        return "np";
+    }
+
+    function applyRainVariantCodeToState(code) {
+        ownerRainVariantState.tier = code.indexOf("m") === 0 ? "mega" : code.indexOf("n") === 0 && code !== "np" ? "neon" : "reg";
+        ownerRainVariantState.fly = code.indexOf("f") !== -1;
+        ownerRainVariantState.ride = code.indexOf("r") !== -1;
+    }
+
+    function getSelectedOwnerRainGroup() {
+        var baseId = $("#ownerRainPetSelect").val();
+        return ownerPetsCache.find(function(g) { return g.baseId === baseId; }) || ownerPetsCache[0] || null;
+    }
+
+    function setOwnerRainTier(tier) {
+        ownerRainVariantState.tier = tier;
+        refreshOwnerRainVariantPreview(false);
+    }
+
+    function toggleOwnerRainFly() {
+        ownerRainVariantState.fly = !ownerRainVariantState.fly;
+        refreshOwnerRainVariantPreview(false);
+    }
+
+    function toggleOwnerRainRide() {
+        ownerRainVariantState.ride = !ownerRainVariantState.ride;
+        refreshOwnerRainVariantPreview(false);
+    }
+
+    function handleOwnerRainPetChange() {
+        ownerRainSelectedBaseId = String($("#ownerRainPetSelect").val() || "");
+        var grp = getSelectedOwnerRainGroup();
+        var curCode = getOwnerRainVariantCode();
+        var missing = !grp || !grp.variants || !grp.variants[curCode];
+        refreshOwnerRainVariantPreview(missing);
+    }
+
+    function refreshOwnerRainVariantPreview(autoPickAvailable) {
+        var group = getSelectedOwnerRainGroup();
+        var previewEl = $("#ownerRainVariantPreview");
+        var addBtn = $("#ownerRainAddPetBtn");
+        $(".owner-rain-var-tier-btn").removeClass("is-active");
+        $('.owner-rain-var-tier-btn[data-rain-tier="' + ownerRainVariantState.tier + '"]').addClass("is-active");
+        $(".owner-rain-var-fly-btn").toggleClass("is-active", Boolean(ownerRainVariantState.fly));
+        $(".owner-rain-var-ride-btn").toggleClass("is-active", Boolean(ownerRainVariantState.ride));
+
+        if (!group || !group.variants) {
+            previewEl.text("No pets loaded").css("color", "#8c96ad");
+            addBtn.prop("disabled", true).data("selectedPet", null);
+            return;
+        }
+
+        var isSingle = group.category === "petwear" || group.category === "potion" || group.category === "item";
+        var code = isSingle ? "np" : getOwnerRainVariantCode();
+        var chosen = isSingle ? (group.variants.np || group.variants.fr) : group.variants[code];
+        if (!chosen && autoPickAvailable) {
+            var order = ["fr", "nfr", "mfr", "r", "f", "np", "nr", "nf", "n", "mr", "mf", "m"];
+            for (var i = 0; i < order.length; i++) {
+                if (group.variants[order[i]]) {
+                    applyRainVariantCodeToState(order[i]);
+                    code = order[i];
+                    chosen = group.variants[code];
+                    $(".owner-rain-var-tier-btn").removeClass("is-active");
+                    $('.owner-rain-var-tier-btn[data-rain-tier="' + ownerRainVariantState.tier + '"]').addClass("is-active");
+                    $(".owner-rain-var-fly-btn").toggleClass("is-active", Boolean(ownerRainVariantState.fly));
+                    $(".owner-rain-var-ride-btn").toggleClass("is-active", Boolean(ownerRainVariantState.ride));
+                    break;
+                }
+            }
+        }
+
+        if (chosen) {
+            previewEl.text(formatShortPetName(chosen.name) + " • " + formatValue(chosen.value) + " Val").css("color", "#38bdf8");
+            addBtn.prop("disabled", false).data("selectedPet", {
+                catalogId: chosen.catalogId,
+                name: chosen.name,
+                value: chosen.value,
+                imageUrl: group.imageUrl || ""
+            });
+        } else {
+            previewEl.text("Under 1 Val (Unavailable)").css("color", "#f87171");
+            addBtn.prop("disabled", true).data("selectedPet", null);
+        }
+    }
+
+    function renderOwnerRainPetOptions() {
+        var select = $("#ownerRainPetSelect");
+        if (!select.length) return;
+        var prev = ownerRainSelectedBaseId || String(select.val() || "");
+        select.empty();
+        ownerPetsCache.forEach(function(g) {
+            select.append($('<option></option>').attr("value", g.baseId).text(g.name + " (up to " + formatValue(g.maxValue) + " Val)"));
+        });
+        if (prev && ownerPetsCache.some(function(g) { return g.baseId === prev; })) {
+            select.val(prev);
+            ownerRainSelectedBaseId = prev;
+            refreshOwnerRainVariantPreview(false);
+        } else if (ownerPetsCache[0]) {
+            ownerRainSelectedBaseId = ownerPetsCache[0].baseId;
+            select.val(ownerRainSelectedBaseId);
+            refreshOwnerRainVariantPreview(true);
+        } else {
+            ownerRainSelectedBaseId = "";
+            refreshOwnerRainVariantPreview(false);
+        }
+    }
+
+    function ownerAddPetToRainQueue() {
+        var pet = $("#ownerRainAddPetBtn").data("selectedPet");
+        if (!pet || !pet.catalogId) return;
+        var count = Math.min(25, Math.max(1, Math.floor(Number($("#ownerRainPetCount").val()) || 1)));
+        var currentTotal = ownerRainQueue.reduce(function(sum, x) { return sum + x.count; }, 0);
+        if (currentTotal + count > 50) {
+            Swal.fire({ title: "Limit Reached", text: "Maximum 50 total pets per Pet Rain.", icon: "warning" });
+            return;
+        }
+        var existing = ownerRainQueue.find(function(x) { return x.catalogId === pet.catalogId; });
+        if (existing) {
+            existing.count += count;
+        } else {
+            ownerRainQueue.push({
+                catalogId: pet.catalogId,
+                name: pet.name,
+                value: Number(pet.value) || 0,
+                imageUrl: pet.imageUrl || "",
+                count: count
+            });
+        }
+        renderOwnerRainQueue();
+    }
+
+    function clearOwnerRainQueue() {
+        ownerRainQueue = [];
+        renderOwnerRainQueue();
+    }
+
+    function renderOwnerRainQueue() {
+        var list = $("#ownerRainQueueList").empty();
+        var meta = $("#ownerRainQueueMeta");
+        var totalCount = 0;
+        var totalVal = 0;
+        ownerRainQueue.forEach(function(item) {
+            totalCount += item.count;
+            totalVal += (Number(item.value) || 0) * item.count;
+        });
+        meta.text(totalCount + " pet" + (totalCount === 1 ? "" : "s") + " queued (" + formatValue(totalVal) + " Val)");
+        if (ownerRainQueue.length === 0) {
+            list.append($('<div class="inv-empty-state" style="padding:10px;"></div>').text("No pets queued yet. Add pets above to start a rain."));
+            return;
+        }
+        ownerRainQueue.forEach(function(item, idx) {
+            var card = $('<div class="owner-inv-item"></div>');
+            var left = $('<div style="display:flex;align-items:center;gap:8px;min-width:0;"></div>');
+            if (isSafeItemImageUrl(item.imageUrl)) {
+                left.append(createPetImg("owner-pet-img", item.imageUrl, formatShortPetName(item.name), item.name, item.name));
+            }
+            var txt = $('<div style="min-width:0;"></div>');
+            txt.append($('<div style="font-size:12px;font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>').text(item.count + "x " + formatShortPetName(item.name)));
+            txt.append($('<div style="font-size:11px;color:#38bdf8;"></div>').text(formatValue((Number(item.value) || 0) * item.count) + " Val"));
+            left.append(txt);
+            card.append(left);
+            card.append(
+                $('<button type="button" class="btn-secondary" style="padding:4px 8px;font-size:11px;border-radius:6px;">Remove</button>').on("click", function() {
+                    ownerRainQueue.splice(idx, 1);
+                    renderOwnerRainQueue();
+                })
+            );
+            list.append(card);
+        });
+    }
+
+    function createOwnerRain() {
+        if (ownerRainQueue.length === 0) {
+            Swal.fire({ title: "Add Pets First", text: "Queue at least 1 pet to rain.", icon: "info" });
+            return;
+        }
+        var endVal = String($("#ownerRainEndInput").val() || "").trim();
+        var endsAt = endVal ? Date.parse(endVal) : 0;
+        if (!Number.isFinite(endsAt) || endsAt <= Date.now() + 25000) {
+            Swal.fire({ title: "Invalid End Time", text: "Pick an end time at least 30 seconds from now.", icon: "warning" });
+            return;
+        }
+        var requireDeposit3Days = $("#ownerRainRequireDeposit").is(":checked");
+        var btn = $("#ownerCreateRainBtn").prop("disabled", true);
+        ownerFetch("/api/admin/rain/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                items: ownerRainQueue.map(function(x) { return { catalogId: x.catalogId, count: x.count }; }),
+                endsAt: endsAt,
+                requireDeposit3Days: requireDeposit3Days
+            })
+        }).then(function(res) {
+            btn.prop("disabled", false);
+            if (!res.ok || !res.data || res.data.error) {
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not start Pet Rain.", icon: "error" });
+                return;
+            }
+            ownerRainQueue = [];
+            renderOwnerRainQueue();
+            loadOwnerOverview();
+            Swal.fire({ title: "Pet Rain Started!", text: "Players in chat can now join.", icon: "success", timer: 1600, showConfirmButton: false });
+        }).catch(function() {
+            btn.prop("disabled", false);
+            Swal.fire({ title: "Error", text: "Could not start Pet Rain.", icon: "error" });
+        });
+    }
+
+    function ownerEndRainEarly(rainId) {
+        ownerFetch("/api/admin/rain/end", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ rainId: rainId })
+        }).then(function(res) {
+            if (!res.ok || res.data.error) {
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not end rain.", icon: "error" });
+                return;
+            }
+            loadOwnerOverview();
+        });
+    }
+
+    function ownerCancelRain(rainId) {
+        ownerFetch("/api/admin/rain/cancel", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ rainId: rainId })
+        }).then(function(res) {
+            if (!res.ok || res.data.error) {
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not cancel rain.", icon: "error" });
+                return;
+            }
+            loadOwnerOverview();
+        });
+    }
+
+    function renderOwnerRainsList() {
+        var list = $("#ownerRainsList").empty();
+        if (!ownerOverviewData) return;
+        var rains = Array.isArray(ownerOverviewData.rains) ? ownerOverviewData.rains : [];
+        if (rains.length === 0) {
+            list.append($('<div class="inv-empty-state"></div>').text("No Pet Rains created yet."));
+            return;
+        }
+        rains.forEach(function(r) {
+            var row = $('<div class="owner-rain-row"></div>');
+            var info = $('<div style="min-width:0;flex:1;"></div>');
+            var statusLabel = r.status === "open" ? "OPEN" : r.status === "cancelled" ? "CANCELLED" : "ENDED";
+            var itemCount = Array.isArray(r.items) ? r.items.length : 0;
+            var header = $('<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;font-weight:700;color:#fff;"></div>');
+            header.append($('<span></span>').text("Rain #" + r.id + " • " + itemCount + " pet" + (itemCount === 1 ? "" : "s") + " (" + formatValue(r.totalValue) + " Val)"));
+            header.append($('<span class="owner-badge"></span>').addClass(r.status === "open" ? "owner-badge-cat" : "owner-badge-security").text(statusLabel));
+            if (r.requireDeposit3Days) {
+                header.append($('<span class="owner-badge owner-badge-coowner">3D DEPOSIT REQ</span>'));
+            }
+            info.append(header);
+            var sub = (Number(r.participantsCount) || 0) + " entered • Ends " + formatOwnerTime(r.endsAt);
+            if (r.status === "ended" && Array.isArray(r.winners) && r.winners.length > 0) {
+                var wPreview = r.winners.slice(0, 3).map(function(w) { return w.username + " (" + formatShortPetName(w.itemName) + ")"; }).join(", ");
+                sub += " • Winners: " + wPreview + (r.winners.length > 3 ? " +" + (r.winners.length - 3) + " more" : "");
+            }
+            info.append($('<div style="font-size:11.5px;color:#94a3b8;margin-top:2px;"></div>').text(sub));
+            row.append(info);
+
+            if (r.status === "open") {
+                var btns = $('<div class="owner-toolbar" style="gap:6px;"></div>');
+                btns.append($('<button type="button" class="btn-primary" style="padding:5px 10px;font-size:12px;">Drop Now</button>').on("click", function() {
+                    ownerEndRainEarly(r.id);
+                }));
+                btns.append($('<button type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px;border-color:#f87171;color:#f87171;">Cancel</button>').on("click", function() {
+                    ownerCancelRain(r.id);
+                }));
+                row.append(btns);
+            }
+            list.append(row);
+        });
+    }
+
     function ownerLookupUser() {
         var username = String($("#ownerLookupInput").val() || "").trim();
         if (!username) return;
@@ -5940,18 +6589,22 @@
         });
     }
 
-    function ownerSetMod(userId, isMod) {
+    function ownerSetRole(userId, role) {
         ownerFetch("/api/admin/users/mod", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ userId: userId, isMod: Boolean(isMod) })
+            body: JSON.stringify({ userId: userId, role: role })
         }).then(function(res) {
-            if (!res.ok || res.data.error) {
-                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not update mod role.", icon: "error" });
+            if (!res.ok || !res.data || res.data.error) {
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not update role.", icon: "error" });
                 return;
             }
             loadOwnerOverview();
         });
+    }
+
+    function ownerSetMod(userId, isMod) {
+        ownerSetRole(userId, isMod ? "mod" : "user");
     }
 
     function ownerForceCancelMatch(gameId) {
@@ -6120,12 +6773,14 @@
         $("#loginBtn").addClass("hidden");
         $("#accountMenuWrap").removeClass("hidden");
         var isOwner = Boolean(user && user.isOwner);
-        document.body.classList.toggle("is-owner", isOwner);
-        if (isOwner) {
+        var canPanel = canAccessOwnerPanel(user);
+        document.body.classList.toggle("is-owner", canPanel);
+        if (canPanel) {
             $("#dropdownOwnerBtn").removeClass("hidden");
         } else {
             $("#dropdownOwnerBtn").addClass("hidden");
         }
+        syncOwnerPanelAccessUI();
         $("#createMatchBtn").attr("onclick", "createMatch()");
         $("#profitValue").text(formatValue(user.profit));
         $("#profitDisplay").removeClass("hidden");
@@ -6150,6 +6805,7 @@
         document.body.classList.remove("is-owner");
         $("#matchbtn").text("My Matches");
         $("#dropdownOwnerBtn").addClass("hidden");
+        syncOwnerPanelAccessUI();
         $("#ownerView").addClass("hidden");
         $("#statsView").addClass("hidden");
         $("#accountMenuWrap").addClass("hidden");
@@ -6525,6 +7181,23 @@
             container.scrollTop(container.prop("scrollHeight"));
             return;
         }
+        if (msg.rain && typeof msg.rain.id === "number") {
+            var rn = msg.rain;
+            var rnHost = rn.starterUsername || msg.displayname || "Owner";
+            var rnItems = Array.isArray(rn.items) ? rn.items : [];
+            var rnNotice = $('<div class="chatline chat-gw-notice chat-rain-notice"></div>');
+            if (msg.id) rnNotice.attr("data-chat-id", msg.id);
+            rnNotice.append($('<span class="chat-gw-notice-icon"></span>').html('<svg width="14" height="14" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#38bdf8" d="M4 3h8v2h2v3H2V5h2V3z"/><rect x="3" y="10" width="2" height="3" fill="#38bdf8"/><rect x="7" y="11" width="2" height="4" fill="#087bff"/><rect x="11" y="10" width="2" height="3" fill="#38bdf8"/></svg>'));
+            var rnText = $('<span class="chat-gw-notice-text"></span>').text(rnHost + " started Pet Rain (" + rnItems.length + " pet" + (rnItems.length === 1 ? "" : "s") + ") ");
+            rnText.append($('<span class="chat-gw-notice-val"></span>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(rn.totalValue || 0))) + '</span>'));
+            if (rn.requireDeposit3Days) {
+                rnText.append($('<span class="chat-rain-req-tag"></span>').text("3d Dep Req"));
+            }
+            rnNotice.append(rnText);
+            container.append(rnNotice);
+            container.scrollTop(container.prop("scrollHeight"));
+            return;
+        }
         var displayname = msg.displayname || "";
         var rank = msg.rank;
         var thumbnail = msg.thumbnail;
@@ -6560,7 +7233,7 @@
         var headEl = $('<div class="chatline-head"></div>');
         var nameEl = $("<div></div>")
             .addClass("name")
-            .addClass(rank == 3 ? "server" : rank == 2 ? "owner" : rank == 1 ? "mod" : "")
+            .addClass(rank == 3 ? "server" : rank == 2 ? "owner" : rank == 4 ? "coowner" : rank == 1 ? "mod" : "")
             .text(displayname);
         if (canOpenProfile) {
             nameEl
@@ -6908,7 +7581,7 @@
             var nameRow = document.createElement("div");
             nameRow.className = "profile-modal-name-row";
             var nameEl = document.createElement("div");
-            nameEl.className = "profile-modal-name" + (profile.isOwner ? " is-owner" : "");
+            nameEl.className = "profile-modal-name" + (profile.isOwner ? " is-owner" : profile.isCoOwner ? " is-coowner" : "");
             nameEl.textContent = profile.displayName || profile.username || "Player";
             nameRow.appendChild(nameEl);
             if (profile.isOwner) {
@@ -6916,6 +7589,11 @@
                 ownerIcon.className = "owner-sword-icon";
                 ownerIcon.setAttribute("aria-hidden", "true");
                 nameRow.appendChild(ownerIcon);
+            } else if (profile.isCoOwner) {
+                var coOwnerBadge = document.createElement("span");
+                coOwnerBadge.className = "owner-badge owner-badge-coowner";
+                coOwnerBadge.textContent = "CO-OWNER";
+                nameRow.appendChild(coOwnerBadge);
             } else if (profile.isMod) {
                 var modIcon = document.createElement("span");
                 modIcon.className = "mod-shield-icon";
@@ -6928,7 +7606,7 @@
             if (!profile.isOwner) {
                 var subEl = document.createElement("div");
                 subEl.className = "profile-modal-sub";
-                subEl.textContent = profile.isMod ? "Mod" : "User";
+                subEl.textContent = profile.isCoOwner ? "Co-Owner" : profile.isMod ? "Mod" : "User";
                 headMeta.appendChild(subEl);
             }
 
@@ -6996,9 +7674,9 @@
                 actions.appendChild(tipBtn);
                 var canModMute = Boolean(
                     currentUser &&
-                    (currentUser.isOwner || currentUser.isMod) &&
+                    (currentUser.isOwner || currentUser.isCoOwner || currentUser.isMod) &&
                     !profile.isOwner &&
-                    (currentUser.isOwner || !profile.isMod)
+                    (currentUser.isOwner || (!profile.isCoOwner && (currentUser.isCoOwner || !profile.isMod)))
                 );
                 if (canModMute) {
                     var muteBtn = document.createElement("button");
@@ -7044,6 +7722,7 @@
                     displayName: fallbackName || "Player",
                     avatarUrl: fallbackAvatar || "",
                     isOwner: fallbackRank == 2,
+                    isCoOwner: fallbackRank == 4,
                     isMod: fallbackRank == 1,
                     wins: 0,
                     losses: 0,
@@ -7060,6 +7739,7 @@
                 displayName: fallbackName || "Player",
                 avatarUrl: fallbackAvatar || "",
                 isOwner: fallbackRank == 2,
+                isCoOwner: fallbackRank == 4,
                 isMod: fallbackRank == 1,
                 wins: 0,
                 losses: 0,
@@ -7336,6 +8016,12 @@
         }
     });
 
+    socket.on("new rain", function(data) {
+        if (data && typeof data === 'object') {
+            upsertRainRow(data);
+        }
+    });
+
     socket.on("jackpot state", function(data) {
         if (!data) return;
         if (data.current) {
@@ -7443,6 +8129,58 @@
             Swal.fire({
                 title: "You Won a Giveaway!",
                 text: "You won " + (data.itemName || "a pet") + "!",
+                icon: "success"
+            }).then(function() {
+                restoreSession(true);
+            });
+        }
+    });
+
+    socket.on("update rain joined", function(data) {
+        if (data && typeof data.rainId === 'number') {
+            var targetRain = activeRains.find(function(x) { return x.id === data.rainId; });
+            if (targetRain) {
+                targetRain.participantsCount = Number(data.participantsCount) || 0;
+                if (Array.isArray(data.participantIds)) {
+                    targetRain.participantIds = data.participantIds;
+                }
+            }
+            $(".chat-rain-dock-card[data-rain-id='" + data.rainId + "'] .chat-gw-dock-joined").text((Number(data.participantsCount) || 0) + " in");
+        }
+    });
+
+    socket.on("rain ended", function(data) {
+        if (!data || typeof data.rainId !== 'number') return;
+        var dockSel = "#chatRainDockTimer" + data.rainId;
+        if (giveawayTimers[dockSel]) {
+            clearInterval(giveawayTimers[dockSel]);
+            delete giveawayTimers[dockSel];
+        }
+        var endedText = data.cancelled ? "Cancelled" : (data.noEntries ? "0 entries" : "Dropped!");
+        var endedRain = activeRains.find(function(x) { return x.id === data.rainId; });
+        if (endedRain) {
+            endedRain.status = data.cancelled ? "cancelled" : "ended";
+            endedRain.endedText = endedText;
+            renderChatRainDock();
+        }
+        setTimeout(function() {
+            activeRains = activeRains.filter(function(x) { return x.id !== data.rainId; });
+            renderChatRainDock();
+        }, 7000);
+        if (!$("#ownerView").hasClass("hidden")) {
+            loadOwnerOverview();
+        }
+    });
+
+    socket.on("rain win", function(data) {
+        if (currentUser && data && Number(data.userId) === Number(currentUser.userId)) {
+            var wonList = Array.isArray(data.items) ? data.items : [];
+            var summaryText = wonList.length === 1
+                ? ("You won " + (wonList[0].name || "a pet") + " from Pet Rain!")
+                : ("You won " + wonList.length + " pets from Pet Rain!");
+            Swal.fire({
+                title: "Pet Rain Drop!",
+                text: summaryText,
                 icon: "success"
             }).then(function() {
                 restoreSession(true);

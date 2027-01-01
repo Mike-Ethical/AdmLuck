@@ -585,6 +585,25 @@ button svg {
     background-position: center;
 }
 
+.chatline .name.coowner {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: #c084fc;
+}
+
+.chatline .name.coowner:after {
+    width: 17px;
+    height: 17px;
+    display: inline-block;
+    flex-shrink: 0;
+    content: "";
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23c084fc'%3E%3Cpath d='M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm0 2h14v2H5v-2z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+}
+
 .clickable {
     cursor: pointer;
 }
@@ -1782,6 +1801,8 @@ h2 {
 }
 
 .owner-badge-owner { background-color: rgba(8, 123, 255, 0.22); color: #087bff; }
+.owner-badge-coowner { background-color: rgba(168, 85, 247, 0.22); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.45); }
+.owner-badge-mod { background-color: rgba(239, 68, 68, 0.2); color: #fca5a5; }
 .owner-badge-banned { background-color: rgba(248, 113, 113, 0.2); color: #f87171; }
 .owner-badge-muted { background-color: rgba(251, 191, 36, 0.2); color: #fbbf24; }
 .owner-badge-cat { background-color: #1c2840; color: #cbd5e1; }
@@ -2210,6 +2231,10 @@ h2 {
 
 .profile-modal-name.is-owner {
     color: #00ff00;
+}
+
+.profile-modal-name.is-coowner {
+    color: #c084fc;
 }
 
 .owner-sword-icon {
@@ -3614,6 +3639,10 @@ h2 {
     color: #00ff00;
 }
 
+.lb-podium-name.is-coowner {
+    color: #c084fc;
+}
+
 .lb-podium-stats {
     display: flex;
     flex-direction: column;
@@ -3733,6 +3762,10 @@ h2 {
 
 .lb-username.is-owner {
     color: #00ff00;
+}
+
+.lb-username.is-coowner {
+    color: #c084fc;
 }
 
 .lb-val-cell {
@@ -7806,6 +7839,23 @@ body.auth-modal-open {
     background: rgba(239, 68, 68, 0.18) !important;
 }
 
+.owner-coowner-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    font-size: 12px;
+    border-color: rgba(168, 85, 247, 0.65) !important;
+    color: #d8b4fe !important;
+    background: rgba(168, 85, 247, 0.14) !important;
+}
+
+.owner-coowner-btn.is-coowner {
+    border-color: #a855f7 !important;
+    color: #e9d5ff !important;
+    background: rgba(168, 85, 247, 0.24) !important;
+}
+
 .call-bot-btn {
     display: inline-flex;
     align-items: center;
@@ -8417,5 +8467,140 @@ body.auth-modal-open {
 .inv-card-actions {
     display: flex;
     gap: 6px;
+    flex-wrap: wrap;
+}
+
+/* ===== Pet Rain Chat Dock & Panel Styles ===== */
+.chat-rain-dock {
+    flex: 0 0 auto;
+    padding: 0 10px 6px;
+    margin: 0;
+}
+
+.chat-rain-dock-card {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 9px;
+    background: linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(8, 123, 255, 0.12));
+    border: 1.5px solid #38bdf8;
+    box-shadow: 0 4px 14px rgba(14, 165, 233, 0.18);
+    border-radius: 10px;
+    min-height: 52px;
+    box-sizing: border-box;
+}
+
+.chat-rain-dock-thumb-wrap {
+    position: relative;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+}
+
+.chat-rain-dock-qty {
+    position: absolute;
+    right: -4px;
+    bottom: -3px;
+    padding: 1px 4px;
+    border-radius: 6px;
+    background: #0ea5e9;
+    color: #0b101c;
+    font-size: 9.5px;
+    font-weight: 900;
+    line-height: 1.1;
+    border: 1px solid #0b101c;
+}
+
+.chat-rain-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: #38bdf8;
+    color: #0b101c;
+    font-size: 9.5px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    flex-shrink: 0;
+}
+
+.chat-rain-req-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #7dd3fc;
+    font-size: 9.5px;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+
+.chat-rain-join-btn {
+    background: linear-gradient(135deg, #0ea5e9, #087bff);
+    border-color: #38bdf8;
+}
+
+.chatline.chat-gw-notice.chat-rain-notice {
+    border-left-color: #38bdf8;
+    background: rgba(14, 165, 233, 0.1);
+}
+
+.owner-rain-queue {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 8px;
+    margin: 8px 0 10px;
+}
+
+.owner-rain-config {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #26385c;
+}
+
+.owner-rain-time-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.owner-rain-preset-btn {
+    padding: 7px 11px;
+    font-size: 12px;
+    min-height: 36px;
+}
+
+.owner-rain-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #e2e8f0;
+    cursor: pointer;
+    user-select: none;
+}
+
+.owner-rain-check input {
+    width: 16px;
+    height: 16px;
+    accent-color: #38bdf8;
+    cursor: pointer;
+}
+
+.owner-rain-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #101726;
+    border: 1px solid rgba(255, 255, 255, 0.08);
     flex-wrap: wrap;
 }

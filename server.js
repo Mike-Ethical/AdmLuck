@@ -225,8 +225,8 @@ var DEFAULT_RIDE_POTION_MULTIPLIER = 143;
 var DEFAULT_GIVEAWAY_DURATION_MS = 2 * 60 * 1e3;
 var MIN_GIVEAWAY_DURATION_MS = 60 * 1e3;
 var MAX_GIVEAWAY_DURATION_MS = 24 * 60 * 60 * 1e3;
-var OWNER_USER_IDS = /* @__PURE__ */ new Set([1217156548, 10967795390]);
-var PRIMARY_OWNER_ID = Array.from(OWNER_USER_IDS)[0] || 1217156548;
+var OWNER_USER_IDS = /* @__PURE__ */ new Set([1217156548]);
+var PRIMARY_OWNER_ID = 1217156548;
 var MAX_OPEN_MATCHES_PER_USER = 5;
 function resolveDataDir() {
   const fallbackDir = path.resolve(__dirname, ".data");
@@ -258,6 +258,7 @@ var CHAT_FILE = path.join(DATA_DIR, "chat.json");
 var VALUES_FILE = path.join(DATA_DIR, "values.json");
 var MATCHES_FILE = path.join(DATA_DIR, "matches.json");
 var GIVEAWAYS_FILE = path.join(DATA_DIR, "giveaways.json");
+var RAINS_FILE = path.join(DATA_DIR, "rains.json");
 var JACKPOT_FILE = path.join(DATA_DIR, "jackpot.json");
 var BLACKJACK_FILE = path.join(DATA_DIR, "blackjack.json");
 var AUDIT_FILE = path.join(DATA_DIR, "audit.json");
@@ -269,6 +270,7 @@ var REMOTE_STORE_FILES = {
   chat: CHAT_FILE,
   matches: MATCHES_FILE,
   giveaways: GIVEAWAYS_FILE,
+  rains: RAINS_FILE,
   jackpot: JACKPOT_FILE,
   blackjack: BLACKJACK_FILE,
   audit: AUDIT_FILE,
@@ -437,6 +439,7 @@ async function initPostgresPersistence() {
       queueRemoteSave("chat", chatHistory.slice(-CHAT_HISTORY_LIMIT));
       queueRemoteSave("matches", Array.from(matchesStore.values()));
       queueRemoteSave("giveaways", Array.from(giveawaysStore.values()));
+      queueRemoteSave("rains", Array.from(rainsStore.values()));
       queueRemoteSave("jackpot", {
         nextJackpotRoundId,
         current: currentJackpotRound,
@@ -474,6 +477,9 @@ var MAX_COINFLIP_HARD_CAP = 500;
 var CHAT_HISTORY_LIMIT = 50;
 var AUDIT_HISTORY_LIMIT = 500;
 var CHAT_COOLDOWN_MS = 700;
+var RAIN_DEPOSIT_WINDOW_MS = 3 * 24 * 60 * 60 * 1e3;
+var MIN_RAIN_DURATION_MS = 30 * 1e3;
+var MAX_RAIN_DURATION_MS = 7 * 24 * 60 * 60 * 1e3;
 function collectEscrowedItemIds() {
   const locked = /* @__PURE__ */ new Set();
   for (const m of matchesStore.values()) {
@@ -570,6 +576,9 @@ var nextMatchId = 1;
 var coinflipFinalizeTimers = /* @__PURE__ */ new Map();
 var giveawaysStore = /* @__PURE__ */ new Map();
 var nextGiveawayId = 1;
+var rainsStore = /* @__PURE__ */ new Map();
+var nextRainId = 1;
+var rainTimers = /* @__PURE__ */ new Map();
 var JACKPOT_COLORS = [
   "#3b82f6",
   "#f59e0b",
@@ -956,12 +965,20 @@ var lockQueues = /* @__PURE__ */ new Map();
 function isOwnerUser(userId) {
   return OWNER_USER_IDS.has(userId);
 }
-function isModUser(userId) {
+function isCoOwnerUser(userId) {
   if (isOwnerUser(userId)) return false;
+  return usersStore.get(userId)?.role === "coowner";
+}
+function hasAdminPanelAccess(userId) {
+  return isOwnerUser(userId) || isCoOwnerUser(userId);
+}
+function isModUser(userId) {
+  if (hasAdminPanelAccess(userId)) return false;
   return usersStore.get(userId)?.role === "mod";
 }
 function getUserRank(userId) {
   if (isOwnerUser(userId)) return 2;
+  if (isCoOwnerUser(userId)) return 4;
   if (isModUser(userId)) return 1;
   return 0;
 }
@@ -1066,8 +1083,10 @@ function loadPersistentStores() {
   chatHistory.length = 0;
   matchesStore.clear();
   giveawaysStore.clear();
+  rainsStore.clear();
   nextMatchId = 1;
   nextGiveawayId = 1;
+  nextRainId = 1;
   nextJackpotRoundId = 1;
   jackpotHistory.length = 0;
   currentJackpotRound = null;
@@ -1086,7 +1105,20 @@ function loadPersistentStores() {
           user.totalWagered = typeof user.totalWagered === "number" && Number.isFinite(user.totalWagered) ? Math.max(0, Math.floor(user.totalWagered)) : 0;
           user.wins = typeof user.wins === "number" && Number.isFinite(user.wins) ? Math.max(0, Math.floor(user.wins)) : 0;
           user.matchesPlayed = typeof user.matchesPlayed === "number" && Number.isFinite(user.matchesPlayed) ? Math.max(0, Math.floor(user.matchesPlayed)) : 0;
-          user.role = isOwnerUser(user.userId) ? "owner" : user.role === "mod" ? "mod" : "user";
+          let lastDep = typeof user.lastDepositAt === "number" && Number.isFinite(user.lastDepositAt) && user.lastDepositAt > 0 ? Math.floor(user.lastDepositAt) : 0;
+          if (!lastDep && user.history.length > 0) {
+            for (const entry of user.history) {
+              if (!entry || typeof entry.text !== "string" || typeof entry.timestamp !== "string") continue;
+              if (/^Received\s+.+\s+from\s+(?:Owner|Co-Owner|Admin)|^Deposited\b/i.test(entry.text.trim())) {
+                const parsedTs = Date.parse(entry.timestamp.trim().replace(" ", "T") + ":00Z");
+                if (Number.isFinite(parsedTs) && parsedTs > lastDep) {
+                  lastDep = Math.floor(parsedTs);
+                }
+              }
+            }
+          }
+          user.lastDepositAt = lastDep;
+          user.role = isOwnerUser(user.userId) ? "owner" : user.role === "coowner" ? "coowner" : user.role === "mod" ? "mod" : "user";
           user.banned = Boolean(user.banned) && !isOwnerUser(user.userId);
           user.mutedUntil = !isOwnerUser(user.userId) && typeof user.mutedUntil === "number" ? user.mutedUntil : 0;
           usersStore.set(user.userId, user);
@@ -1190,6 +1222,23 @@ function loadPersistentStores() {
     }
   } catch (err) {
     console.error("Failed to load giveaways store:", err);
+  }
+  try {
+    if (fs.existsSync(RAINS_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(RAINS_FILE, "utf-8"));
+      if (Array.isArray(raw)) {
+        for (const r of raw) {
+          if (r && typeof r.id === "number" && typeof r.starterId === "number" && Array.isArray(r.items)) {
+            rainsStore.set(r.id, r);
+            if (r.id >= nextRainId) {
+              nextRainId = r.id + 1;
+            }
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.error("Failed to load rains store:", err);
   }
   try {
     if (fs.existsSync(JACKPOT_FILE)) {
@@ -1533,6 +1582,21 @@ function persistGiveaways() {
     console.error("Failed to persist giveaways store:", err);
   }
   queueRemoteSave("giveaways", payload);
+}
+function persistRains() {
+  const payload = Array.from(rainsStore.values()).slice(-200);
+  try {
+    writeJsonAtomic(RAINS_FILE, payload);
+  } catch (err) {
+    console.error("Failed to persist rains store:", err);
+  }
+  queueRemoteSave("rains", payload);
+}
+function clearRainTimers() {
+  for (const t of rainTimers.values()) {
+    clearTimeout(t);
+  }
+  rainTimers.clear();
 }
 function persistChatHistory() {
   const payload = chatHistory.slice(-CHAT_HISTORY_LIMIT);
@@ -2577,15 +2641,17 @@ function extractProfitTrajectory(user) {
 }
 function sanitizeUser(user) {
   const owner = isOwnerUser(user.userId);
-  const mod = !owner && user.role === "mod";
+  const coOwner = !owner && user.role === "coowner";
+  const mod = !owner && !coOwner && user.role === "mod";
   return {
     userId: user.userId,
     username: user.username,
     displayName: user.displayName,
     avatarUrl: user.avatarUrl,
     isOwner: owner,
+    isCoOwner: coOwner,
     isMod: mod,
-    role: owner ? "owner" : mod ? "mod" : "user",
+    role: owner ? "owner" : coOwner ? "coowner" : mod ? "mod" : "user",
     banned: !owner && Boolean(user.banned),
     banReason: !owner ? user.banReason || "" : "",
     mutedUntil: !owner && typeof user.mutedUntil === "number" ? user.mutedUntil : 0,
@@ -2594,6 +2660,7 @@ function sanitizeUser(user) {
     wins: Math.max(0, Math.floor(Number(user.wins) || 0)),
     matchesPlayed: Math.max(0, Math.floor(Number(user.matchesPlayed) || 0)),
     totalWagered: roundValue(Number(user.totalWagered) || 0),
+    lastDepositAt: typeof user.lastDepositAt === "number" && user.lastDepositAt > 0 ? user.lastDepositAt : 0,
     profitHistory: extractProfitTrajectory(user),
     inventory: user.inventory,
     history: user.history
@@ -3022,7 +3089,7 @@ async function startServer() {
           username: existing.username,
           displayName: existing.displayName,
           avatarUrl: avatarUrl || current.avatarUrl,
-          role: owner ? "owner" : current.role === "mod" ? "mod" : "user",
+          role: owner ? "owner" : current.role === "coowner" ? "coowner" : current.role === "mod" ? "mod" : "user",
           updatedAt: now
         } : {
           userId: existing.userId,
@@ -3292,6 +3359,7 @@ async function startServer() {
         displayName: u.displayName || u.username,
         avatarUrl: ALLOWED_AVATAR_HOST_REGEX.test(u.avatarUrl) ? u.avatarUrl : "",
         isOwner: isOwnerUser(u.userId),
+        isCoOwner: isCoOwnerUser(u.userId),
         isMod: isModUser(u.userId),
         totalWagered: roundValue(u.totalWagered || 0),
         wins,
@@ -3388,8 +3456,25 @@ async function startServer() {
       return null;
     }
     if (!isOwnerUser(user.userId)) {
-      recordAudit("security", user.userId, user.username, "Blocked admin access", `${req.method} ${req.path}`);
+      recordAudit("security", user.userId, user.username, "Blocked owner-only access", `${req.method} ${req.path}`);
       res.status(403).json({ error: "Owner permissions required." });
+      return null;
+    }
+    if (!checkRateLimit(`admin:${user.userId}`, 90)) {
+      res.status(429).json({ error: "Too many admin requests. Please wait a moment." });
+      return null;
+    }
+    return user;
+  }
+  function requireAdminPanel(req, res) {
+    const user = getAuthenticatedUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: "Authentication required." });
+      return null;
+    }
+    if (!hasAdminPanelAccess(user.userId)) {
+      recordAudit("security", user.userId, user.username, "Blocked admin access", `${req.method} ${req.path}`);
+      res.status(403).json({ error: "Owner or Co-Owner permissions required." });
       return null;
     }
     if (!checkRateLimit(`admin:${user.userId}`, 90)) {
@@ -3785,6 +3870,7 @@ async function startServer() {
     taxCfg.totalTaxedPets = (taxCfg.totalTaxedPets || 0) + 1;
     taxCfg.totalTaxedValue = roundValue((taxCfg.totalTaxedValue || 0) + (Number(taxedItem.value) || 0));
     persistStats();
+    emitUserSocket(recipientId, "inventory updated", { user: sanitizeUser(ownerUser) });
   }
   function computeFairCoinflipRoll(match, playerValue, joinerSeedTag) {
     const serverSeed = match.serverSeed || crypto.randomBytes(32).toString("hex");
@@ -4113,7 +4199,7 @@ async function startServer() {
       res.status(404).json({ error: "This match is no longer available." });
       return;
     }
-    if (previewMatch.starterId !== user.userId && !isOwnerUser(user.userId)) {
+    if (previewMatch.starterId !== user.userId && !hasAdminPanelAccess(user.userId)) {
       res.status(403).json({ error: "Only the match creator or an owner can call a bot." });
       return;
     }
@@ -4124,7 +4210,7 @@ async function startServer() {
         if (!match || match.status !== "open") {
           return { error: "This match is no longer available.", status: 404 };
         }
-        if (match.starterId !== user.userId && !isOwnerUser(user.userId)) {
+        if (match.starterId !== user.userId && !hasAdminPanelAccess(user.userId)) {
           return { error: "Only the match creator or an owner can call a bot.", status: 403 };
         }
         const starter = usersStore.get(match.starterId);
@@ -4316,6 +4402,257 @@ async function startServer() {
     const openGiveaways = Array.from(giveawaysStore.values()).filter((g) => g.status === "open").sort((a, b) => b.createdAt - a.createdAt).map(sanitizeGiveawayForClient);
     res.status(200).json({ giveaways: openGiveaways });
   });
+  function sanitizeRainForClient(r) {
+    return {
+      id: r.id,
+      starterId: r.starterId,
+      starterUsername: r.starterUsername,
+      starterAvatarUrl: r.starterAvatarUrl,
+      items: Array.isArray(r.items) ? r.items : [],
+      totalValue: roundValue(Number(r.totalValue) || 0),
+      requireDeposit3Days: Boolean(r.requireDeposit3Days),
+      participantIds: (r.participants || []).map((p) => p.userId),
+      participantsCount: (r.participants || []).length,
+      winners: Array.isArray(r.winners) ? r.winners.slice(0, 50) : void 0,
+      status: r.status,
+      createdAt: r.createdAt,
+      endsAt: r.endsAt,
+      durationMs: r.durationMs || Math.max(0, r.endsAt - r.createdAt)
+    };
+  }
+  function syncChatRainState(r) {
+    const safe = sanitizeRainForClient(r);
+    let updated = false;
+    for (const msg of chatHistory) {
+      if (msg.rain && msg.rain.id === r.id) {
+        msg.rain = safe;
+        updated = true;
+      }
+    }
+    if (updated) {
+      persistChatHistory();
+    }
+  }
+  function shuffleParticipantsCrypto(arr) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = crypto.randomInt(i + 1);
+      const tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+  async function finalizeRain(rainId) {
+    const preview = rainsStore.get(rainId);
+    if (!preview || preview.status !== "open") return;
+    const existingTimer = rainTimers.get(rainId);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      rainTimers.delete(rainId);
+    }
+    const lockKeys = [`rain:${rainId}`];
+    for (const p of preview.participants) {
+      lockKeys.push(`user:${p.userId}`);
+    }
+    const result = await withLocks(lockKeys, () => {
+      const rain = rainsStore.get(rainId);
+      if (!rain || rain.status !== "open") return null;
+      const now = Date.now();
+      const timeLabel = new Date(now).toISOString().slice(0, 16).replace("T", " ");
+      rain.status = "ended";
+      rain.endedAt = now;
+      if (!rain.participants || rain.participants.length === 0) {
+        rain.winners = [];
+        rainsStore.set(rain.id, rain);
+        persistRains();
+        recordAudit(
+          "giveaway",
+          rain.starterId,
+          rain.starterUsername,
+          `Pet Rain #${rain.id} ended`,
+          `${rain.items.length} pet(s) \u2022 0 entries`
+        );
+        return { noEntries: true, rain, wonByUserId: /* @__PURE__ */ new Map() };
+      }
+      const winnersSummary = [];
+      const wonByUserId = /* @__PURE__ */ new Map();
+      const modifiedUsers = /* @__PURE__ */ new Set();
+      let pool = [];
+      for (const templateItem of rain.items) {
+        if (pool.length === 0) {
+          pool = shuffleParticipantsCrypto(rain.participants);
+        }
+        const picked = pool.pop();
+        const winnerUser = usersStore.get(picked.userId);
+        const resolved = resolveCatalogItemSnapshot({
+          id: crypto.randomUUID(),
+          catalogId: templateItem.catalogId,
+          name: templateItem.name,
+          value: templateItem.value,
+          imageUrl: templateItem.imageUrl
+        });
+        winnersSummary.push({
+          userId: picked.userId,
+          username: winnerUser?.username || picked.username,
+          itemName: resolved.name,
+          itemValue: resolved.value
+        });
+        const list = wonByUserId.get(picked.userId) || [];
+        list.push(resolved);
+        wonByUserId.set(picked.userId, list);
+        if (winnerUser) {
+          winnerUser.inventory = dedupeInventoryItems([...winnerUser.inventory, resolved]);
+          winnerUser.history.unshift({
+            timestamp: timeLabel,
+            text: `Won ${resolved.name} (${resolved.value} Value) from Pet Rain #${rain.id}`
+          });
+          winnerUser.history = winnerUser.history.slice(0, 50);
+          winnerUser.updatedAt = now;
+          usersStore.set(winnerUser.userId, winnerUser);
+          modifiedUsers.add(winnerUser.userId);
+        }
+      }
+      if (modifiedUsers.size > 0) {
+        persistUsers();
+      }
+      rain.winners = winnersSummary;
+      rainsStore.set(rain.id, rain);
+      persistRains();
+      const uniqueWinnersCount = new Set(winnersSummary.map((w) => w.userId)).size;
+      recordAudit(
+        "giveaway",
+        rain.starterId,
+        rain.starterUsername,
+        `Pet Rain #${rain.id} distributed`,
+        `${rain.items.length} pet(s) (${rain.totalValue} Value) across ${uniqueWinnersCount} winner(s)`
+      );
+      return { noEntries: false, rain, wonByUserId };
+    });
+    if (!result) return;
+    syncChatRainState(result.rain);
+    const safeRain = sanitizeRainForClient(result.rain);
+    if (result.noEntries) {
+      emitMatchSocket("rain ended", {
+        rainId: result.rain.id,
+        rain: safeRain,
+        winners: [],
+        noEntries: true
+      });
+      return;
+    }
+    for (const [uid, wonItems] of result.wonByUserId.entries()) {
+      const winnerUser = usersStore.get(uid);
+      if (winnerUser) {
+        emitUserSocket(uid, "inventory updated", { user: sanitizeUser(winnerUser) });
+      }
+      emitUserSocket(uid, "rain win", {
+        userId: uid,
+        rainId: result.rain.id,
+        items: wonItems
+      });
+    }
+    emitMatchSocket("rain ended", {
+      rainId: result.rain.id,
+      rain: safeRain,
+      winners: safeRain.winners || [],
+      noEntries: false
+    });
+    const winnerCounts = /* @__PURE__ */ new Map();
+    for (const w of safeRain.winners || []) {
+      winnerCounts.set(w.username, (winnerCounts.get(w.username) || 0) + 1);
+    }
+    const previewNames = Array.from(winnerCounts.entries()).slice(0, 6).map(([name, cnt]) => cnt > 1 ? `${name} (x${cnt})` : name).join(", ");
+    const extraWinners = winnerCounts.size > 6 ? ` +${winnerCounts.size - 6} more` : "";
+    const endChatMsg = {
+      id: `rain-end-${safeRain.id}-${crypto.randomBytes(4).toString("hex")}`,
+      userid: 0,
+      displayname: "Pet Rain",
+      rank: 3,
+      thumbnail: "",
+      message: `Pet Rain #${safeRain.id} ended! ${safeRain.items.length} pet${safeRain.items.length === 1 ? "" : "s"} dropped to: ${previewNames}${extraWinners}`,
+      timestamp: Date.now()
+    };
+    chatHistory.push(endChatMsg);
+    if (chatHistory.length > CHAT_HISTORY_LIMIT) {
+      chatHistory.splice(0, chatHistory.length - CHAT_HISTORY_LIMIT);
+    }
+    persistChatHistory();
+    emitMatchSocket("chat message", endChatMsg);
+  }
+  function scheduleRainTimer(rain) {
+    if (rain.status !== "open") return;
+    const prev = rainTimers.get(rain.id);
+    if (prev) clearTimeout(prev);
+    const delay = Math.max(0, rain.endsAt - Date.now());
+    const t = setTimeout(() => {
+      rainTimers.delete(rain.id);
+      void finalizeRain(rain.id);
+    }, delay);
+    t.unref?.();
+    rainTimers.set(rain.id, t);
+  }
+  app.get("/api/rains", (_req, res) => {
+    const openRains = Array.from(rainsStore.values()).filter((r) => r.status === "open").sort((a, b) => b.createdAt - a.createdAt).map(sanitizeRainForClient);
+    res.status(200).json({ rains: openRains });
+  });
+  app.post("/api/rain/join", async (req, res) => {
+    const user = getAuthenticatedUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: "You must be logged in to join a Pet Rain." });
+      return;
+    }
+    if (!checkRateLimit(`rain:${user.userId}`)) {
+      res.status(429).json({ error: "Too many requests. Please slow down." });
+      return;
+    }
+    const rainId = Number(req.body?.rainId);
+    if (!Number.isInteger(rainId) || rainId <= 0) {
+      res.status(404).json({ error: "This Pet Rain has ended." });
+      return;
+    }
+    const outcome = await withLocks([`rain:${rainId}`, `user:${user.userId}`], () => {
+      const freshUser = usersStore.get(user.userId);
+      if (!freshUser || freshUser.banned && !isOwnerUser(freshUser.userId)) {
+        return { error: "Account unavailable.", status: 403 };
+      }
+      const rain = rainsStore.get(rainId);
+      if (!rain || rain.status !== "open" || Date.now() >= rain.endsAt) {
+        return { error: "This Pet Rain has ended.", status: 404 };
+      }
+      if (rain.participants.some((p) => p.userId === freshUser.userId)) {
+        return { error: "You already joined this Pet Rain.", status: 400 };
+      }
+      if (rain.requireDeposit3Days) {
+        const lastDep = Number(freshUser.lastDepositAt) || 0;
+        if (!lastDep || Date.now() - lastDep > RAIN_DEPOSIT_WINDOW_MS) {
+          return {
+            error: "You must have deposited (or received pets from an Owner/Co-Owner) in the last 3 days to join this rain.",
+            status: 403
+          };
+        }
+      }
+      rain.participants.push({ userId: freshUser.userId, username: freshUser.username });
+      rainsStore.set(rain.id, rain);
+      persistRains();
+      return { rain };
+    });
+    if ("error" in outcome) {
+      res.status(outcome.status ?? 400).json({ error: outcome.error });
+      return;
+    }
+    syncChatRainState(outcome.rain);
+    const safeRain = sanitizeRainForClient(outcome.rain);
+    emitMatchSocket("update rain joined", {
+      rainId: safeRain.id,
+      participantsCount: safeRain.participantsCount,
+      participantIds: safeRain.participantIds
+    });
+    res.status(200).json({
+      status: "ok",
+      rain: safeRain
+    });
+  });
   function clearJackpotTimers() {
     if (jackpotCountdownTimer) {
       clearTimeout(jackpotCountdownTimer);
@@ -4346,6 +4683,11 @@ async function startServer() {
       const totalPot = round.totalValue;
       const now = Date.now();
       const timeLabel = new Date(now).toISOString().slice(0, 16).replace("T", " ");
+      const { winnerItems, taxedItem } = applyFlipTax(allItems, winnerId);
+      if (taxedItem && winnerId > 0) {
+        creditTaxToOwner(taxedItem, now);
+      }
+      const winnerPayoutValue = roundValue(winnerItems.reduce((sum, item) => sum + item.value, 0));
       const wageredByUser = /* @__PURE__ */ new Map();
       for (const e of round.entries) {
         wageredByUser.set(e.userId, (wageredByUser.get(e.userId) || 0) + e.value);
@@ -4356,13 +4698,13 @@ async function startServer() {
         u.matchesPlayed = (u.matchesPlayed || 0) + 1;
         u.totalWagered = roundValue((u.totalWagered || 0) + wagered);
         if (uid === winnerId) {
-          const netGain = roundValue(totalPot - wagered);
+          const netGain = roundValue(Math.max(0, winnerPayoutValue - wagered));
           u.wins = (u.wins || 0) + 1;
           u.profit = roundValue((u.profit || 0) + netGain);
-          awardItemsToUser(u, allItems);
+          awardItemsToUser(u, winnerItems);
           u.history.unshift({
             timestamp: timeLabel,
-            text: `Won Jackpot #${round.id} (${roundValue(totalPot)} Val pot, ${allItems.length} entries)`
+            text: `Won Jackpot #${round.id} (${roundValue(winnerPayoutValue)} Val payout, ${allItems.length} entries)`
           });
         } else {
           u.profit = roundValue((u.profit || 0) - wagered);
@@ -4741,12 +5083,17 @@ async function startServer() {
       m.winnerId = winner.userId;
       m.winnerUsername = winner.username;
       m.resultText = allOthersBusted ? `${winner.username} won (opponents busted)!` : `${winner.username} won (${winner.status === "blackjack" ? "BJ 21" : winner.score})!`;
+      const { winnerItems, taxedItem } = applyFlipTax(allItems, winner.userId);
+      if (taxedItem && winner.userId > 0) {
+        creditTaxToOwner(taxedItem, now);
+      }
+      const winnerPayoutValue = roundValue(winnerItems.reduce((sum, item) => sum + item.value, 0));
       for (const seat of m.players) {
         const u = usersStore.get(seat.userId);
         if (!u) continue;
         if (seat.userId === winner.userId) {
-          const gain = roundValue(Math.max(0, potVal - seat.value));
-          awardItemsToUser(u, allItems);
+          const gain = roundValue(Math.max(0, winnerPayoutValue - seat.value));
+          awardItemsToUser(u, winnerItems);
           u.wins = (u.wins || 0) + 1;
           u.matchesPlayed = (u.matchesPlayed || 0) + 1;
           u.totalWagered = roundValue((u.totalWagered || 0) + seat.value);
@@ -5350,7 +5697,7 @@ async function startServer() {
       res.status(404).json({ error: "This match is no longer open." });
       return;
     }
-    if (preview.hostId !== user.userId && !isOwnerUser(user.userId)) {
+    if (preview.hostId !== user.userId && !hasAdminPanelAccess(user.userId)) {
       res.status(403).json({ error: "Only the host or an owner can call a bot." });
       return;
     }
@@ -5360,7 +5707,7 @@ async function startServer() {
       if (!m || m.status !== "open") {
         return { error: "This match is no longer open.", status: 404 };
       }
-      if (m.hostId !== user.userId && !isOwnerUser(user.userId)) {
+      if (m.hostId !== user.userId && !hasAdminPanelAccess(user.userId)) {
         return { error: "Only the host or an owner can call a bot.", status: 403 };
       }
       if (m.players.length >= m.maxPlayers) {
@@ -5560,7 +5907,7 @@ async function startServer() {
     const totalLost = totalWagered > 0 ? Math.max(0, roundValue((totalWagered - profit) / 2)) : Math.max(0, -profit);
     const profitHistory = extractProfitTrajectory(target);
     const viewer = getAuthenticatedUserFromRequest(req);
-    const viewerCanModerate = Boolean(viewer && (isOwnerUser(viewer.userId) || isModUser(viewer.userId)));
+    const viewerCanModerate = Boolean(viewer && (hasAdminPanelAccess(viewer.userId) || isModUser(viewer.userId)));
     const targetIsMuted = !owner && Boolean(target.mutedUntil && (target.mutedUntil === -1 || target.mutedUntil > Date.now()));
     res.status(200).json({
       user: {
@@ -5569,6 +5916,7 @@ async function startServer() {
         displayName: target.displayName || target.username,
         avatarUrl: ALLOWED_AVATAR_HOST_REGEX.test(avatarUrl) ? avatarUrl : "",
         isOwner: owner,
+        isCoOwner: !owner && target.role === "coowner",
         isMod: !owner && target.role === "mod",
         ...viewerCanModerate ? { isMuted: targetIsMuted } : {},
         wins,
@@ -5831,6 +6179,8 @@ async function startServer() {
   });
   function sanitizeUserForAdmin(u) {
     const owner = isOwnerUser(u.userId);
+    const coOwner = !owner && u.role === "coowner";
+    const mod = !owner && !coOwner && u.role === "mod";
     const totalValue = roundValue(u.inventory.reduce((sum, item) => sum + (Number(item.value) || 0), 0));
     return {
       userId: u.userId,
@@ -5838,13 +6188,15 @@ async function startServer() {
       displayName: u.displayName,
       avatarUrl: u.avatarUrl,
       isOwner: owner,
-      isMod: !owner && u.role === "mod",
-      role: owner ? "owner" : u.role === "mod" ? "mod" : "user",
+      isCoOwner: coOwner,
+      isMod: mod,
+      role: owner ? "owner" : coOwner ? "coowner" : mod ? "mod" : "user",
       banned: !owner && Boolean(u.banned),
       banReason: !owner ? u.banReason || "" : "",
       mutedUntil: !owner && typeof u.mutedUntil === "number" ? u.mutedUntil : 0,
       muteReason: !owner ? u.muteReason || "" : "",
       profit: u.profit,
+      lastDepositAt: typeof u.lastDepositAt === "number" && u.lastDepositAt > 0 ? u.lastDepositAt : 0,
       inventoryCount: u.inventory.length,
       inventoryValue: totalValue,
       inventory: u.inventory,
@@ -5860,7 +6212,7 @@ async function startServer() {
     });
   });
   app.post("/api/admin/bot-settings", (req, res) => {
-    const owner = requireOwner(req, res);
+    const owner = requireAdminPanel(req, res);
     if (!owner) return;
     const rawUsername = typeof req.body?.botUsername === "string" ? req.body.botUsername.trim().replace(/^@+/, "") : "";
     if (rawUsername.length > 40) {
@@ -5978,7 +6330,7 @@ async function startServer() {
       "admin",
       owner.userId,
       owner.username,
-      "Updated Coinflip tax settings",
+      "Updated game tax settings",
       `${siteStats.coinflipTax.enabled ? "Enabled" : "Disabled"} | min ${siteStats.coinflipTax.minItems} pets | max ${siteStats.coinflipTax.maxTaxValue} val | <=${siteStats.coinflipTax.maxSharePct}% | recipient ${recipientUsername}`
     );
     res.status(200).json({
@@ -5990,24 +6342,35 @@ async function startServer() {
     });
   });
   app.get("/api/admin/overview", (req, res) => {
-    const owner = requireOwner(req, res);
-    if (!owner) return;
-    const users = Array.from(usersStore.values()).map(sanitizeUserForAdmin).sort((a, b) => Number(b.isOwner) - Number(a.isOwner) || b.updatedAt - a.updatedAt);
+    const admin = requireAdminPanel(req, res);
+    if (!admin) return;
+    const actorIsOwner = isOwnerUser(admin.userId);
+    const users = Array.from(usersStore.values()).map(sanitizeUserForAdmin).sort(
+      (a, b) => (b.isOwner ? 2 : b.isCoOwner ? 1 : 0) - (a.isOwner ? 2 : a.isCoOwner ? 1 : 0) || b.updatedAt - a.updatedAt
+    );
     const openMatches = Array.from(matchesStore.values()).filter((m) => m.status === "open").sort((a, b) => b.createdAt - a.createdAt).map(sanitizeMatchForClient);
     const openGiveaways = Array.from(giveawaysStore.values()).filter((g) => g.status === "open").sort((a, b) => b.createdAt - a.createdAt).map(sanitizeGiveawayForClient);
-    const taxCfg = getCoinflipTaxSettings();
-    const taxRecipientName = usersStore.get(taxCfg.recipientUserId)?.username || (taxCfg.recipientUserId === PRIMARY_OWNER_ID ? "pinkisnotsus_lol" : String(taxCfg.recipientUserId));
+    const rains = Array.from(rainsStore.values()).sort((a, b) => b.createdAt - a.createdAt).slice(0, 30).map(sanitizeRainForClient);
+    const openRainsCount = rains.filter((r) => r.status === "open").length;
+    const taxPayload = actorIsOwner ? (() => {
+      const taxCfg = getCoinflipTaxSettings();
+      const taxRecipientName = usersStore.get(taxCfg.recipientUserId)?.username || (taxCfg.recipientUserId === PRIMARY_OWNER_ID ? "pinkisnotsus_lol" : String(taxCfg.recipientUserId));
+      return {
+        coinflipTax: {
+          ...taxCfg,
+          recipientUsername: taxRecipientName
+        }
+      };
+    })() : {};
     res.status(200).json({
       users,
       auditLogs: auditLogs.slice(0, 200),
       openMatches,
       openGiveaways,
+      rains,
       chatHistory: chatHistory.slice(-50),
       botSettings,
-      coinflipTax: {
-        ...taxCfg,
-        recipientUsername: taxRecipientName
-      },
+      ...taxPayload,
       storage: getStorageStatus(),
       stats: {
         totalUsers: usersStore.size,
@@ -6016,13 +6379,176 @@ async function startServer() {
         totalMatches: matchesStore.size,
         openMatches: openMatches.length,
         openGiveaways: openGiveaways.length,
+        openRains: openRainsCount,
         syncedPets: petValuesList.length,
         syncedBasePets: petBaseGroupsList.length
       }
     });
   });
+  app.post("/api/admin/rain/create", async (req, res) => {
+    const admin = requireAdminPanel(req, res);
+    if (!admin) return;
+    const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
+    if (rawItems.length === 0 || rawItems.length > 50) {
+      res.status(400).json({ error: "Select between 1 and 50 pets for the Pet Rain." });
+      return;
+    }
+    const items = [];
+    for (const entry of rawItems) {
+      const catId = typeof entry?.catalogId === "string" ? entry.catalogId.trim() : "";
+      const count = Math.min(25, Math.max(1, Math.floor(Number(entry?.count) || 1)));
+      if (!catId) {
+        res.status(400).json({ error: "Invalid pet selection in rain list." });
+        return;
+      }
+      const catalogPet = petValuesByCatalogId.get(catId);
+      if (!catalogPet) {
+        res.status(404).json({ error: `Pet "${catId}" not found in synced catalog.` });
+        return;
+      }
+      for (let i = 0; i < count; i++) {
+        if (items.length >= 50) {
+          res.status(400).json({ error: "Maximum 50 total pets allowed per Pet Rain." });
+          return;
+        }
+        items.push({
+          id: crypto.randomUUID(),
+          catalogId: catalogPet.catalogId,
+          name: catalogPet.name,
+          value: catalogPet.value,
+          imageUrl: catalogPet.imageUrl
+        });
+      }
+    }
+    const now = Date.now();
+    let endsAt = 0;
+    if (req.body?.endsAt !== void 0 && req.body?.endsAt !== null && req.body?.endsAt !== "") {
+      const parsedEnd = Number(req.body.endsAt);
+      if (!Number.isFinite(parsedEnd)) {
+        res.status(400).json({ error: "Invalid rain end time." });
+        return;
+      }
+      endsAt = Math.floor(parsedEnd);
+    } else if (req.body?.durationMinutes !== void 0 && req.body?.durationMinutes !== null && req.body?.durationMinutes !== "") {
+      const parsedMins = Number(req.body.durationMinutes);
+      if (!Number.isFinite(parsedMins) || parsedMins <= 0) {
+        res.status(400).json({ error: "Invalid rain duration." });
+        return;
+      }
+      endsAt = now + Math.floor(parsedMins * 60 * 1e3);
+    } else {
+      endsAt = now + 10 * 60 * 1e3;
+    }
+    const durationMs = endsAt - now;
+    if (durationMs < MIN_RAIN_DURATION_MS || durationMs > MAX_RAIN_DURATION_MS) {
+      res.status(400).json({ error: "Rain end time must be between 30 seconds and 7 days from now." });
+      return;
+    }
+    const requireDeposit3Days = typeof req.body?.requireDeposit3Days === "boolean" ? req.body.requireDeposit3Days : true;
+    const avatarUrl = await ensureUserAvatar(admin);
+    const totalValue = roundValue(items.reduce((sum, it) => sum + (Number(it.value) || 0), 0));
+    const rain = await withLocks([`rain:create`], () => {
+      const created = {
+        id: nextRainId++,
+        starterId: admin.userId,
+        starterUsername: admin.username,
+        starterAvatarUrl: ALLOWED_AVATAR_HOST_REGEX.test(avatarUrl) ? avatarUrl : "",
+        items,
+        totalValue,
+        requireDeposit3Days,
+        participants: [],
+        status: "open",
+        createdAt: now,
+        endsAt,
+        durationMs
+      };
+      rainsStore.set(created.id, created);
+      persistRains();
+      recordAudit(
+        "giveaway",
+        admin.userId,
+        admin.username,
+        `Started Pet Rain #${created.id}`,
+        `${items.length} pet(s) (${totalValue} Val) | 3d deposit req: ${requireDeposit3Days ? "Yes" : "No"}`
+      );
+      return created;
+    });
+    scheduleRainTimer(rain);
+    const safeRain = sanitizeRainForClient(rain);
+    emitMatchSocket("new rain", safeRain);
+    const rainChatMsg = {
+      id: `rain-${safeRain.id}-${crypto.randomBytes(4).toString("hex")}`,
+      userid: admin.userId,
+      displayname: admin.displayName || admin.username,
+      rank: getUserRank(admin.userId),
+      thumbnail: safeRain.starterAvatarUrl || `/api/avatar/${admin.userId}`,
+      message: `Started a Pet Rain (${safeRain.items.length} pet${safeRain.items.length === 1 ? "" : "s"}, ${safeRain.totalValue} Val)`,
+      timestamp: Date.now(),
+      rain: safeRain
+    };
+    chatHistory.push(rainChatMsg);
+    if (chatHistory.length > CHAT_HISTORY_LIMIT) {
+      chatHistory.splice(0, chatHistory.length - CHAT_HISTORY_LIMIT);
+    }
+    persistChatHistory();
+    emitMatchSocket("chat message", rainChatMsg);
+    res.status(200).json({ status: "ok", rain: safeRain });
+  });
+  app.post("/api/admin/rain/end", async (req, res) => {
+    const admin = requireAdminPanel(req, res);
+    if (!admin) return;
+    const rainId = Number(req.body?.rainId);
+    if (!Number.isInteger(rainId) || rainId <= 0) {
+      res.status(400).json({ error: "Invalid Pet Rain ID." });
+      return;
+    }
+    const existing = rainsStore.get(rainId);
+    if (!existing || existing.status !== "open") {
+      res.status(404).json({ error: "Open Pet Rain not found." });
+      return;
+    }
+    await finalizeRain(rainId);
+    res.status(200).json({ status: "ok" });
+  });
+  app.post("/api/admin/rain/cancel", async (req, res) => {
+    const admin = requireAdminPanel(req, res);
+    if (!admin) return;
+    const rainId = Number(req.body?.rainId);
+    if (!Number.isInteger(rainId) || rainId <= 0) {
+      res.status(400).json({ error: "Invalid Pet Rain ID." });
+      return;
+    }
+    const cancelled = await withLocks([`rain:${rainId}`], () => {
+      const rain = rainsStore.get(rainId);
+      if (!rain || rain.status !== "open") return null;
+      const t = rainTimers.get(rain.id);
+      if (t) {
+        clearTimeout(t);
+        rainTimers.delete(rain.id);
+      }
+      rain.status = "cancelled";
+      rain.endedAt = Date.now();
+      rainsStore.set(rain.id, rain);
+      persistRains();
+      recordAudit("admin", admin.userId, admin.username, `Cancelled Pet Rain #${rain.id}`, `${rain.items.length} pet(s)`);
+      return rain;
+    });
+    if (!cancelled) {
+      res.status(404).json({ error: "Open Pet Rain not found." });
+      return;
+    }
+    syncChatRainState(cancelled);
+    const safeRain = sanitizeRainForClient(cancelled);
+    emitMatchSocket("rain ended", {
+      rainId: safeRain.id,
+      rain: safeRain,
+      winners: [],
+      cancelled: true
+    });
+    res.status(200).json({ status: "ok", rain: safeRain });
+  });
   app.get("/api/admin/pets", (req, res) => {
-    const owner = requireOwner(req, res);
+    const owner = requireAdminPanel(req, res);
     if (!owner) return;
     const q = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";
     const qTokens = q.replace(/-/g, " ").split(/\s+/).filter(Boolean);
@@ -6034,7 +6560,7 @@ async function startServer() {
     res.status(200).json({ petGroups: sortedGroups });
   });
   app.post("/api/admin/users/lookup", async (req, res) => {
-    const owner = requireOwner(req, res);
+    const owner = requireAdminPanel(req, res);
     if (!owner) return;
     const rawUsername = typeof req.body?.username === "string" ? req.body.username.trim() : "";
     if (!USERNAME_REGEX.test(rawUsername)) {
@@ -6088,7 +6614,7 @@ async function startServer() {
     }
   });
   app.post("/api/admin/inventory/add", async (req, res) => {
-    const owner = requireOwner(req, res);
+    const owner = requireAdminPanel(req, res);
     if (!owner) return;
     const targetId = Number(req.body?.userId);
     const catalogId = typeof req.body?.catalogId === "string" ? req.body.catalogId.trim() : "";
@@ -6102,6 +6628,7 @@ async function startServer() {
       res.status(404).json({ error: "Pet not found in synced AMVGG values." });
       return;
     }
+    const actorRoleLabel = isOwnerUser(owner.userId) ? "Owner" : "Co-Owner";
     const outcome = await withLocks([`user:${targetId}`], () => {
       const target = usersStore.get(targetId);
       if (!target) {
@@ -6120,9 +6647,10 @@ async function startServer() {
         });
       }
       target.inventory = dedupeInventoryItems([...target.inventory, ...added]);
+      target.lastDepositAt = now;
       target.history.unshift({
         timestamp: timeLabel,
-        text: `Received ${count}x ${catalogPet.name} from Owner`
+        text: `Received ${count}x ${catalogPet.name} from ${actorRoleLabel}`
       });
       target.history = target.history.slice(0, 50);
       target.updatedAt = now;
@@ -6145,12 +6673,16 @@ async function startServer() {
     res.status(200).json({ status: "ok", user: sanitizeUserForAdmin(outcome.target) });
   });
   app.post("/api/admin/inventory/remove", async (req, res) => {
-    const owner = requireOwner(req, res);
+    const owner = requireAdminPanel(req, res);
     if (!owner) return;
     const targetId = Number(req.body?.userId);
     const itemId = typeof req.body?.itemId === "string" ? req.body.itemId.trim() : "";
     if (!Number.isSafeInteger(targetId) || targetId <= 0 || !itemId) {
       res.status(400).json({ error: "Invalid user or item ID." });
+      return;
+    }
+    if (!isOwnerUser(owner.userId) && isOwnerUser(targetId)) {
+      res.status(403).json({ error: "Cannot modify the Owner inventory." });
       return;
     }
     const outcome = await withLocks([`user:${targetId}`], () => {
@@ -6184,11 +6716,15 @@ async function startServer() {
     res.status(200).json({ status: "ok", user: sanitizeUserForAdmin(outcome.target) });
   });
   app.post("/api/admin/inventory/clear", async (req, res) => {
-    const owner = requireOwner(req, res);
+    const owner = requireAdminPanel(req, res);
     if (!owner) return;
     const targetId = Number(req.body?.userId);
     if (!Number.isSafeInteger(targetId) || targetId <= 0) {
       res.status(400).json({ error: "Invalid user ID." });
+      return;
+    }
+    if (!isOwnerUser(owner.userId) && isOwnerUser(targetId)) {
+      res.status(403).json({ error: "Cannot clear the Owner inventory." });
       return;
     }
     const outcome = await withLocks([`user:${targetId}`], () => {
@@ -6212,7 +6748,7 @@ async function startServer() {
     res.status(200).json({ status: "ok", user: sanitizeUserForAdmin(outcome.target) });
   });
   app.post("/api/admin/users/ban", async (req, res) => {
-    const owner = requireOwner(req, res);
+    const owner = requireAdminPanel(req, res);
     if (!owner) return;
     const targetId = Number(req.body?.userId);
     const banned = Boolean(req.body?.banned);
@@ -6225,13 +6761,18 @@ async function startServer() {
       res.status(400).json({ error: "Cannot ban the Owner account." });
       return;
     }
+    if (!isOwnerUser(owner.userId) && (targetId === owner.userId || isCoOwnerUser(targetId))) {
+      res.status(403).json({ error: "Co-Owners cannot ban the Owner or other Co-Owners." });
+      return;
+    }
+    const banRoleLabel = isOwnerUser(owner.userId) ? "Owner" : "Co-Owner";
     const outcome = await withLocks([`user:${targetId}`], () => {
       const target = usersStore.get(targetId);
       if (!target) {
         return { error: "User not found.", status: 404 };
       }
       target.banned = banned;
-      target.banReason = banned ? reason || "Banned by Owner" : "";
+      target.banReason = banned ? reason || `Banned by ${banRoleLabel}` : "";
       target.bannedAt = banned ? Date.now() : void 0;
       target.updatedAt = Date.now();
       usersStore.set(target.userId, target);
@@ -6253,12 +6794,12 @@ async function startServer() {
       return;
     }
     if (banned) {
-      disconnectBannedUser(outcome.target.userId, outcome.target.banReason || "Banned by Owner");
+      disconnectBannedUser(outcome.target.userId, outcome.target.banReason || `Banned by ${banRoleLabel}`);
     }
     res.status(200).json({ status: "ok", user: sanitizeUserForAdmin(outcome.target) });
   });
   app.post("/api/admin/users/mute", async (req, res) => {
-    const owner = requireOwner(req, res);
+    const owner = requireAdminPanel(req, res);
     if (!owner) return;
     const targetId = Number(req.body?.userId);
     const durationMinutes = Number(req.body?.durationMinutes);
@@ -6271,6 +6812,11 @@ async function startServer() {
       res.status(400).json({ error: "Cannot mute the Owner account." });
       return;
     }
+    if (!isOwnerUser(owner.userId) && (targetId === owner.userId || isCoOwnerUser(targetId))) {
+      res.status(403).json({ error: "Co-Owners cannot mute themselves or other Co-Owners." });
+      return;
+    }
+    const muteRoleLabel = isOwnerUser(owner.userId) ? "Owner" : "Co-Owner";
     const outcome = await withLocks([`user:${targetId}`], () => {
       const target = usersStore.get(targetId);
       if (!target) {
@@ -6287,7 +6833,7 @@ async function startServer() {
         label = `Muted for ${clampedMins}m`;
       }
       target.mutedUntil = mutedUntil;
-      target.muteReason = mutedUntil !== 0 ? reason || "Muted by Owner" : "";
+      target.muteReason = mutedUntil !== 0 ? reason || `Muted by ${muteRoleLabel}` : "";
       target.updatedAt = Date.now();
       usersStore.set(target.userId, target);
       persistUsers();
@@ -6313,8 +6859,10 @@ async function startServer() {
       return;
     }
     const actorIsOwner = isOwnerUser(actor.userId);
+    const actorIsCoOwner = isCoOwnerUser(actor.userId);
+    const actorIsAdmin = actorIsOwner || actorIsCoOwner;
     const actorIsMod = isModUser(actor.userId);
-    if (!actorIsOwner && !actorIsMod) {
+    if (!actorIsAdmin && !actorIsMod) {
       recordAudit("security", actor.userId, actor.username, "Blocked mod mute access", "POST /api/chat/mute");
       res.status(403).json({ error: "Chat Mod permissions required." });
       return;
@@ -6338,7 +6886,11 @@ async function startServer() {
       res.status(400).json({ error: "Cannot mute the Owner account." });
       return;
     }
-    if (!actorIsOwner && isModUser(targetId)) {
+    if (!actorIsOwner && isCoOwnerUser(targetId)) {
+      res.status(403).json({ error: "Only the Owner can mute a Co-Owner." });
+      return;
+    }
+    if (!actorIsAdmin && isModUser(targetId)) {
       res.status(403).json({ error: "Chat Mods cannot mute other Chat Mods." });
       return;
     }
@@ -6358,7 +6910,7 @@ async function startServer() {
         label = `Muted for ${clampedMins}m`;
       }
       target.mutedUntil = mutedUntil;
-      target.muteReason = mutedUntil !== 0 ? reason || (actorIsOwner ? "Muted by Owner" : "Muted by Chat Mod") : "";
+      target.muteReason = mutedUntil !== 0 ? reason || (actorIsOwner ? "Muted by Owner" : actorIsCoOwner ? "Muted by Co-Owner" : "Muted by Chat Mod") : "";
       target.updatedAt = Date.now();
       usersStore.set(target.userId, target);
       persistUsers();
@@ -6384,11 +6936,17 @@ async function startServer() {
     });
   });
   app.post("/api/admin/users/mod", async (req, res) => {
-    const owner = requireOwner(req, res);
-    if (!owner) return;
+    const admin = requireAdminPanel(req, res);
+    if (!admin) return;
+    const actorIsOwner = isOwnerUser(admin.userId);
     let targetId = Number(req.body?.userId);
     const rawUsername = typeof req.body?.username === "string" ? req.body.username.trim() : "";
-    const makeMod = Boolean(req.body?.isMod);
+    const rawRole = typeof req.body?.role === "string" ? req.body.role.trim().toLowerCase() : "";
+    const requestedRole = rawRole === "coowner" ? "coowner" : rawRole === "mod" ? "mod" : rawRole === "user" ? "user" : Boolean(req.body?.isMod) ? "mod" : "user";
+    if (!actorIsOwner && requestedRole === "coowner") {
+      res.status(403).json({ error: "Only the Owner can assign Co-Owner." });
+      return;
+    }
     if ((!Number.isSafeInteger(targetId) || targetId <= 0) && rawUsername) {
       if (!USERNAME_REGEX.test(rawUsername)) {
         res.status(400).json({ error: "Enter a valid Roblox username (3-20 characters)." });
@@ -6447,12 +7005,16 @@ async function startServer() {
       if (!target) {
         return { error: "User not found.", status: 404 };
       }
-      target.role = makeMod ? "mod" : "user";
+      if (!actorIsOwner && target.role === "coowner") {
+        return { error: "Only the Owner can change a Co-Owner role.", status: 403 };
+      }
+      const prevRole = target.role || "user";
+      target.role = requestedRole;
       target.updatedAt = Date.now();
       usersStore.set(target.userId, target);
       persistUsers();
       let chatChanged = false;
-      const newRank = makeMod ? 1 : 0;
+      const newRank = requestedRole === "coowner" ? 4 : requestedRole === "mod" ? 1 : 0;
       for (const msg of chatHistory) {
         if (msg.userid === target.userId && msg.rank !== 3 && msg.rank !== newRank) {
           msg.rank = newRank;
@@ -6462,13 +7024,8 @@ async function startServer() {
       if (chatChanged) {
         persistChatHistory();
       }
-      recordAudit(
-        "admin",
-        owner.userId,
-        owner.username,
-        `${makeMod ? "Granted" : "Removed"} Chat Mod role: ${target.username}`,
-        `User ID ${target.userId}`
-      );
+      const auditAction = requestedRole === "coowner" ? `Granted Co-Owner role: ${target.username}` : requestedRole === "mod" ? `Granted Chat Mod role: ${target.username}` : prevRole === "coowner" ? `Removed Co-Owner role: ${target.username}` : `Removed Chat Mod role: ${target.username}`;
+      recordAudit("admin", admin.userId, admin.username, auditAction, `User ID ${target.userId}`);
       return { target, chatChanged };
     });
     if ("error" in outcome) {
@@ -6481,7 +7038,7 @@ async function startServer() {
     res.status(200).json({ status: "ok", user: sanitizeUserForAdmin(outcome.target) });
   });
   app.post("/api/admin/matches/cancel", async (req, res) => {
-    const owner = requireOwner(req, res);
+    const owner = requireAdminPanel(req, res);
     if (!owner) return;
     const gameId = Number(req.body?.gameId);
     const preview = Number.isInteger(gameId) && gameId > 0 ? matchesStore.get(gameId) : void 0;
@@ -6520,7 +7077,7 @@ async function startServer() {
     res.status(200).json({ status: "ok" });
   });
   app.post("/api/admin/chat/delete", (req, res) => {
-    const owner = requireOwner(req, res);
+    const owner = requireAdminPanel(req, res);
     if (!owner) return;
     const messageId = typeof req.body?.messageId === "string" ? req.body.messageId.trim() : "";
     if (!messageId) {
@@ -6539,8 +7096,11 @@ async function startServer() {
     res.status(200).json({ status: "ok" });
   });
   app.get("/api/admin/backup/export", (req, res) => {
-    const owner = requireOwner(req, res);
+    const owner = requireAdminPanel(req, res);
     if (!owner) return;
+    const actorIsOwner = isOwnerUser(owner.userId);
+    const { coinflipTax: _omittedTax, ...statsWithoutTax } = siteStats;
+    const exportStats = actorIsOwner ? siteStats : statsWithoutTax;
     const dateStamp = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
     const snapshot = {
       format: "admluck-backup",
@@ -6550,6 +7110,7 @@ async function startServer() {
         users: Object.fromEntries(usersStore.entries()),
         matches: Array.from(matchesStore.values()),
         giveaways: Array.from(giveawaysStore.values()),
+        rains: Array.from(rainsStore.values()),
         jackpot: {
           nextJackpotRoundId,
           current: currentJackpotRound,
@@ -6561,7 +7122,7 @@ async function startServer() {
         },
         chat: chatHistory.slice(-CHAT_HISTORY_LIMIT),
         audit: auditLogs.slice(0, AUDIT_HISTORY_LIMIT),
-        stats: siteStats,
+        stats: exportStats,
         botSettings
       }
     };
@@ -6574,15 +7135,16 @@ async function startServer() {
   app.post(
     "/api/admin/backup/import",
     (req, res, next) => {
-      const owner = requireOwner(req, res);
+      const owner = requireAdminPanel(req, res);
       if (!owner) return;
       req.__ownerUser = owner;
       next();
     },
     express.json({ limit: "10mb" }),
     async (req, res) => {
-      const owner = req.__ownerUser || requireOwner(req, res);
+      const owner = req.__ownerUser || requireAdminPanel(req, res);
       if (!owner) return;
+      const actorIsOwner = isOwnerUser(owner.userId);
       const body = req.body;
       if (!body || body.format !== "admluck-backup" || !body.stores || typeof body.stores !== "object" || Array.isArray(body.stores)) {
         res.status(400).json({ error: "Invalid backup file. Export a backup from the Owner Panel first." });
@@ -6610,7 +7172,7 @@ async function startServer() {
           userId: u.userId,
           username: u.username.trim().slice(0, 40),
           displayName: typeof u.displayName === "string" && u.displayName.trim() ? u.displayName.trim().slice(0, 40) : u.username.trim().slice(0, 40),
-          role: isOwnerUser(u.userId) ? "owner" : u.role === "mod" ? "mod" : "user",
+          role: isOwnerUser(u.userId) ? "owner" : u.role === "coowner" ? "coowner" : u.role === "mod" ? "mod" : "user",
           banned: Boolean(u.banned) && !isOwnerUser(u.userId),
           mutedUntil: !isOwnerUser(u.userId) && typeof u.mutedUntil === "number" ? u.mutedUntil : 0,
           inventory: dedupeInventoryItems((Array.isArray(u.inventory) ? u.inventory : []).filter((it) => it && it.catalogId !== "lucknotes")),
@@ -6618,20 +7180,31 @@ async function startServer() {
         };
       }
       if (!sanitizedUsers[String(owner.userId)]) {
-        sanitizedUsers[String(owner.userId)] = { ...owner, role: "owner", banned: false, mutedUntil: 0 };
+        sanitizedUsers[String(owner.userId)] = {
+          ...owner,
+          role: actorIsOwner ? "owner" : "coowner",
+          banned: false,
+          mutedUntil: 0
+        };
       }
       const preservedSessions = Object.fromEntries(sessionsStore.entries());
       const validMatches = Array.isArray(stores.matches) ? stores.matches.slice(-5e3) : Array.from(matchesStore.values());
       const validGiveaways = Array.isArray(stores.giveaways) ? stores.giveaways.slice(-2e3) : Array.from(giveawaysStore.values());
+      const validRains = Array.isArray(stores.rains) ? stores.rains.slice(-500) : Array.from(rainsStore.values());
       const validChat = Array.isArray(stores.chat) ? stores.chat.slice(-CHAT_HISTORY_LIMIT) : chatHistory.slice(-CHAT_HISTORY_LIMIT);
       const validAudit = Array.isArray(stores.audit) ? stores.audit.slice(0, AUDIT_HISTORY_LIMIT) : auditLogs.slice(0, AUDIT_HISTORY_LIMIT);
       const validJackpot = stores.jackpot && typeof stores.jackpot === "object" && !Array.isArray(stores.jackpot) ? stores.jackpot : { nextJackpotRoundId, current: currentJackpotRound, history: jackpotHistory.slice(0, JACKPOT_HISTORY_LIMIT) };
       const validBlackjack = stores.blackjack && typeof stores.blackjack === "object" && !Array.isArray(stores.blackjack) ? stores.blackjack : { nextBlackjackId, matches: Array.from(blackjackStore.values()).slice(0, 120) };
-      const validStats = stores.stats && typeof stores.stats === "object" && !Array.isArray(stores.stats) ? stores.stats : siteStats;
+      const rawStats = stores.stats && typeof stores.stats === "object" && !Array.isArray(stores.stats) ? stores.stats : siteStats;
+      const validStats = actorIsOwner ? rawStats : {
+        ...rawStats,
+        coinflipTax: getCoinflipTaxSettings()
+      };
       const validBotSettings = stores.botSettings && typeof stores.botSettings === "object" && !Array.isArray(stores.botSettings) ? stores.botSettings : botSettings;
       try {
         clearJackpotTimers();
         clearBlackjackTurnTimers();
+        clearRainTimers();
         for (const t of coinflipFinalizeTimers.values()) {
           clearTimeout(t);
         }
@@ -6640,6 +7213,7 @@ async function startServer() {
         writeJsonAtomic(SESSIONS_FILE, preservedSessions);
         writeJsonAtomic(MATCHES_FILE, validMatches);
         writeJsonAtomic(GIVEAWAYS_FILE, validGiveaways);
+        writeJsonAtomic(RAINS_FILE, validRains);
         writeJsonAtomic(JACKPOT_FILE, validJackpot);
         writeJsonAtomic(BLACKJACK_FILE, validBlackjack);
         writeJsonAtomic(CHAT_FILE, validChat);
@@ -6649,6 +7223,11 @@ async function startServer() {
         loadPersistentStores();
         loadBotSettings();
         syncUserInventoryValues();
+        for (const r of rainsStore.values()) {
+          if (r.status === "open") {
+            scheduleRainTimer(r);
+          }
+        }
         for (const key of REMOTE_STORE_KEYS) {
           const filePath = REMOTE_STORE_FILES[key];
           if (fs.existsSync(filePath)) {
@@ -6784,6 +7363,11 @@ async function startServer() {
     for (const g of giveawaysStore.values()) {
       if (g.status === "open") {
         scheduleGiveawayTimer(g);
+      }
+    }
+    for (const r of rainsStore.values()) {
+      if (r.status === "open") {
+        scheduleRainTimer(r);
       }
     }
     if (currentJackpotRound) {
