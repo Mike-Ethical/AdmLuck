@@ -118,6 +118,7 @@ const GIVEAWAYS_FILE = path.join(DATA_DIR, 'giveaways.json');
 const RAINS_FILE = path.join(DATA_DIR, 'rains.json');
 const JACKPOT_FILE = path.join(DATA_DIR, 'jackpot.json');
 const BLACKJACK_FILE = path.join(DATA_DIR, 'blackjack.json');
+const RPS_FILE = path.join(DATA_DIR, 'rps.json');
 const AUDIT_FILE = path.join(DATA_DIR, 'audit.json');
 const STATS_FILE = path.join(DATA_DIR, 'stats.json');
 const BOT_SETTINGS_FILE = path.join(DATA_DIR, 'bot-settings.json');
@@ -131,6 +132,7 @@ const REMOTE_STORE_FILES = {
   rains: RAINS_FILE,
   jackpot: JACKPOT_FILE,
   blackjack: BLACKJACK_FILE,
+  rps: RPS_FILE,
   audit: AUDIT_FILE,
   stats: STATS_FILE,
   botSettings: BOT_SETTINGS_FILE,
@@ -334,6 +336,10 @@ async function initPostgresPersistence(): Promise<void> {
         nextBlackjackId,
         matches: Array.from(blackjackStore.values()).sort((a, b) => b.id - a.id).slice(0, 120),
       });
+      queueRemoteSave('rps', {
+        nextRpsId,
+        matches: Array.from(rpsStore.values()).sort((a, b) => b.id - a.id).slice(0, 120),
+      });
       queueRemoteSave('audit', auditLogs.slice(0, AUDIT_HISTORY_LIMIT));
       queueRemoteSave('stats', siteStats);
       queueRemoteSave('botSettings', botSettings);
@@ -362,6 +368,10 @@ const BLACKJACK_START_DELAY_MS = 5 * 1000;
 const BLACKJACK_MIN_PLAYERS = 2;
 const BLACKJACK_MAX_PLAYERS = 2;
 const BLACKJACK_HISTORY_LIMIT = 40;
+const RPS_ROUND_TIMEOUT_MS = 15 * 1000;
+const RPS_REVEAL_MS = 2500;
+const RPS_TARGET_WINS = 2;
+const RPS_HISTORY_LIMIT = 40;
 const MAX_COINFLIP_ITEMS = 20;
 const MAX_COINFLIP_HARD_CAP = 500;
 const CHAT_HISTORY_LIMIT = 50;
@@ -595,6 +605,58 @@ interface BlackjackMatch {
   completedAt?: number;
 }
 
+type RpsMove = 'rock' | 'paper' | 'scissors';
+
+interface RpsSeat {
+  userId: number;
+  username: string;
+  avatarUrl: string;
+  item: InventoryItem;
+  items?: InventoryItem[];
+  value: number;
+  isHost: boolean;
+}
+
+interface RpsRoundEntry {
+  round: number;
+  hostMove: RpsMove;
+  joinerMove: RpsMove;
+  winner: 'host' | 'joiner' | 'tie';
+}
+
+interface RpsMatch {
+  id: number;
+  status: 'open' | 'choosing' | 'revealing' | 'completed' | 'cancelled';
+  minJoinValue: number;
+  maxJoinValue: number;
+  players: RpsSeat[];
+  hostId: number;
+  hostUsername: string;
+  hostAvatarUrl: string;
+  hostItem: InventoryItem;
+  hostValue: number;
+  joinerId?: number;
+  joinerUsername?: string;
+  joinerAvatarUrl?: string;
+  joinerItem?: InventoryItem;
+  joinerValue?: number;
+  currentRound: number;
+  hostWins: number;
+  joinerWins: number;
+  hostMove: RpsMove | null;
+  joinerMove: RpsMove | null;
+  roundEndsAt: number | null;
+  revealEndsAt: number | null;
+  roundHistory: RpsRoundEntry[];
+  lastRoundWinner: 'host' | 'joiner' | 'tie' | null;
+  winnerId?: number;
+  winnerUsername?: string;
+  resultText?: string;
+  createdAt: number;
+  startedAt?: number;
+  completedAt?: number;
+}
+
 interface ChatReplyPayload {
   id: string;
   userid: number;
@@ -682,6 +744,15 @@ function collectEscrowedItemIds(): Set<string> {
       }
     }
   }
+  for (const rps of rpsStore.values()) {
+    if (rps.status !== 'open' && rps.status !== 'choosing' && rps.status !== 'revealing') continue;
+    for (const seat of rps.players || []) {
+      const seatItems = Array.isArray(seat.items) && seat.items.length > 0 ? seat.items : (seat.item ? [seat.item] : []);
+      for (const it of seatItems) {
+        if (it && it.id) locked.add(it.id);
+      }
+    }
+  }
   for (const g of giveawaysStore.values()) {
     if (g.status !== 'open') continue;
     if (g.item && g.item.id) locked.add(g.item.id);
@@ -724,8 +795,11 @@ function awardItemsToUser(user: StoredUser, items: InventoryItem[]) {
 
 function resolveCatalogItemSnapshot(item: InventoryItem): InventoryItem {
   const match =
-    (item.catalogId ? petValuesByCatalogId.get(item.catalogId) : undefined) ||
-    petValuesByNameLower.get(item.name.toLowerCase());
+    (item.catalogId
+      ? petValuesByCatalogId.get(item.catalogId) || allSyncedPetValuesByCatalogId.get(item.catalogId)
+      : undefined) ||
+    petValuesByNameLower.get(item.name.toLowerCase()) ||
+    allSyncedPetValuesByNameLower.get(item.name.toLowerCase());
   if (match) {
     return {
       id: item.id,
@@ -762,6 +836,7 @@ interface SiteStats {
   leaderboardRewardsEndsAt?: number;
   valueUnit?: string;
   coinflipTax?: CoinflipTaxSettings;
+  minOneElve?: boolean;
 }
 
 const LEADERBOARD_REWARD_PERIOD_MS = 14 * 24 * 60 * 60 * 1000;
@@ -791,6 +866,9 @@ const socketTokenToSession = new Map<string, string>();
 const avatarImageCache = new Map<number, { body: Buffer; contentType: string; expiresAt: number }>();
 const chatHistory: ChatMessage[] = [];
 const auditLogs: AuditLogEntry[] = [];
+const allSyncedPetValues: AmvggPetValue[] = [];
+const allSyncedPetValuesByCatalogId = new Map<string, AmvggPetValue>();
+const allSyncedPetValuesByNameLower = new Map<string, AmvggPetValue>();
 const petValuesList: AmvggPetValue[] = [];
 const petValuesByCatalogId = new Map<string, AmvggPetValue>();
 const petValuesByNameLower = new Map<string, AmvggPetValue>();
@@ -886,13 +964,21 @@ function countUniqueJackpotPlayers(round: JackpotRound): number {
 
 function sanitizeJackpotRoundForClient(round: JackpotRound) {
   const revealSeed = round.status === 'spinning' || round.status === 'completed';
-  const uniquePlayers = countUniqueJackpotPlayers(round);
+  const visibleEntries = siteStats.minOneElve
+    ? round.entries.filter((e) => e && e.item && isItemVisibleUnderMinElve(e.item))
+    : round.entries;
+  const visibleTotalValue = siteStats.minOneElve
+    ? roundValue(visibleEntries.reduce((sum, e) => sum + (Number(e.value) || 0), 0))
+    : round.totalValue;
+  const uniqueIds = new Set<number>();
+  for (const e of visibleEntries) uniqueIds.add(e.userId);
+  const uniquePlayers = siteStats.minOneElve ? uniqueIds.size : countUniqueJackpotPlayers(round);
   return {
     id: round.id,
     status: round.status,
-    entries: round.entries,
+    entries: visibleEntries,
     uniquePlayers,
-    totalValue: round.totalValue,
+    totalValue: visibleTotalValue,
     createdAt: round.createdAt,
     countdownEndsAt: round.countdownEndsAt,
     spinningStartedAt: round.spinningStartedAt,
@@ -932,6 +1018,12 @@ let nextBlackjackId = 1;
 const blackjackTurnTimers = new Map<number, NodeJS.Timeout>();
 const blackjackStartTimers = new Map<number, NodeJS.Timeout>();
 const blackjackBotTimers = new Map<number, NodeJS.Timeout>();
+
+const rpsStore = new Map<number, RpsMatch>();
+let nextRpsId = 1;
+const rpsRoundTimers = new Map<number, NodeJS.Timeout>();
+const rpsRevealTimers = new Map<number, NodeJS.Timeout>();
+const rpsBotTimers = new Map<number, NodeJS.Timeout>();
 
 function createShuffledDeck(): PlayingCard[] {
   const suits: CardSuit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
@@ -1151,17 +1243,27 @@ function sanitizeBlackjackForClient(m: BlackjackMatch) {
 
 function listBlackjackForClient() {
   const all = Array.from(blackjackStore.values()).filter((m) => m.status !== 'cancelled');
+  const isVisibleBj = (m: BlackjackMatch) => {
+    if (!siteStats.minOneElve) return true;
+    if (m.status === 'playing' || m.status === 'starting') return true;
+    for (const seat of m.players) {
+      for (const it of getSeatItems(seat)) {
+        if (!isItemVisibleUnderMinElve(it)) return false;
+      }
+    }
+    return true;
+  };
   const statusRank = (s: BlackjackMatch['status']) =>
     s === 'playing' ? 0 : s === 'starting' ? 1 : s === 'open' ? 2 : 3;
   const active = all
-    .filter((m) => m.status === 'playing' || m.status === 'starting' || m.status === 'open')
+    .filter((m) => (m.status === 'playing' || m.status === 'starting' || m.status === 'open') && isVisibleBj(m))
     .sort((a, b) => {
       const dr = statusRank(a.status) - statusRank(b.status);
       if (dr !== 0) return dr;
       return b.createdAt - a.createdAt;
     });
   const recent = all
-    .filter((m) => m.status === 'completed')
+    .filter((m) => m.status === 'completed' && isVisibleBj(m))
     .sort((a, b) => (b.completedAt || b.createdAt) - (a.completedAt || a.createdAt))
     .slice(0, BLACKJACK_HISTORY_LIMIT);
   return [...active, ...recent].map(sanitizeBlackjackForClient);
@@ -1196,6 +1298,119 @@ function clearBlackjackTurnTimers() {
     clearTimeout(t);
   }
   blackjackBotTimers.clear();
+}
+
+function getRpsSeatItems(seat: RpsSeat): InventoryItem[] {
+  if (Array.isArray(seat.items) && seat.items.length > 0) return seat.items;
+  return seat.item ? [seat.item] : [];
+}
+
+function sanitizeRpsForClient(m: RpsMatch, viewerUserId?: number) {
+  const potValue = roundValue(m.players.reduce((sum, p) => sum + (Number(p.value) || 0), 0));
+  const revealMoves = m.status === 'revealing' || m.status === 'completed';
+  const safeHostMove = revealMoves || (viewerUserId !== undefined && viewerUserId === m.hostId) ? m.hostMove : null;
+  const safeJoinerMove = revealMoves || (viewerUserId !== undefined && viewerUserId === m.joinerId) ? m.joinerMove : null;
+
+  return {
+    id: m.id,
+    status: m.status,
+    minJoinValue: m.minJoinValue,
+    maxJoinValue: m.maxJoinValue,
+    players: m.players.map((p) => {
+      const seatItems = getRpsSeatItems(p);
+      return {
+        userId: p.userId,
+        username: p.username,
+        avatarUrl: p.avatarUrl,
+        item: seatItems[0] || p.item,
+        items: seatItems,
+        value: p.value,
+        isHost: p.isHost,
+      };
+    }),
+    hostId: m.hostId,
+    hostUsername: m.hostUsername,
+    hostAvatarUrl: m.hostAvatarUrl,
+    hostItem: m.hostItem,
+    hostValue: m.hostValue,
+    joinerId: m.joinerId,
+    joinerUsername: m.joinerUsername,
+    joinerAvatarUrl: m.joinerAvatarUrl,
+    joinerItem: m.joinerItem,
+    joinerValue: m.joinerValue,
+    currentRound: m.currentRound,
+    targetWins: RPS_TARGET_WINS,
+    hostWins: m.hostWins,
+    joinerWins: m.joinerWins,
+    hostLocked: Boolean(m.hostMove),
+    joinerLocked: Boolean(m.joinerMove),
+    hostMove: safeHostMove,
+    joinerMove: safeJoinerMove,
+    roundEndsAt: m.roundEndsAt,
+    revealEndsAt: m.revealEndsAt,
+    roundHistory: Array.isArray(m.roundHistory) ? m.roundHistory : [],
+    lastRoundWinner: m.lastRoundWinner,
+    winnerId: m.winnerId,
+    winnerUsername: m.winnerUsername,
+    resultText: m.resultText,
+    createdAt: m.createdAt,
+    startedAt: m.startedAt,
+    completedAt: m.completedAt,
+    potValue,
+  };
+}
+
+function listRpsForClient(viewerUserId?: number) {
+  const all = Array.from(rpsStore.values()).filter((m) => m.status !== 'cancelled');
+  const isVisibleRps = (m: RpsMatch) => {
+    if (!siteStats.minOneElve) return true;
+    if (m.status === 'choosing' || m.status === 'revealing') return true;
+    for (const seat of m.players) {
+      for (const it of getRpsSeatItems(seat)) {
+        if (!isItemVisibleUnderMinElve(it)) return false;
+      }
+    }
+    return true;
+  };
+  const statusRank = (s: RpsMatch['status']) =>
+    s === 'choosing' ? 0 : s === 'revealing' ? 1 : s === 'open' ? 2 : 3;
+  const active = all
+    .filter((m) => (m.status === 'choosing' || m.status === 'revealing' || m.status === 'open') && isVisibleRps(m))
+    .sort((a, b) => {
+      const dr = statusRank(a.status) - statusRank(b.status);
+      if (dr !== 0) return dr;
+      return b.createdAt - a.createdAt;
+    });
+  const recent = all
+    .filter((m) => m.status === 'completed' && isVisibleRps(m))
+    .sort((a, b) => (b.completedAt || b.createdAt) - (a.completedAt || a.createdAt))
+    .slice(0, RPS_HISTORY_LIMIT);
+  return [...active, ...recent].map((m) => sanitizeRpsForClient(m, viewerUserId));
+}
+
+function persistRps() {
+  const keep = Array.from(rpsStore.values())
+    .sort((a, b) => b.id - a.id)
+    .slice(0, 120);
+  const payload = {
+    nextRpsId,
+    matches: keep,
+  };
+  try {
+    writeJsonAtomic(RPS_FILE, payload);
+  } catch (err) {
+    console.error('Failed to persist RPS store:', err);
+  }
+  queueRemoteSave('rps', payload);
+}
+
+function clearAllRpsTimers() {
+  for (const t of rpsRoundTimers.values()) clearTimeout(t);
+  rpsRoundTimers.clear();
+  for (const t of rpsRevealTimers.values()) clearTimeout(t);
+  rpsRevealTimers.clear();
+  for (const t of rpsBotTimers.values()) clearTimeout(t);
+  rpsBotTimers.clear();
 }
 
 function createDefaultCoinflipTaxSettings(): CoinflipTaxSettings {
@@ -1263,7 +1478,19 @@ const siteStats: SiteStats = {
   leaderboardRewardsEndsAt: Date.now() + LEADERBOARD_REWARD_PERIOD_MS,
   valueUnit: AMVGG_VALUES_UNIT,
   coinflipTax: createDefaultCoinflipTaxSettings(),
+  minOneElve: false,
 };
+
+function getMinElveThreshold(): number {
+  return siteStats.minOneElve ? VALUE_SCALE_MULTIPLIER : 1;
+}
+
+function isItemVisibleUnderMinElve(item: { value?: unknown } | null | undefined): boolean {
+  if (!siteStats.minOneElve) return true;
+  if (!item) return false;
+  const val = Number(item.value);
+  return Number.isFinite(val) && val >= VALUE_SCALE_MULTIPLIER;
+}
 const rateLimits = new Map<string, { count: number; resetAt: number }>();
 const lastTipAtByUser = new Map<number, number>();
 const TIP_COOLDOWN_MS = 3000;
@@ -1413,6 +1640,8 @@ function loadPersistentStores() {
   currentJackpotRound = null;
   nextBlackjackId = 1;
   blackjackStore.clear();
+  nextRpsId = 1;
+  rpsStore.clear();
   auditLogs.length = 0;
 
   try {
@@ -1657,6 +1886,32 @@ function loadPersistentStores() {
     console.error('Failed to load blackjack store:', err);
   }
   try {
+    if (fs.existsSync(RPS_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(RPS_FILE, 'utf-8')) as {
+        nextRpsId?: number;
+        matches?: RpsMatch[];
+      };
+      if (typeof raw.nextRpsId === 'number' && raw.nextRpsId >= 1) {
+        nextRpsId = Math.floor(raw.nextRpsId);
+      }
+      if (Array.isArray(raw.matches)) {
+        for (const m of raw.matches) {
+          if (m && typeof m.id === 'number' && typeof m.hostId === 'number' && Array.isArray(m.players)) {
+            m.players = m.players.map((p) => {
+              const filtered = getRpsSeatItems(p).filter((it) => it && it.catalogId !== 'lucknotes');
+              return { ...p, items: filtered, item: filtered[0] || p.item };
+            });
+            m.roundHistory = Array.isArray(m.roundHistory) ? m.roundHistory : [];
+            rpsStore.set(m.id, m);
+            if (m.id >= nextRpsId) nextRpsId = m.id + 1;
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Failed to load RPS store:', err);
+  }
+  try {
     if (fs.existsSync(AUDIT_FILE)) {
       const raw = JSON.parse(fs.readFileSync(AUDIT_FILE, 'utf-8')) as AuditLogEntry[];
       if (Array.isArray(raw)) {
@@ -1684,6 +1939,7 @@ function loadPersistentStores() {
       } else {
         siteStats.coinflipTax = createDefaultCoinflipTaxSettings();
       }
+      siteStats.minOneElve = Boolean(raw.minOneElve);
       if (raw.valueUnit !== AMVGG_VALUES_UNIT) {
         const unitDelta =
           raw.valueUnit === 'ridePotionX100V5'
@@ -1733,6 +1989,7 @@ function loadPersistentStores() {
     } else {
       siteStats.valueUnit = AMVGG_VALUES_UNIT;
       siteStats.coinflipTax = createDefaultCoinflipTaxSettings();
+      siteStats.minOneElve = Boolean(siteStats.minOneElve);
       siteStats.leaderboardRewardsEndsAt = Date.now() + LEADERBOARD_REWARD_PERIOD_MS;
       // Seed site stats & user leaderboard totals from currently persisted completed matches if stats.json doesn't exist yet
       let completedCount = 0;
@@ -1776,6 +2033,7 @@ function loadPersistentStores() {
   } catch (err) {
     console.error('Failed to load site stats:', err);
   }
+  rebuildFilteredValuesCache();
 }
 
 function ensureLeaderboardRewardCycle(): number {
@@ -1960,12 +2218,53 @@ function deriveBaseNameFromItemName(name: string): string {
   return name.replace(/^(?:Mega|Neon)\s+(?:Fly\s+)?(?:Ride\s+)?|^(?:Fly\s+)?(?:Ride\s+)/i, '').trim() || name;
 }
 
-function setPetValuesCache(items: AmvggPetValue[]) {
+function rebuildFilteredValuesCache() {
   petValuesList.length = 0;
   petValuesByCatalogId.clear();
   petValuesByNameLower.clear();
   petBaseGroupsList.length = 0;
   petBaseGroupsById.clear();
+  const minThreshold = getMinElveThreshold();
+  for (const normalized of allSyncedPetValues) {
+    if (normalized.value < minThreshold) continue;
+    petValuesList.push(normalized);
+    petValuesByCatalogId.set(normalized.catalogId, normalized);
+    petValuesByNameLower.set(normalized.name.toLowerCase(), normalized);
+
+    const parts = normalized.catalogId.split(':');
+    const inferredBaseId = normalized.baseId || parts[0] || normalized.catalogId;
+    const baseName = (normalized.baseName || deriveBaseNameFromItemName(normalized.name)).trim();
+    const rawVar = (normalized.variant || parts[1] || 'fr') as PetVariantCode;
+    const variantCode: PetVariantCode = VALID_VARIANT_CODES.has(rawVar) ? rawVar : 'fr';
+
+    let group = petBaseGroupsById.get(inferredBaseId);
+    if (!group) {
+      group = {
+        baseId: inferredBaseId,
+        name: baseName,
+        category: normalized.category || 'pet',
+        imageUrl: normalized.imageUrl,
+        maxValue: normalized.value,
+        variants: {},
+      };
+      petBaseGroupsById.set(inferredBaseId, group);
+      petBaseGroupsList.push(group);
+    }
+    if (normalized.value > group.maxValue) {
+      group.maxValue = normalized.value;
+    }
+    group.variants[variantCode] = {
+      catalogId: normalized.catalogId,
+      name: normalized.name,
+      value: normalized.value,
+    };
+  }
+}
+
+function setPetValuesCache(items: AmvggPetValue[]) {
+  allSyncedPetValues.length = 0;
+  allSyncedPetValuesByCatalogId.clear();
+  allSyncedPetValuesByNameLower.clear();
   for (const item of items) {
     if (
       item &&
@@ -1994,33 +2293,12 @@ function setPetValuesCache(items: AmvggPetValue[]) {
         value: Math.round(item.value),
         imageUrl: item.imageUrl,
       };
-      petValuesList.push(normalized);
-      petValuesByCatalogId.set(normalized.catalogId, normalized);
-      petValuesByNameLower.set(normalized.name.toLowerCase(), normalized);
-
-      let group = petBaseGroupsById.get(inferredBaseId);
-      if (!group) {
-        group = {
-          baseId: inferredBaseId,
-          name: baseName,
-          category,
-          imageUrl: normalized.imageUrl,
-          maxValue: normalized.value,
-          variants: {},
-        };
-        petBaseGroupsById.set(inferredBaseId, group);
-        petBaseGroupsList.push(group);
-      }
-      if (normalized.value > group.maxValue) {
-        group.maxValue = normalized.value;
-      }
-      group.variants[variantCode] = {
-        catalogId: normalized.catalogId,
-        name: normalized.name,
-        value: normalized.value,
-      };
+      allSyncedPetValues.push(normalized);
+      allSyncedPetValuesByCatalogId.set(normalized.catalogId, normalized);
+      allSyncedPetValuesByNameLower.set(normalized.name.toLowerCase(), normalized);
     }
   }
+  rebuildFilteredValuesCache();
 }
 
 function buildAmvggImageUrl(petName: string): string {
@@ -2033,7 +2311,7 @@ function persistValues() {
     writeJsonAtomic(VALUES_FILE, {
       unit: AMVGG_VALUES_UNIT,
       syncedAt: lastValuesSyncedAt,
-      items: petValuesList,
+      items: allSyncedPetValues.length > 0 ? allSyncedPetValues : petValuesList,
     });
   } catch (err) {
     console.error('Failed to persist values cache:', err);
@@ -2575,14 +2853,17 @@ async function syncAmvggValues(force = false): Promise<AmvggPetValue[]> {
 }
 
 function syncUserInventoryValues() {
-  if (petValuesList.length === 0) return;
+  if (allSyncedPetValues.length === 0 && petValuesList.length === 0) return;
   let updatedUsers = false;
   for (const user of usersStore.values()) {
     let userChanged = false;
     user.inventory = user.inventory.map((item) => {
       const catalogMatch =
-        (item.catalogId ? petValuesByCatalogId.get(item.catalogId) : undefined) ||
-        petValuesByNameLower.get(item.name.toLowerCase());
+        (item.catalogId
+          ? petValuesByCatalogId.get(item.catalogId) || allSyncedPetValuesByCatalogId.get(item.catalogId)
+          : undefined) ||
+        petValuesByNameLower.get(item.name.toLowerCase()) ||
+        allSyncedPetValuesByNameLower.get(item.name.toLowerCase());
       if (catalogMatch && (item.value !== catalogMatch.value || item.imageUrl !== catalogMatch.imageUrl)) {
         userChanged = true;
         return {
@@ -2735,6 +3016,52 @@ function syncUserInventoryValues() {
   }
   if (updatedBj) {
     persistBlackjack();
+  }
+
+  let updatedRps = false;
+  for (const rps of rpsStore.values()) {
+    if (rps.status !== 'open') continue;
+    let changed = false;
+    for (const seat of rps.players) {
+      const seatItems = getRpsSeatItems(seat).map((item) => {
+        const catalogMatch =
+          (item.catalogId ? petValuesByCatalogId.get(item.catalogId) : undefined) ||
+          petValuesByNameLower.get(item.name.toLowerCase());
+        if (catalogMatch && (item.value !== catalogMatch.value || item.imageUrl !== catalogMatch.imageUrl)) {
+          changed = true;
+          return {
+            ...item,
+            catalogId: catalogMatch.catalogId,
+            name: catalogMatch.name,
+            value: catalogMatch.value,
+            imageUrl: catalogMatch.imageUrl,
+          };
+        }
+        return item;
+      });
+      seat.items = seatItems;
+      seat.item = seatItems[0] || seat.item;
+      const seatVal = roundValue(seatItems.reduce((sum, it) => sum + (Number(it?.value) || 0), 0));
+      if (seatVal !== seat.value) {
+        seat.value = seatVal;
+        changed = true;
+      }
+    }
+    if (changed) {
+      const hostSeat = rps.players[0];
+      if (hostSeat) {
+        rps.hostItem = hostSeat.item;
+        rps.hostValue = hostSeat.value;
+      }
+      const { minJoinValue, maxJoinValue } = computeFairJoinRange(rps.hostValue);
+      rps.minJoinValue = minJoinValue;
+      rps.maxJoinValue = maxJoinValue;
+      rpsStore.set(rps.id, rps);
+      updatedRps = true;
+    }
+  }
+  if (updatedRps) {
+    persistRps();
   }
 }
 
@@ -3125,8 +3452,8 @@ function extractProfitTrajectory(user: StoredUser): Array<{ label: string; profi
   for (const entry of chronological) {
     const text = entry.text || '';
     let delta = 0;
-    const winMatch = text.match(/Won (?:coinflip|jackpot|blackjack)\s*\(\+([0-9.,]+)\s*(?:Value|Val)/i);
-    const lossMatch = text.match(/Lost (?:coinflip|jackpot|blackjack)\s*\(-([0-9.,]+)\s*(?:Value|Val)/i);
+    const winMatch = text.match(/Won (?:coinflip|jackpot|blackjack|rps)\s*\(\+([0-9.,]+)\s*(?:Value|Val)/i);
+    const lossMatch = text.match(/Lost (?:coinflip|jackpot|blackjack|rps)\s*\(-([0-9.,]+)\s*(?:Value|Val)/i);
     if (winMatch) {
       delta = Number(winMatch[1].replace(/,/g, '')) || 0;
     } else if (lossMatch) {
@@ -3190,7 +3517,7 @@ function sanitizeUser(user: StoredUser) {
     totalWagered: roundValue(Number(user.totalWagered) || 0),
     lastDepositAt: typeof user.lastDepositAt === 'number' && user.lastDepositAt > 0 ? user.lastDepositAt : 0,
     profitHistory: extractProfitTrajectory(user),
-    inventory: user.inventory,
+    inventory: (user.inventory || []).filter(isItemVisibleUnderMinElve),
     history: user.history,
   };
 }
@@ -4058,7 +4385,10 @@ async function startServer() {
   app.get('/api/stats', (_req: Request, res: Response) => {
     let openMatches = 0;
     for (const m of matchesStore.values()) {
-      if (m.status === 'open') openMatches += 1;
+      if (m.status === 'open') {
+        if (siteStats.minOneElve && (m.starterItems || []).some((it) => !isItemVisibleUnderMinElve(it))) continue;
+        openMatches += 1;
+      }
     }
     res.status(200).json({
       totalMatches: siteStats.totalMatches,
@@ -4066,6 +4396,7 @@ async function startServer() {
       registeredPlayers: usersStore.size,
       openMatches,
       onlinePlayers: getOnlineCount(),
+      minOneElve: Boolean(siteStats.minOneElve),
     });
   });
 
@@ -4105,6 +4436,7 @@ async function startServer() {
       totalPets: petBaseGroupsList.length,
       totalPetWears,
       valueScale: VALUE_SCALE_MULTIPLIER,
+      minOneElve: Boolean(siteStats.minOneElve),
       syncedAt: lastValuesSyncedAt,
     });
   });
@@ -4284,8 +4616,15 @@ async function startServer() {
 
   app.get('/api/matches', (req: Request, res: Response) => {
     const authUser = getAuthenticatedUserFromRequest(req);
+    const isMatchVisibleUnderMinElve = (m: StoredMatch): boolean => {
+      if (!siteStats.minOneElve) return true;
+      if (m.status === 'flipping') return true;
+      const items = [...(m.starterItems || []), ...(m.playerItems || [])];
+      return items.every(isItemVisibleUnderMinElve);
+    };
+
     const activeMatches = Array.from(matchesStore.values())
-      .filter((m) => m.status === 'open' || m.status === 'flipping')
+      .filter((m) => (m.status === 'open' || m.status === 'flipping') && isMatchVisibleUnderMinElve(m))
       .sort((a, b) => {
         if (a.status !== b.status) return a.status === 'flipping' ? -1 : 1;
         return b.createdAt - a.createdAt;
@@ -4296,7 +4635,8 @@ async function startServer() {
           .filter(
             (m) =>
               m.status === 'completed' &&
-              (m.starterId === authUser.userId || m.playerId === authUser.userId)
+              (m.starterId === authUser.userId || m.playerId === authUser.userId) &&
+              isMatchVisibleUnderMinElve(m)
           )
           .sort((a, b) => (b.completedAt || b.createdAt) - (a.completedAt || a.createdAt) || b.id - a.id)
       : [];
@@ -4310,7 +4650,11 @@ async function startServer() {
 
   app.get('/api/matches/history', (_req: Request, res: Response) => {
     const ended = Array.from(matchesStore.values())
-      .filter((m) => m.status === 'completed')
+      .filter((m) => {
+        if (m.status !== 'completed') return false;
+        if (!siteStats.minOneElve) return true;
+        return [...(m.starterItems || []), ...(m.playerItems || [])].every(isItemVisibleUnderMinElve);
+      })
       .sort((a, b) => (b.completedAt || b.createdAt) - (a.completedAt || a.createdAt) || b.id - a.id)
       .map(sanitizeMatchForClient);
 
@@ -4379,14 +4723,6 @@ async function startServer() {
         return { error: 'Account unavailable.', status: 403 as const };
       }
 
-      const activeOpenCount = countUserOpenMatches(freshUser.userId);
-      if (activeOpenCount >= MAX_OPEN_MATCHES_PER_USER) {
-        return {
-          error: `You can only have ${MAX_OPEN_MATCHES_PER_USER} open coinflips at a time. Cancel or wait for one to finish first.`,
-          status: 400 as const,
-        };
-      }
-
       const escrowedIds = collectEscrowedItemIds();
       const selectedItems: InventoryItem[] = [];
       const remainingItems: InventoryItem[] = [];
@@ -4411,6 +4747,10 @@ async function startServer() {
           `Requested ${requestedIds.size} items, matched ${selectedItems.length}`
         );
         return { error: 'One or more selected items are no longer in your inventory.', status: 400 as const };
+      }
+
+      if (selectedItems.some((item) => !isItemVisibleUnderMinElve(item))) {
+        return { error: 'Min 1 Elve mode is enabled. Items below 1 Elve cannot be wagered.', status: 400 as const };
       }
 
       const starterValue = Math.max(0, roundValue(selectedItems.reduce((sum, item) => sum + Math.max(0, roundValue(item.value)), 0)));
@@ -4895,6 +5235,13 @@ async function startServer() {
           return { error: 'One or more selected items are no longer in your inventory.', status: 400 as const };
         }
 
+        if (selectedItems.some((item) => !isItemVisibleUnderMinElve(item))) {
+          return { error: 'Min 1 Elve mode is enabled. Items below 1 Elve cannot be wagered.', status: 400 as const };
+        }
+        if (siteStats.minOneElve && (match.starterItems || []).some((item) => !isItemVisibleUnderMinElve(item))) {
+          return { error: 'Min 1 Elve mode is enabled. Matches with items below 1 Elve are currently hidden.', status: 400 as const };
+        }
+
         const playerValue = Math.max(0, roundValue(selectedItems.reduce((sum, item) => sum + Math.max(0, roundValue(item.value)), 0)));
         const fairRange = computeFairJoinRange(match.starterValue);
         match.minJoinValue = fairRange.minJoinValue;
@@ -5208,7 +5555,7 @@ async function startServer() {
 
   app.get('/api/giveaways', (_req: Request, res: Response) => {
     const openGiveaways = Array.from(giveawaysStore.values())
-      .filter((g) => g.status === 'open')
+      .filter((g) => g.status === 'open' && isItemVisibleUnderMinElve(g.item))
       .sort((a, b) => b.createdAt - a.createdAt)
       .map(sanitizeGiveawayForClient);
     res.status(200).json({ giveaways: openGiveaways });
@@ -5216,13 +5563,18 @@ async function startServer() {
 
   // --- Pet Rain System (Owner & Co-Owner Panel) ---
   function sanitizeRainForClient(r: StoredRain): ChatRainPayload {
+    const rawItems = Array.isArray(r.items) ? r.items : [];
+    const visibleItems = siteStats.minOneElve ? rawItems.filter(isItemVisibleUnderMinElve) : rawItems;
+    const totalValue = siteStats.minOneElve
+      ? roundValue(visibleItems.reduce((sum, it) => sum + (Number(it.value) || 0), 0))
+      : roundValue(Number(r.totalValue) || 0);
     return {
       id: r.id,
       starterId: r.starterId,
       starterUsername: r.starterUsername,
       starterAvatarUrl: r.starterAvatarUrl,
-      items: Array.isArray(r.items) ? r.items : [],
-      totalValue: roundValue(Number(r.totalValue) || 0),
+      items: visibleItems,
+      totalValue,
       requireDeposit3Days: Boolean(r.requireDeposit3Days),
       participantIds: (r.participants || []).map((p) => p.userId),
       participantsCount: (r.participants || []).length,
@@ -5456,7 +5808,8 @@ async function startServer() {
     const openRains = Array.from(rainsStore.values())
       .filter((r) => r.status === 'open')
       .sort((a, b) => b.createdAt - a.createdAt)
-      .map(sanitizeRainForClient);
+      .map(sanitizeRainForClient)
+      .filter((r) => !siteStats.minOneElve || r.items.length > 0);
     res.status(200).json({ rains: openRains });
   });
 
@@ -5772,6 +6125,11 @@ async function startServer() {
         freshUser.inventory.unshift(rawItem);
         freshUser.inventory = dedupeInventoryItems(freshUser.inventory);
         return { error: 'Only pets with value greater than 0 can enter Jackpot.', status: 400 as const };
+      }
+      if (!isItemVisibleUnderMinElve(resolvedItem)) {
+        freshUser.inventory.unshift(rawItem);
+        freshUser.inventory = dedupeInventoryItems(freshUser.inventory);
+        return { error: 'Min 1 Elve mode is enabled. Items below 1 Elve cannot enter Jackpot.', status: 400 as const };
       }
 
       const existingEntry = round.entries.find((e) => e.userId === freshUser.userId);
@@ -6322,6 +6680,9 @@ async function startServer() {
       if (selectedItems.length !== requestedIds.size) {
         return { error: 'One or more selected pets are no longer in your inventory.', status: 400 as const };
       }
+      if (selectedItems.some((item) => !isItemVisibleUnderMinElve(item))) {
+        return { error: 'Min 1 Elve mode is enabled. Items below 1 Elve cannot be wagered.', status: 400 as const };
+      }
       const val = roundValue(selectedItems.reduce((sum, item) => sum + Math.max(0, roundValue(item.value)), 0));
       if (val < 1) {
         return { error: 'Total wager value must be at least 1.', status: 400 as const };
@@ -6508,6 +6869,9 @@ async function startServer() {
       }
       if (selectedItems.length !== requestedIds.size) {
         return { error: 'One or more selected pets are no longer in your inventory.', status: 400 as const };
+      }
+      if (selectedItems.some((item) => !isItemVisibleUnderMinElve(item))) {
+        return { error: 'Min 1 Elve mode is enabled. Items below 1 Elve cannot be wagered.', status: 400 as const };
       }
       const val = roundValue(selectedItems.reduce((sum, item) => sum + Math.max(0, roundValue(item.value)), 0));
       const { minJoinValue, maxJoinValue } = computeFairJoinRange(m.hostValue);
@@ -6746,6 +7110,714 @@ async function startServer() {
     res.status(200).json({ status: 'ok', match: safeMatch });
   });
 
+  // --- Watchable 1v1 PvP Rock Paper Scissors Game Mode (Best of 3 / First to 2) ---
+  function clearRpsMatchTimers(matchId: number) {
+    const rt = rpsRoundTimers.get(matchId);
+    if (rt) {
+      clearTimeout(rt);
+      rpsRoundTimers.delete(matchId);
+    }
+    const rev = rpsRevealTimers.get(matchId);
+    if (rev) {
+      clearTimeout(rev);
+      rpsRevealTimers.delete(matchId);
+    }
+    const bt = rpsBotTimers.get(matchId);
+    if (bt) {
+      clearTimeout(bt);
+      rpsBotTimers.delete(matchId);
+    }
+  }
+
+  function randomRpsMove(): RpsMove {
+    const choices: RpsMove[] = ['rock', 'paper', 'scissors'];
+    return choices[crypto.randomInt(3)];
+  }
+
+  function resolveRpsRoundOutcome(hostMove: RpsMove, joinerMove: RpsMove): 'host' | 'joiner' | 'tie' {
+    if (hostMove === joinerMove) return 'tie';
+    if (
+      (hostMove === 'rock' && joinerMove === 'scissors') ||
+      (hostMove === 'paper' && joinerMove === 'rock') ||
+      (hostMove === 'scissors' && joinerMove === 'paper')
+    ) {
+      return 'host';
+    }
+    return 'joiner';
+  }
+
+  function isUserInActiveRps(userId: number): boolean {
+    for (const r of rpsStore.values()) {
+      if (r.status === 'choosing' || r.status === 'revealing') {
+        if (r.players.some((p) => p.userId === userId)) return true;
+      }
+    }
+    return false;
+  }
+
+  function settleRpsMatchLocked(m: RpsMatch) {
+    const now = Date.now();
+    const timeLabel = new Date(now).toISOString().slice(0, 16).replace('T', ' ');
+    const potVal = roundValue(m.players.reduce((sum, p) => sum + (Number(p.value) || 0), 0));
+    const allItems: InventoryItem[] = m.players.flatMap((p) => getRpsSeatItems(p));
+    const winnerSeat = m.hostWins >= RPS_TARGET_WINS ? m.players[0] : m.players[1];
+
+    m.status = 'completed';
+    m.roundEndsAt = null;
+    m.revealEndsAt = null;
+    m.completedAt = now;
+
+    if (winnerSeat) {
+      m.winnerId = winnerSeat.userId;
+      m.winnerUsername = winnerSeat.username;
+      m.resultText = `${winnerSeat.username} won ${m.hostWins} - ${m.joinerWins}!`;
+
+      const { winnerItems, taxedItem } = applyFlipTax(allItems, winnerSeat.userId);
+      if (taxedItem && winnerSeat.userId > 0) {
+        creditTaxToOwner(taxedItem, now);
+      }
+      const winnerPayoutValue = roundValue(winnerItems.reduce((sum, item) => sum + item.value, 0));
+
+      for (const seat of m.players) {
+        const u = usersStore.get(seat.userId);
+        if (!u) continue;
+        if (seat.userId === winnerSeat.userId) {
+          const gain = roundValue(Math.max(0, winnerPayoutValue - seat.value));
+          awardItemsToUser(u, winnerItems);
+          u.wins = (u.wins || 0) + 1;
+          u.matchesPlayed = (u.matchesPlayed || 0) + 1;
+          u.totalWagered = roundValue((u.totalWagered || 0) + seat.value);
+          u.profit = roundValue((u.profit || 0) + gain);
+          u.history.unshift({ timestamp: timeLabel, text: `Won RPS #${m.id} (+${gain} Val)` });
+        } else {
+          u.matchesPlayed = (u.matchesPlayed || 0) + 1;
+          u.totalWagered = roundValue((u.totalWagered || 0) + seat.value);
+          u.profit = roundValue((u.profit || 0) - seat.value);
+          u.history.unshift({ timestamp: timeLabel, text: `Lost RPS #${m.id} (-${seat.value} Val)` });
+        }
+        u.history = u.history.slice(0, 50);
+        u.updatedAt = now;
+        usersStore.set(u.userId, u);
+      }
+    }
+
+    siteStats.totalMatches += 1;
+    siteStats.totalValueFlipped = roundValue(siteStats.totalValueFlipped + potVal);
+    persistUsers();
+    persistStats();
+    rpsStore.set(m.id, m);
+    persistRps();
+    clearRpsMatchTimers(m.id);
+    recordAudit('match', m.winnerId || 0, m.winnerUsername || 'RPS', `RPS #${m.id} ended`, m.resultText || '');
+  }
+
+  function resolveRpsRoundLocked(m: RpsMatch) {
+    const hostMove = m.hostMove || randomRpsMove();
+    const joinerMove = m.joinerMove || randomRpsMove();
+    m.hostMove = hostMove;
+    m.joinerMove = joinerMove;
+
+    const winner = resolveRpsRoundOutcome(hostMove, joinerMove);
+    if (winner === 'host') m.hostWins += 1;
+    else if (winner === 'joiner') m.joinerWins += 1;
+
+    m.lastRoundWinner = winner;
+    m.roundHistory = [
+      ...(Array.isArray(m.roundHistory) ? m.roundHistory : []),
+      { round: m.currentRound, hostMove, joinerMove, winner },
+    ].slice(-15);
+
+    m.status = 'revealing';
+    m.roundEndsAt = null;
+    m.revealEndsAt = Date.now() + RPS_REVEAL_MS;
+    clearRpsMatchTimers(m.id);
+    rpsStore.set(m.id, m);
+    persistRps();
+  }
+
+  function scheduleRpsRoundTimer(m: RpsMatch) {
+    const rt = rpsRoundTimers.get(m.id);
+    if (rt) {
+      clearTimeout(rt);
+      rpsRoundTimers.delete(m.id);
+    }
+    const bt = rpsBotTimers.get(m.id);
+    if (bt) {
+      clearTimeout(bt);
+      rpsBotTimers.delete(m.id);
+    }
+    if (m.status !== 'choosing' || !m.roundEndsAt) return;
+
+    const joinerSeat = m.players[1];
+    if (joinerSeat && joinerSeat.userId < 0 && !m.joinerMove) {
+      const botDelay = crypto.randomInt(650, 1550);
+      const bTimer = setTimeout(() => {
+        void performRpsBotMove(m.id);
+      }, botDelay);
+      rpsBotTimers.set(m.id, bTimer);
+    }
+
+    const delay = Math.max(0, m.roundEndsAt - Date.now());
+    const timer = setTimeout(() => {
+      void forceResolveRpsRound(m.id);
+    }, delay);
+    rpsRoundTimers.set(m.id, timer);
+  }
+
+  function scheduleRpsRevealTimer(m: RpsMatch) {
+    const rev = rpsRevealTimers.get(m.id);
+    if (rev) {
+      clearTimeout(rev);
+      rpsRevealTimers.delete(m.id);
+    }
+    if (m.status !== 'revealing' || !m.revealEndsAt) return;
+    const delay = Math.max(0, m.revealEndsAt - Date.now());
+    const timer = setTimeout(() => {
+      void advanceAfterRpsReveal(m.id);
+    }, delay);
+    rpsRevealTimers.set(m.id, timer);
+  }
+
+  async function performRpsBotMove(matchId: number) {
+    const preview = rpsStore.get(matchId);
+    if (!preview || preview.status !== 'choosing') return;
+    const lockKeys = [`rps:${matchId}`, ...preview.players.filter((p) => p.userId > 0).map((p) => `user:${p.userId}`)];
+    const updated = await withLocks(lockKeys, () => {
+      const m = rpsStore.get(matchId);
+      if (!m || m.status !== 'choosing' || m.joinerMove) return null;
+      const joinerSeat = m.players[1];
+      if (!joinerSeat || joinerSeat.userId >= 0) return null;
+      m.joinerMove = randomRpsMove();
+      if (m.hostMove && m.joinerMove) {
+        resolveRpsRoundLocked(m);
+      } else {
+        rpsStore.set(m.id, m);
+        persistRps();
+      }
+      return m;
+    });
+    if (!updated) return;
+    if (updated.status === 'revealing') {
+      scheduleRpsRevealTimer(updated);
+    }
+    emitMatchSocket('rps update', { match: sanitizeRpsForClient(updated) });
+  }
+
+  async function forceResolveRpsRound(matchId: number) {
+    const preview = rpsStore.get(matchId);
+    if (!preview || preview.status !== 'choosing') return;
+    const lockKeys = [`rps:${matchId}`, ...preview.players.filter((p) => p.userId > 0).map((p) => `user:${p.userId}`)];
+    const updated = await withLocks(lockKeys, () => {
+      const m = rpsStore.get(matchId);
+      if (!m || m.status !== 'choosing') return null;
+      resolveRpsRoundLocked(m);
+      return m;
+    });
+    if (!updated) return;
+    scheduleRpsRevealTimer(updated);
+    emitMatchSocket('rps update', { match: sanitizeRpsForClient(updated) });
+  }
+
+  async function advanceAfterRpsReveal(matchId: number) {
+    const preview = rpsStore.get(matchId);
+    if (!preview || preview.status !== 'revealing') return;
+    const lockKeys = [`rps:${matchId}`, ...preview.players.filter((p) => p.userId > 0).map((p) => `user:${p.userId}`)];
+    const outcome = await withLocks(lockKeys, () => {
+      const m = rpsStore.get(matchId);
+      if (!m || m.status !== 'revealing') return null;
+      if (m.hostWins >= RPS_TARGET_WINS || m.joinerWins >= RPS_TARGET_WINS) {
+        settleRpsMatchLocked(m);
+        const updatedUsers: StoredUser[] = [];
+        for (const p of m.players) {
+          if (p.userId > 0) {
+            const u = usersStore.get(p.userId);
+            if (u) updatedUsers.push(u);
+          }
+        }
+        return { match: m, updatedUsers };
+      }
+      m.status = 'choosing';
+      m.currentRound += 1;
+      m.hostMove = null;
+      m.joinerMove = null;
+      m.lastRoundWinner = null;
+      m.revealEndsAt = null;
+      m.roundEndsAt = Date.now() + RPS_ROUND_TIMEOUT_MS;
+      rpsStore.set(m.id, m);
+      persistRps();
+      return { match: m, updatedUsers: [] as StoredUser[] };
+    });
+    if (!outcome) return;
+    if (outcome.match.status === 'choosing') {
+      scheduleRpsRoundTimer(outcome.match);
+    } else if (outcome.match.status === 'completed') {
+      for (const u of outcome.updatedUsers) {
+        emitUserSocket(u.userId, 'inventory updated', { user: sanitizeUser(u) });
+      }
+    }
+    emitMatchSocket('rps update', { match: sanitizeRpsForClient(outcome.match) });
+  }
+
+  app.get('/api/rps', (req: Request, res: Response) => {
+    const viewer = getAuthenticatedUserFromRequest(req);
+    res.status(200).json({ matches: listRpsForClient(viewer?.userId) });
+  });
+
+  app.post('/api/rps/create', async (req: Request, res: Response) => {
+    const user = getAuthenticatedUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: 'You must be logged in to post an RPS match.' });
+      return;
+    }
+    if (!checkRateLimit(`rps:${user.userId}`, 25)) {
+      res.status(429).json({ error: 'Too many requests. Please slow down.' });
+      return;
+    }
+    const rawItemIds = Array.isArray(req.body?.itemIds)
+      ? req.body.itemIds
+      : typeof req.body?.itemId === 'string' && req.body.itemId.trim()
+        ? [req.body.itemId.trim()]
+        : [];
+    if (rawItemIds.length === 0 || rawItemIds.length > 500) {
+      res.status(400).json({ error: 'Select between 1 and 500 pets to post.' });
+      return;
+    }
+    const requestedIds = new Set<string>();
+    for (const rawId of rawItemIds) {
+      if (typeof rawId !== 'string' || !rawId.trim() || rawId.trim().length > 128) {
+        res.status(400).json({ error: 'Invalid pet selection.' });
+        return;
+      }
+      requestedIds.add(rawId.trim());
+    }
+    if (requestedIds.size !== rawItemIds.length) {
+      res.status(400).json({ error: 'Duplicate pet in selection.' });
+      return;
+    }
+    const avatarUrl = await ensureUserAvatar(user);
+    const safeAvatar = ALLOWED_AVATAR_HOST_REGEX.test(avatarUrl) ? avatarUrl : '';
+
+    const outcome = await withLocks([`user:${user.userId}`], () => {
+      const freshUser = usersStore.get(user.userId);
+      if (!freshUser || (freshUser.banned && !isOwnerUser(freshUser.userId))) {
+        return { error: 'Account unavailable.', status: 403 as const };
+      }
+      if (isUserInActiveRps(freshUser.userId)) {
+        return { error: 'Finish your current RPS match first.', status: 409 as const };
+      }
+      const escrowedIds = collectEscrowedItemIds();
+      const selectedItems: InventoryItem[] = [];
+      const remainingItems: InventoryItem[] = [];
+      for (const invItem of dedupeInventoryItems(freshUser.inventory)) {
+        if (requestedIds.has(invItem.id)) {
+          if (escrowedIds.has(invItem.id)) {
+            recordAudit('security', freshUser.userId, freshUser.username, 'Blocked escrowed/invalid item in RPS create', invItem.id);
+            return { error: 'One or more selected items are already in use.', status: 409 as const };
+          }
+          selectedItems.push(resolveCatalogItem(invItem));
+        } else {
+          remainingItems.push(invItem);
+        }
+      }
+      if (selectedItems.length !== requestedIds.size) {
+        return { error: 'One or more selected pets are no longer in your inventory.', status: 400 as const };
+      }
+      if (selectedItems.some((item) => !isItemVisibleUnderMinElve(item))) {
+        return { error: 'Min 1 Elve mode is enabled. Items below 1 Elve cannot be wagered.', status: 400 as const };
+      }
+      const val = roundValue(selectedItems.reduce((sum, item) => sum + Math.max(0, roundValue(item.value)), 0));
+      if (val < 1) {
+        return { error: 'Total wager value must be at least 1.', status: 400 as const };
+      }
+      freshUser.inventory = remainingItems;
+      const { minJoinValue, maxJoinValue } = computeFairJoinRange(val);
+      const hostSeat: RpsSeat = {
+        userId: freshUser.userId,
+        username: freshUser.username,
+        avatarUrl: safeAvatar,
+        item: selectedItems[0],
+        items: selectedItems,
+        value: val,
+        isHost: true,
+      };
+      const match: RpsMatch = {
+        id: nextRpsId++,
+        status: 'open',
+        minJoinValue,
+        maxJoinValue,
+        players: [hostSeat],
+        hostId: freshUser.userId,
+        hostUsername: freshUser.username,
+        hostAvatarUrl: safeAvatar,
+        hostItem: selectedItems[0],
+        hostValue: val,
+        currentRound: 1,
+        hostWins: 0,
+        joinerWins: 0,
+        hostMove: null,
+        joinerMove: null,
+        roundEndsAt: null,
+        revealEndsAt: null,
+        roundHistory: [],
+        lastRoundWinner: null,
+        createdAt: Date.now(),
+      };
+      rpsStore.set(match.id, match);
+      freshUser.updatedAt = Date.now();
+      usersStore.set(freshUser.userId, freshUser);
+      persistUsers();
+      persistRps();
+      return { match, user: freshUser };
+    });
+
+    if ('error' in outcome) {
+      res.status(outcome.status ?? 400).json({ error: outcome.error });
+      return;
+    }
+    const safeMatch = sanitizeRpsForClient(outcome.match, user.userId);
+    emitMatchSocket('rps update', { match: sanitizeRpsForClient(outcome.match) });
+    res.status(200).json({ status: 'ok', match: safeMatch, user: sanitizeUser(outcome.user) });
+  });
+
+  app.post('/api/rps/cancel', async (req: Request, res: Response) => {
+    const user = getAuthenticatedUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: 'You must be logged in.' });
+      return;
+    }
+    const matchId = Number(req.body?.matchId);
+    if (!Number.isInteger(matchId) || matchId <= 0) {
+      res.status(400).json({ error: 'Invalid match.' });
+      return;
+    }
+    const preview = rpsStore.get(matchId);
+    if (!preview || preview.status !== 'open') {
+      res.status(400).json({ error: 'Match can no longer be cancelled.' });
+      return;
+    }
+    const lockKeys = [`rps:${matchId}`, `user:${user.userId}`];
+    const outcome = await withLocks(lockKeys, () => {
+      const m = rpsStore.get(matchId);
+      if (!m || m.status !== 'open') {
+        return { error: 'Match can no longer be cancelled.', status: 400 as const };
+      }
+      if (m.hostId !== user.userId) {
+        return { error: 'Only the host can cancel this match.', status: 403 as const };
+      }
+      const now = Date.now();
+      m.status = 'cancelled';
+      m.completedAt = now;
+      clearRpsMatchTimers(m.id);
+      for (const seat of m.players) {
+        const seatUser = usersStore.get(seat.userId);
+        if (seatUser) {
+          awardItemsToUser(seatUser, getRpsSeatItems(seat));
+          seatUser.updatedAt = now;
+          usersStore.set(seatUser.userId, seatUser);
+        }
+      }
+      rpsStore.set(m.id, m);
+      persistUsers();
+      persistRps();
+      const freshUser = usersStore.get(user.userId);
+      if (!freshUser) {
+        return { error: 'Account unavailable.', status: 403 as const };
+      }
+      return { match: m, user: freshUser };
+    });
+
+    if ('error' in outcome) {
+      res.status(outcome.status ?? 400).json({ error: outcome.error });
+      return;
+    }
+    emitMatchSocket('rps update', { match: sanitizeRpsForClient(outcome.match) });
+    res.status(200).json({ status: 'ok', user: sanitizeUser(outcome.user) });
+  });
+
+  app.post('/api/rps/join', async (req: Request, res: Response) => {
+    const user = getAuthenticatedUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: 'You must be logged in to join.' });
+      return;
+    }
+    const matchId = Number(req.body?.matchId);
+    const rawItemIds = Array.isArray(req.body?.itemIds)
+      ? req.body.itemIds
+      : typeof req.body?.itemId === 'string' && req.body.itemId.trim()
+        ? [req.body.itemId.trim()]
+        : [];
+    if (!Number.isInteger(matchId) || matchId <= 0 || rawItemIds.length === 0 || rawItemIds.length > 500) {
+      res.status(400).json({ error: 'Select pets to join.' });
+      return;
+    }
+    const requestedIds = new Set<string>();
+    for (const rawId of rawItemIds) {
+      if (typeof rawId !== 'string' || !rawId.trim() || rawId.trim().length > 128) {
+        res.status(400).json({ error: 'Invalid pet selection.' });
+        return;
+      }
+      requestedIds.add(rawId.trim());
+    }
+    if (requestedIds.size !== rawItemIds.length) {
+      res.status(400).json({ error: 'Duplicate pet in selection.' });
+      return;
+    }
+    const preview = rpsStore.get(matchId);
+    if (!preview || preview.status !== 'open') {
+      res.status(404).json({ error: 'This match is no longer open.' });
+      return;
+    }
+    const avatarUrl = await ensureUserAvatar(user);
+    const safeAvatar = ALLOWED_AVATAR_HOST_REGEX.test(avatarUrl) ? avatarUrl : '';
+    const lockKeys = [`rps:${matchId}`, `user:${user.userId}`, ...preview.players.filter((p) => p.userId > 0).map((p) => `user:${p.userId}`)];
+
+    const outcome = await withLocks(lockKeys, () => {
+      const m = rpsStore.get(matchId);
+      if (!m || m.status !== 'open') {
+        return { error: 'This match is no longer open.', status: 404 as const };
+      }
+      if (m.players.some((p) => p.userId === user.userId)) {
+        return { error: 'You are already in this RPS match.', status: 400 as const };
+      }
+      if (m.players.length >= 2) {
+        return { error: 'This RPS match is already full.', status: 409 as const };
+      }
+      const freshUser = usersStore.get(user.userId);
+      if (!freshUser || (freshUser.banned && !isOwnerUser(freshUser.userId))) {
+        return { error: 'Account unavailable.', status: 403 as const };
+      }
+      if (isUserInActiveRps(freshUser.userId)) {
+        return { error: 'Finish your current RPS match first.', status: 409 as const };
+      }
+      const escrowedIds = collectEscrowedItemIds();
+      const selectedItems: InventoryItem[] = [];
+      const remainingItems: InventoryItem[] = [];
+      for (const invItem of dedupeInventoryItems(freshUser.inventory)) {
+        if (requestedIds.has(invItem.id)) {
+          if (escrowedIds.has(invItem.id)) {
+            recordAudit('security', freshUser.userId, freshUser.username, 'Blocked escrowed/invalid item in RPS join', invItem.id);
+            return { error: 'One or more selected items are already in use.', status: 409 as const };
+          }
+          selectedItems.push(resolveCatalogItem(invItem));
+        } else {
+          remainingItems.push(invItem);
+        }
+      }
+      if (selectedItems.length !== requestedIds.size) {
+        return { error: 'One or more selected pets are no longer in your inventory.', status: 400 as const };
+      }
+      if (selectedItems.some((item) => !isItemVisibleUnderMinElve(item))) {
+        return { error: 'Min 1 Elve mode is enabled. Items below 1 Elve cannot be wagered.', status: 400 as const };
+      }
+      const val = roundValue(selectedItems.reduce((sum, item) => sum + Math.max(0, roundValue(item.value)), 0));
+      const { minJoinValue, maxJoinValue } = computeFairJoinRange(m.hostValue);
+      m.minJoinValue = minJoinValue;
+      m.maxJoinValue = maxJoinValue;
+      if (val < minJoinValue || val > maxJoinValue) {
+        return {
+          error: `Total wager value (${val}) must be between ${minJoinValue} and ${maxJoinValue} Val.`,
+          status: 400 as const,
+        };
+      }
+      freshUser.inventory = remainingItems;
+
+      const joinerSeat: RpsSeat = {
+        userId: freshUser.userId,
+        username: freshUser.username,
+        avatarUrl: safeAvatar,
+        item: selectedItems[0],
+        items: selectedItems,
+        value: val,
+        isHost: false,
+      };
+      m.players.push(joinerSeat);
+      m.joinerId = joinerSeat.userId;
+      m.joinerUsername = joinerSeat.username;
+      m.joinerAvatarUrl = joinerSeat.avatarUrl;
+      m.joinerItem = joinerSeat.item;
+      m.joinerValue = joinerSeat.value;
+
+      const now = Date.now();
+      m.status = 'choosing';
+      m.startedAt = now;
+      m.currentRound = 1;
+      m.hostWins = 0;
+      m.joinerWins = 0;
+      m.hostMove = null;
+      m.joinerMove = null;
+      m.roundHistory = [];
+      m.lastRoundWinner = null;
+      m.revealEndsAt = null;
+      m.roundEndsAt = now + RPS_ROUND_TIMEOUT_MS;
+
+      rpsStore.set(m.id, m);
+      freshUser.updatedAt = now;
+      usersStore.set(freshUser.userId, freshUser);
+      persistUsers();
+      persistRps();
+      return { match: m, user: freshUser };
+    });
+
+    if ('error' in outcome) {
+      res.status(outcome.status ?? 400).json({ error: outcome.error });
+      return;
+    }
+    scheduleRpsRoundTimer(outcome.match);
+    emitMatchSocket('rps update', { match: sanitizeRpsForClient(outcome.match) });
+    res.status(200).json({
+      status: 'ok',
+      match: sanitizeRpsForClient(outcome.match, user.userId),
+      user: sanitizeUser(outcome.user),
+    });
+  });
+
+  app.post('/api/rps/move', async (req: Request, res: Response) => {
+    const user = getAuthenticatedUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: 'You must be logged in.' });
+      return;
+    }
+    const matchId = Number(req.body?.matchId);
+    const rawMove = req.body?.move;
+    const move: RpsMove | '' =
+      rawMove === 'rock' ? 'rock' : rawMove === 'paper' ? 'paper' : rawMove === 'scissors' ? 'scissors' : '';
+    if (!Number.isInteger(matchId) || matchId <= 0 || !move) {
+      res.status(400).json({ error: 'Pick rock, paper, or scissors.' });
+      return;
+    }
+    const preview = rpsStore.get(matchId);
+    if (!preview || preview.status !== 'choosing') {
+      res.status(400).json({ error: 'Round is not accepting moves right now.' });
+      return;
+    }
+    const lockKeys = [`rps:${matchId}`, ...preview.players.filter((p) => p.userId > 0).map((p) => `user:${p.userId}`)];
+    const outcome = await withLocks(lockKeys, () => {
+      const m = rpsStore.get(matchId);
+      if (!m || m.status !== 'choosing') {
+        return { error: 'Round is not accepting moves right now.', status: 400 as const };
+      }
+      const isHost = m.hostId === user.userId;
+      const isJoiner = m.joinerId === user.userId;
+      if (!isHost && !isJoiner) {
+        return { error: 'You are spectating this match.', status: 403 as const };
+      }
+      if (isHost) {
+        if (m.hostMove) return { error: 'You already locked your throw for this round.', status: 400 as const };
+        m.hostMove = move;
+      } else {
+        if (m.joinerMove) return { error: 'You already locked your throw for this round.', status: 400 as const };
+        m.joinerMove = move;
+      }
+      if (m.hostMove && m.joinerMove) {
+        resolveRpsRoundLocked(m);
+      } else {
+        rpsStore.set(m.id, m);
+        persistRps();
+      }
+      return { match: m };
+    });
+
+    if ('error' in outcome) {
+      res.status(outcome.status ?? 400).json({ error: outcome.error });
+      return;
+    }
+    if (outcome.match.status === 'revealing') {
+      scheduleRpsRevealTimer(outcome.match);
+    }
+    emitMatchSocket('rps update', { match: sanitizeRpsForClient(outcome.match) });
+    res.status(200).json({ status: 'ok', match: sanitizeRpsForClient(outcome.match, user.userId) });
+  });
+
+  app.post('/api/rps/call-bot', async (req: Request, res: Response) => {
+    const user = getAuthenticatedUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: 'You must be logged in.' });
+      return;
+    }
+    if (!checkRateLimit(`callbot-rps:${user.userId}`, 20)) {
+      res.status(429).json({ error: 'Too many requests. Please slow down.' });
+      return;
+    }
+    const matchId = Number(req.body?.matchId);
+    if (!Number.isInteger(matchId) || matchId <= 0) {
+      res.status(400).json({ error: 'Invalid match.' });
+      return;
+    }
+    const preview = rpsStore.get(matchId);
+    if (!preview || preview.status !== 'open') {
+      res.status(404).json({ error: 'This match is no longer open.' });
+      return;
+    }
+    if (preview.hostId !== user.userId && !hasAdminPanelAccess(user.userId)) {
+      res.status(403).json({ error: 'Only the host or an owner can call a bot.' });
+      return;
+    }
+    const lockKeys = [`rps:${matchId}`, ...preview.players.filter((p) => p.userId > 0).map((p) => `user:${p.userId}`)];
+    const outcome = await withLocks(lockKeys, () => {
+      const m = rpsStore.get(matchId);
+      if (!m || m.status !== 'open') {
+        return { error: 'This match is no longer open.', status: 404 as const };
+      }
+      if (m.hostId !== user.userId && !hasAdminPanelAccess(user.userId)) {
+        return { error: 'Only the host or an owner can call a bot.', status: 403 as const };
+      }
+      if (m.players.length >= 2) {
+        return { error: 'This RPS match is already full.', status: 409 as const };
+      }
+      const botId = getNextBotId(m.players.map((p) => p.userId));
+      const botNum = Math.abs(botId);
+      const botName = botNum === 1 ? 'AdmBot' : `AdmBot #${botNum}`;
+      const botTargetVal = Math.max(
+        m.minJoinValue,
+        Math.min(m.maxJoinValue, Math.max(1, roundValue(m.hostValue)))
+      );
+      const botItem = buildTestBotItem(botTargetVal, m.hostItem);
+      const val = roundValue(Number(botItem.value) || 0);
+
+      const botSeat: RpsSeat = {
+        userId: botId,
+        username: botName,
+        avatarUrl: '',
+        item: botItem,
+        items: [botItem],
+        value: val,
+        isHost: false,
+      };
+      m.players.push(botSeat);
+      m.joinerId = botId;
+      m.joinerUsername = botName;
+      m.joinerAvatarUrl = '';
+      m.joinerItem = botItem;
+      m.joinerValue = val;
+
+      const now = Date.now();
+      m.status = 'choosing';
+      m.startedAt = now;
+      m.currentRound = 1;
+      m.hostWins = 0;
+      m.joinerWins = 0;
+      m.hostMove = null;
+      m.joinerMove = null;
+      m.roundHistory = [];
+      m.lastRoundWinner = null;
+      m.revealEndsAt = null;
+      m.roundEndsAt = now + RPS_ROUND_TIMEOUT_MS;
+
+      rpsStore.set(m.id, m);
+      persistRps();
+      return { match: m };
+    });
+
+    if ('error' in outcome) {
+      res.status(outcome.status ?? 400).json({ error: outcome.error });
+      return;
+    }
+    scheduleRpsRoundTimer(outcome.match);
+    const publicMatch = sanitizeRpsForClient(outcome.match);
+    emitMatchSocket('rps update', { match: publicMatch });
+    res.status(200).json({ status: 'ok', match: sanitizeRpsForClient(outcome.match, user.userId) });
+  });
+
   app.post('/api/giveaways/create', async (req: Request, res: Response) => {
     const user = getAuthenticatedUserFromRequest(req);
     if (!user) {
@@ -6797,6 +7869,11 @@ async function startServer() {
       if (escrowedIds.has(itemId)) {
         recordAudit('security', freshUser.userId, freshUser.username, 'Blocked escrowed/invalid item giveaway', itemId);
         return { error: 'That item is already in use.', status: 409 as const };
+      }
+
+      const candidateResolved = resolveCatalogItem(freshUser.inventory[idx]);
+      if (!isItemVisibleUnderMinElve(candidateResolved)) {
+        return { error: 'Min 1 Elve mode is enabled. Items below 1 Elve cannot be given away.', status: 400 as const };
       }
 
       const [rawItem] = freshUser.inventory.splice(idx, 1);
@@ -7053,6 +8130,9 @@ async function startServer() {
           if (!Number.isFinite(safeVal) || safeVal < 0) {
             return { error: 'One or more selected items cannot be tipped.', status: 400 as const };
           }
+          if (!isItemVisibleUnderMinElve({ ...resolved, value: safeVal })) {
+            return { error: 'Min 1 Elve mode is enabled. Items below 1 Elve cannot be tipped.', status: 400 as const };
+          }
           selectedItems.push({ ...resolved, value: safeVal });
         } else {
           remainingItems.push(invItem);
@@ -7233,7 +8313,8 @@ async function startServer() {
     const owner = isOwnerUser(u.userId);
     const coOwner = !owner && u.role === 'coowner';
     const mod = !owner && !coOwner && u.role === 'mod';
-    const totalValue = roundValue(u.inventory.reduce((sum, item) => sum + (Number(item.value) || 0), 0));
+    const visibleInv = (u.inventory || []).filter(isItemVisibleUnderMinElve);
+    const totalValue = roundValue(visibleInv.reduce((sum, item) => sum + (Number(item.value) || 0), 0));
     return {
       userId: u.userId,
       username: u.username,
@@ -7249,9 +8330,9 @@ async function startServer() {
       muteReason: !owner ? u.muteReason || '' : '',
       profit: u.profit,
       lastDepositAt: typeof u.lastDepositAt === 'number' && u.lastDepositAt > 0 ? u.lastDepositAt : 0,
-      inventoryCount: u.inventory.length,
+      inventoryCount: visibleInv.length,
       inventoryValue: totalValue,
-      inventory: u.inventory,
+      inventory: visibleInv,
       history: u.history.slice(0, 20),
       updatedAt: u.updatedAt,
     };
@@ -7376,6 +8457,31 @@ async function startServer() {
     res.status(200).json({ status: 'ok', announcement: null });
   });
 
+  app.post('/api/admin/min-elve', (req: Request, res: Response) => {
+    const admin = requireAdminPanel(req, res);
+    if (!admin) return;
+
+    const nextEnabled =
+      typeof req.body?.enabled === 'boolean' ? req.body.enabled : !Boolean(siteStats.minOneElve);
+    siteStats.minOneElve = nextEnabled;
+    persistStats();
+    rebuildFilteredValuesCache();
+    recordAudit(
+      'admin',
+      admin.userId,
+      admin.username,
+      nextEnabled ? 'Enabled Min 1 Elve filter' : 'Disabled Min 1 Elve filter',
+      nextEnabled ? 'Hiding all items below 1 Elvebredd (100 Val) everywhere' : 'Showing all synced item values'
+    );
+    emitMatchSocket('min elve updated', { minOneElve: nextEnabled });
+    res.status(200).json({
+      status: 'ok',
+      minOneElve: nextEnabled,
+      syncedPets: petValuesList.length,
+      syncedBasePets: petBaseGroupsList.length,
+    });
+  });
+
   app.post('/api/admin/coinflip-tax', async (req: Request, res: Response) => {
     const owner = requireOwner(req, res);
     if (!owner) return;
@@ -7497,19 +8603,20 @@ async function startServer() {
       );
 
     const openMatches = Array.from(matchesStore.values())
-      .filter((m) => m.status === 'open')
+      .filter((m) => m.status === 'open' && (!siteStats.minOneElve || (m.starterItems || []).every(isItemVisibleUnderMinElve)))
       .sort((a, b) => b.createdAt - a.createdAt)
       .map(sanitizeMatchForClient);
 
     const openGiveaways = Array.from(giveawaysStore.values())
-      .filter((g) => g.status === 'open')
+      .filter((g) => g.status === 'open' && isItemVisibleUnderMinElve(g.item))
       .sort((a, b) => b.createdAt - a.createdAt)
       .map(sanitizeGiveawayForClient);
 
     const rains = Array.from(rainsStore.values())
       .sort((a, b) => b.createdAt - a.createdAt)
       .slice(0, 30)
-      .map(sanitizeRainForClient);
+      .map(sanitizeRainForClient)
+      .filter((r) => !siteStats.minOneElve || r.status !== 'open' || r.items.length > 0);
 
     const openRainsCount = rains.filter((r) => r.status === 'open').length;
 
@@ -7537,6 +8644,7 @@ async function startServer() {
       chatHistory: chatHistory.slice(-50),
       botSettings,
       announcement: activeAnnouncement,
+      minOneElve: Boolean(siteStats.minOneElve),
       ...taxPayload,
       storage: getStorageStatus(),
       stats: {
@@ -7646,7 +8754,11 @@ async function startServer() {
           recordAudit('security', freshUser.userId, freshUser.username, 'Blocked escrowed inventory rain item', itemId);
           return { error: 'One or more selected pets are already in use.', status: 409 as const };
         }
-        selectedItems.push(resolveCatalogItem(invItem));
+        const resolved = resolveCatalogItem(invItem);
+        if (!isItemVisibleUnderMinElve(resolved)) {
+          return { error: 'Min 1 Elve mode is enabled. Items below 1 Elve cannot be used in Pet Rain.', status: 400 as const };
+        }
+        selectedItems.push(resolved);
       }
 
       freshUser.inventory = dedupeInventoryItems(
@@ -7907,6 +9019,11 @@ async function startServer() {
 
     const catalogPet = petValuesByCatalogId.get(catalogId);
     if (!catalogPet) {
+      const hiddenPet = allSyncedPetValuesByCatalogId.get(catalogId);
+      if (hiddenPet && siteStats.minOneElve && !isItemVisibleUnderMinElve(hiddenPet)) {
+        res.status(400).json({ error: 'Min 1 Elve mode is enabled. Items below 1 Elve cannot be added.' });
+        return;
+      }
       res.status(404).json({ error: 'Pet not found in synced AMVGG values.' });
       return;
     }
@@ -8465,6 +9582,10 @@ async function startServer() {
           nextBlackjackId,
           matches: Array.from(blackjackStore.values()).sort((a, b) => b.id - a.id).slice(0, 120),
         },
+        rps: {
+          nextRpsId,
+          matches: Array.from(rpsStore.values()).sort((a, b) => b.id - a.id).slice(0, 120),
+        },
         chat: chatHistory.slice(-CHAT_HISTORY_LIMIT),
         audit: auditLogs.slice(0, AUDIT_HISTORY_LIMIT),
         stats: exportStats,
@@ -8563,6 +9684,10 @@ async function startServer() {
         stores.blackjack && typeof stores.blackjack === 'object' && !Array.isArray(stores.blackjack)
           ? stores.blackjack
           : { nextBlackjackId, matches: Array.from(blackjackStore.values()).slice(0, 120) };
+      const validRps =
+        stores.rps && typeof stores.rps === 'object' && !Array.isArray(stores.rps)
+          ? stores.rps
+          : { nextRpsId, matches: Array.from(rpsStore.values()).slice(0, 120) };
       const rawStats =
         stores.stats && typeof stores.stats === 'object' && !Array.isArray(stores.stats)
           ? (stores.stats as SiteStats)
@@ -8585,6 +9710,7 @@ async function startServer() {
       try {
         clearJackpotTimers();
         clearBlackjackTurnTimers();
+        clearAllRpsTimers();
         clearRainTimers();
         for (const t of coinflipFinalizeTimers.values()) {
           clearTimeout(t);
@@ -8598,6 +9724,7 @@ async function startServer() {
         writeJsonAtomic(RAINS_FILE, validRains);
         writeJsonAtomic(JACKPOT_FILE, validJackpot);
         writeJsonAtomic(BLACKJACK_FILE, validBlackjack);
+        writeJsonAtomic(RPS_FILE, validRps);
         writeJsonAtomic(CHAT_FILE, validChat);
         writeJsonAtomic(AUDIT_FILE, validAudit);
         writeJsonAtomic(STATS_FILE, validStats);
@@ -8608,10 +9735,18 @@ async function startServer() {
         loadBotSettings();
         loadAnnouncement();
         emitMatchSocket('announcement updated', activeAnnouncement);
+        emitMatchSocket('min elve updated', { minOneElve: Boolean(siteStats.minOneElve) });
         syncUserInventoryValues();
         for (const r of rainsStore.values()) {
           if (r.status === 'open') {
             scheduleRainTimer(r);
+          }
+        }
+        for (const m of rpsStore.values()) {
+          if (m.status === 'choosing') {
+            scheduleRpsRoundTimer(m);
+          } else if (m.status === 'revealing') {
+            scheduleRpsRevealTimer(m);
           }
         }
 
@@ -8796,6 +9931,13 @@ async function startServer() {
         scheduleBlackjackStartTimer(m);
       }
     }
+    for (const m of rpsStore.values()) {
+      if (m.status === 'choosing') {
+        scheduleRpsRoundTimer(m);
+      } else if (m.status === 'revealing') {
+        scheduleRpsRevealTimer(m);
+      }
+    }
     let chatChanged = false;
     for (const user of usersStore.values()) {
       if (!ALLOWED_AVATAR_HOST_REGEX.test(user.avatarUrl)) {
@@ -8873,8 +10015,18 @@ async function startServer() {
     if (connectedUser && !ALLOWED_AVATAR_HOST_REGEX.test(connectedUser.avatarUrl)) {
       await ensureUserAvatar(connectedUser);
     }
-    socket.emit('chat history', chatHistory);
+    const clientChatHistory = siteStats.minOneElve
+      ? chatHistory.filter((msg) => {
+          if (msg.giveaway && !isItemVisibleUnderMinElve(msg.giveaway.item)) return false;
+          if (msg.rain && Array.isArray(msg.rain.items) && msg.rain.items.length > 0) {
+            return msg.rain.items.some(isItemVisibleUnderMinElve);
+          }
+          return true;
+        })
+      : chatHistory;
+    socket.emit('chat history', clientChatHistory);
     socket.emit('announcement updated', activeAnnouncement);
+    socket.emit('min elve updated', { minOneElve: Boolean(siteStats.minOneElve) });
 
     socket.on('count users', () => {
       socket.emit('count users', io.sockets.sockets.size);

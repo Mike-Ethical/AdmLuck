@@ -27,7 +27,7 @@
     <!-- Links -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Pixelify+Sans:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Pixelify+Sans:wght@400;500;600;700&family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
     <link rel="icon" href="img/favicon.png">
     <link rel="stylesheet" href="css/sweetalert2-dark.css">
@@ -293,6 +293,23 @@
                 </svg>
                 <span class="fullscreen-nav-label">Blackjack</span>
             </button>
+            <button type="button" class="fullscreen-nav-item" onclick="showRpsView()" role="menuitem">
+                <svg class="fs-nav-icon fs-nav-px" width="28" height="28" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                    <rect x="3" y="2" width="3" height="6" fill="#0038ff"/>
+                    <rect x="2" y="1" width="3" height="6" fill="#ffffff"/>
+                    <rect x="11" y="2" width="3" height="6" fill="#0038ff"/>
+                    <rect x="10" y="1" width="3" height="6" fill="#ffffff"/>
+                    <rect x="5" y="6" width="6" height="3" fill="#38bdf8"/>
+                    <rect x="6" y="7" width="4" height="2" fill="#087bff"/>
+                    <rect x="3" y="10" width="4" height="5" fill="#0038ff"/>
+                    <rect x="2" y="9" width="4" height="5" fill="#087bff"/>
+                    <rect x="3" y="10" width="2" height="3" fill="#101726"/>
+                    <rect x="10" y="10" width="4" height="5" fill="#0038ff"/>
+                    <rect x="9" y="9" width="4" height="5" fill="#087bff"/>
+                    <rect x="10" y="10" width="2" height="3" fill="#101726"/>
+                </svg>
+                <span class="fullscreen-nav-label">Rock Paper Scissors</span>
+            </button>
         </div>
     </div>
     <div id="infoNavOverlay" class="fullscreen-nav-overlay hidden" role="menu" aria-label="Info menu" onclick="handleNavOverlayBackdropClick(event, 'info')">
@@ -463,6 +480,11 @@
     var activeBlackjackId = null;
     var bjTurnInterval = null;
     var blackjackLoadedOnce = false;
+    var rpsMatches = [];
+    var activeRpsId = null;
+    var rpsTimerInterval = null;
+    var rpsLoadedOnce = false;
+    var rpsMyPendingMoves = {};
     var activeGiveaways = [];
     var activeGiveawayIdx = 0;
     var activeRains = [];
@@ -645,6 +667,40 @@
 
     <div id="blackjackList" class="bj-match-list">
         <div class="inv-empty-state">No Blackjack matches yet. Post one to start!</div>
+    </div>
+</div>
+<div id="rpsView" class="rps-wrapper hidden">
+    <div class="rps-header-card">
+        <div class="rps-header-left">
+            <div class="rps-header-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 16 16" shape-rendering="crispEdges">
+                    <rect x="3" y="2" width="3" height="6" fill="#0038ff"/>
+                    <rect x="2" y="1" width="3" height="6" fill="#ffffff"/>
+                    <rect x="11" y="2" width="3" height="6" fill="#0038ff"/>
+                    <rect x="10" y="1" width="3" height="6" fill="#ffffff"/>
+                    <rect x="5" y="6" width="6" height="3" fill="#38bdf8"/>
+                    <rect x="6" y="7" width="4" height="2" fill="#087bff"/>
+                    <rect x="3" y="10" width="4" height="5" fill="#0038ff"/>
+                    <rect x="2" y="9" width="4" height="5" fill="#087bff"/>
+                    <rect x="10" y="10" width="4" height="5" fill="#0038ff"/>
+                    <rect x="9" y="9" width="4" height="5" fill="#087bff"/>
+                </svg>
+            </div>
+            <div class="rps-header-copy">
+                <h2 class="rps-title">Rock Paper Scissors</h2>
+                <div class="rps-header-sub">1v1 Duel · First to 2 Wins</div>
+            </div>
+        </div>
+        <button type="button" id="rpsPostBtn" onclick="openRpsCreatePicker()" class="btn-primary rps-post-btn">
+            <svg width="14" height="14" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                <path fill="#ffffff" d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z"/>
+            </svg>
+            <span>Post Match</span>
+        </button>
+    </div>
+
+    <div id="rpsList" class="rps-match-list">
+        <div class="inv-empty-state">No Rock Paper Scissors matches yet. Post one to start!</div>
     </div>
 </div>
 <div id="homeView" class="home-wrapper hidden">
@@ -981,6 +1037,7 @@
             <span id="ownerStorageBadge" style="font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:#101726;border:1px solid rgba(255,255,255,0.12);color:#9fb0cf;"></span>
         </div>
         <div class="owner-toolbar">
+            <button type="button" id="ownerMinElveBtn" onclick="toggleOwnerMinElve()" class="btn-secondary owner-min-elve-btn" aria-pressed="false" style="padding:7px 14px;font-size:13px;">Min 1 Elve: OFF</button>
             <input type="file" id="ownerBackupFileInput" accept=".json,application/json" class="hidden" onchange="handleImportOwnerBackup(event)">
             <button type="button" onclick="exportOwnerBackup()" class="btn-secondary" style="padding:7px 14px;font-size:13px;">Export Backup</button>
             <button type="button" onclick="triggerImportOwnerBackup()" class="btn-secondary" style="padding:7px 14px;font-size:13px;">Import Backup</button>
@@ -1332,6 +1389,23 @@
         return createPetImg(cls || "match-pet-img", item.imageUrl, shortMatchPet, shortMatchPet + " (" + formatValue(item.value) + ")", item.name || shortMatchPet);
     }
 
+    function appendCappedPetNodes(container, itemsList, maxVisible, cls) {
+        var list = Array.isArray(itemsList) ? itemsList.filter(Boolean) : [];
+        var cap = Number(maxVisible) > 0 ? Math.floor(maxVisible) : 4;
+        list.slice(0, cap).forEach(function(item) {
+            var node = buildMatchItemNode(item, cls || "match-pet-img");
+            if (node) container.append(node);
+        });
+        if (list.length > cap) {
+            var extra = list.length - cap;
+            container.append(
+                $('<span class="match-pets-more"></span>')
+                    .attr("title", "+" + extra + " more pet" + (extra === 1 ? "" : "s"))
+                    .text("+" + extra)
+            );
+        }
+    }
+
     function buildHistoryParticipantRow(coinClass, avatarUrl, username, itemsList, valueNum, isBot) {
         var line = $('<div class="match-history-participant"></div>');
         var coinLabel = coinClass === "coin-heads" ? "Heads" : "Tails";
@@ -1350,10 +1424,7 @@
         line.append($('<div class="match-username"></div>').text(username || "Player"));
 
         var itemsEl = $('<div class="match-history-items"></div>');
-        (Array.isArray(itemsList) ? itemsList : []).forEach(function(item) {
-            var node = buildMatchItemNode(item, "match-pet-img");
-            if (node) itemsEl.append(node);
-        });
+        appendCappedPetNodes(itemsEl, itemsList, 4, "match-pet-img");
         line.append(itemsEl);
         line.append($('<div class="match-history-value"></div>').text("Value: " + formatValue(valueNum)));
         return line;
@@ -1503,10 +1574,8 @@
             liveLeftCol.append(liveBotSlot);
 
             var liveItemsWrap = $('<div class="match-items"></div>');
-            [].concat(match.starterItems || []).concat(match.playerItems || []).forEach(function(item) {
-                var node = buildMatchItemNode(item, "match-pet-img");
-                if (node) liveItemsWrap.append(node);
-            });
+            var liveCombinedPets = [].concat(match.starterItems || []).concat(match.playerItems || []);
+            appendCappedPetNodes(liveItemsWrap, liveCombinedPets, 4, "match-pet-img");
             liveLeftWrap.append(liveLeftCol).append(liveItemsWrap);
 
             var totalPot = Number(match.potValue) || ((Number(match.starterValue) || 0) + (Number(match.playerValue) || 0));
@@ -1584,10 +1653,7 @@
         leftCol.append(bottomSlot);
 
         var itemsWrap = $('<div class="match-items"></div>');
-        (match.starterItems || []).forEach(function(item) {
-            var node = buildMatchItemNode(item, "match-pet-img");
-            if (node) itemsWrap.append(node);
-        });
+        appendCappedPetNodes(itemsWrap, match.starterItems, 4, "match-pet-img");
 
         leftWrap.append(leftCol).append(itemsWrap);
 
@@ -2651,39 +2717,20 @@
     }
 
     function openGiveawayPicker() {
-        if (!currentUser) {
-            login();
-            return;
-        }
-        var inv = Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
-        if (inv.length === 0) {
-            Swal.fire({
-                title: "No Pets in Inventory",
-                text: "You need at least one pet in your inventory to start a giveaway.",
-                icon: "info"
-            });
-            return;
-        }
-        var wrap = $('<div class="gw-picker-grid"></div>');
-        inv.forEach(function(item) {
-            var card = $('<button type="button" class="gw-picker-card"></button>');
-            if (isSafeItemImageUrl(item.imageUrl)) {
-                card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
+        openGamePostModal({
+            mode: "giveaway",
+            icon: "giveaway",
+            title: "Pick Giveaway Pet",
+            submitLabel: "Next",
+            showCoinControls: false,
+            singleSelect: true,
+            requirePositiveValue: false,
+            emptySub: "Your inventory is empty — deposit items to start a giveaway.",
+            onSubmit: function(chosenItems) {
+                if (chosenItems && chosenItems[0]) {
+                    startGiveaway(chosenItems[0]);
+                }
             }
-            card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
-            card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
-            card.on("click", function() {
-                Swal.close();
-                startGiveaway(item);
-            });
-            wrap.append(card);
-        });
-        Swal.fire({
-            title: "Pick a Pet to Giveaway",
-            html: wrap[0],
-            showConfirmButton: false,
-            showCancelButton: true,
-            cancelButtonText: "Close"
         });
     }
 
@@ -3057,65 +3104,362 @@
         });
     }
 
+    var cfCreateState = {
+        selectedIds: [],
+        side: 1,
+        maxJoinItems: 0,
+        search: "",
+        sort: "desc",
+        category: "all",
+        variant: "all",
+        mode: "coinflip_create",
+        title: "Create Coinflip",
+        submitLabel: "Create Coinflip",
+        showCoinControls: true,
+        showSelectAll: true,
+        singleSelect: false,
+        minValue: 0,
+        maxValue: 0,
+        maxItems: 0,
+        emptySub: "Your inventory is empty — deposit items to start playing.",
+        onSubmit: null
+    };
+
+    var GAME_POST_ICONS = {
+        coinflip: '<svg class="cf-create-title-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1d85ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="9" cy="6" rx="5" ry="2.2"></ellipse><path d="M4 6v4c0 1.2 2.2 2.2 5 2.2s5-1 5-2.2V6"></path><path d="M4 10v4c0 1.2 2.2 2.2 5 2.2 1.1 0 2.1-.15 3-.4"></path><ellipse cx="16" cy="13" rx="5" ry="2.2"></ellipse><path d="M11 13v4c0 1.2 2.2 2.2 5 2.2s5-1 5-2.2v-4"></path></svg>',
+        rps: '<svg class="cf-create-title-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" fill="#0d214f" stroke="#1d85ff" stroke-width="1.8"/><rect x="7" y="7" width="4" height="4" fill="#38bdf8"/><rect x="13" y="7" width="4" height="4" fill="#c084fc"/><rect x="10" y="13" width="4" height="4" fill="#e2e8f0"/></svg>',
+        blackjack: '<svg class="cf-create-title-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1d85ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="12" height="16" rx="2"></rect><path d="M8 21h10a2 2 0 0 0 2-2V7"></path><path d="M10 9l1.5 2-1.5 2-1.5-2z" fill="#38bdf8" stroke="none"></path></svg>',
+        jackpot: '<svg class="cf-create-title-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1d85ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"></path></svg>',
+        giveaway: '<svg class="cf-create-title-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1d85ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"></rect><path d="M12 8v13"></path><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"></path><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"></path></svg>'
+    };
+
+    function getCfItemCategory(name) {
+        var n = String(name || "").toLowerCase();
+        if (/\bpotion\b|\bride\s*potion\b|\bfly\s*potion\b|\bage\s*up\b|\bpotions\b/.test(n)) return "potion";
+        if (/\bpet\s*wear\b|\bhat\b|\bcrown\b|\bwings\b|\bglasses\b|\bcollar\b|\bbow\b|\bshoes\b|\bscarf\b|\bcape\b|\bhood\b|\bmask\b|\bheadphones\b|\btiara\b/.test(n)) return "petwear";
+        return "pet";
+    }
+
+    function getCfItemVariantInfo(name) {
+        var raw = String(name || "");
+        var low = raw.toLowerCase();
+        var isMega = /\bmega\s*neon\b|\bmega\b|\(mfr\)|\(mrf\)|\(mf\)|\(mr\)|\(m\)|\bmfr\b|\bmrf\b|\bmf\b|\bmr\b/.test(low) || /^m(fr|rf|f|r)?\s+/i.test(raw.trim());
+        var isNeon = !isMega && (/\bneon\b|\(nfr\)|\(nrf\)|\(nf\)|\(nr\)|\(n\)|\bnfr\b|\bnrf\b|\bnf\b|\bnr\b/.test(low) || /^n(fr|rf|f|r)?\s+/i.test(raw.trim()));
+        var isFly = /\bfly\b|\bm?n?fr\b|\bm?n?rf\b|\bm?n?f\b|\((?:m|n)?f(?:r)?\)/i.test(low);
+        var isRide = /\bride\b|\bm?n?f?r\b|\((?:m|n)?(?:f)?r\)/i.test(low);
+        return {
+            isMega: isMega,
+            isNeon: isNeon,
+            isNormal: !isMega && !isNeon,
+            isFly: isFly,
+            isRide: isRide,
+            isFR: isFly && isRide
+        };
+    }
+
+    function getCfFilteredInventory() {
+        var rawInv = currentUser && Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
+        var base = typeof filterItemsForMinElve === "function" ? filterItemsForMinElve(rawInv) : rawInv.slice();
+        if (cfCreateState.requirePositiveValue) {
+            base = base.filter(function(item) { return (Number(item && item.value) || 0) > 0; });
+        }
+        var searchQ = String(cfCreateState.search || "").trim().toLowerCase();
+        var cat = cfCreateState.category || "all";
+        var variant = cfCreateState.variant || "all";
+
+        var filtered = base.filter(function(item) {
+            if (!item || !item.id) return false;
+            var name = String(item.name || "");
+            if (searchQ && name.toLowerCase().indexOf(searchQ) === -1) return false;
+            if (cat !== "all" && getCfItemCategory(name) !== cat) return false;
+            if (variant !== "all") {
+                var v = getCfItemVariantInfo(name);
+                if (variant === "normal" && !v.isNormal) return false;
+                if (variant === "neon" && !v.isNeon) return false;
+                if (variant === "mega" && !v.isMega) return false;
+                if (variant === "fr" && !v.isFR) return false;
+                if (variant === "f" && !v.isFly) return false;
+                if (variant === "r" && !v.isRide) return false;
+            }
+            return true;
+        });
+
+        var sortMode = cfCreateState.sort || "desc";
+        filtered.sort(function(a, b) {
+            if (sortMode === "asc") return (Number(a.value) || 0) - (Number(b.value) || 0);
+            if (sortMode === "az") return String(a.name || "").localeCompare(String(b.name || ""));
+            return (Number(b.value) || 0) - (Number(a.value) || 0);
+        });
+        return { base: base, filtered: filtered };
+    }
+
+    function setCfCreateSide(side) {
+        cfCreateState.side = Number(side) === 0 ? 0 : 1;
+        $("#cfCreateSideHeads").toggleClass("is-active", cfCreateState.side === 1);
+        $("#cfCreateSideTails").toggleClass("is-active", cfCreateState.side === 0);
+    }
+
+    function toggleCfCreateItem(itemId) {
+        var id = String(itemId || "");
+        if (!id) return;
+        if (cfCreateState.singleSelect) {
+            if (cfCreateState.selectedIds.length === 1 && cfCreateState.selectedIds[0] === id) {
+                cfCreateState.selectedIds = [];
+            } else {
+                cfCreateState.selectedIds = [id];
+            }
+            renderCfCreateModal();
+            return;
+        }
+        var idx = cfCreateState.selectedIds.indexOf(id);
+        if (idx >= 0) {
+            cfCreateState.selectedIds.splice(idx, 1);
+        } else {
+            var cap = Number(cfCreateState.maxItems) || 0;
+            if (cap > 0 && cfCreateState.selectedIds.length >= cap) {
+                Swal.fire({
+                    title: "Pet Limit Reached",
+                    text: "Maximum " + cap + (cap === 1 ? " pet" : " pets") + " allowed.",
+                    icon: "warning"
+                });
+                return;
+            }
+            cfCreateState.selectedIds.push(id);
+        }
+        renderCfCreateModal();
+    }
+
+    function toggleCfCreateSelectAll() {
+        if (cfCreateState.singleSelect) return;
+        var res = getCfFilteredInventory();
+        var visibleIds = res.filtered.map(function(it) { return String(it.id); });
+        if (visibleIds.length === 0) return;
+        var allVisibleSelected = visibleIds.every(function(id) {
+            return cfCreateState.selectedIds.indexOf(id) >= 0;
+        });
+        if (allVisibleSelected) {
+            cfCreateState.selectedIds = cfCreateState.selectedIds.filter(function(id) {
+                return visibleIds.indexOf(id) === -1;
+            });
+        } else {
+            var cap = Number(cfCreateState.maxItems) || 0;
+            for (var i = 0; i < visibleIds.length; i++) {
+                if (cap > 0 && cfCreateState.selectedIds.length >= cap) break;
+                if (cfCreateState.selectedIds.indexOf(visibleIds[i]) === -1) {
+                    cfCreateState.selectedIds.push(visibleIds[i]);
+                }
+            }
+        }
+        renderCfCreateModal();
+    }
+
+    function renderCfCreateModal() {
+        var res = getCfFilteredInventory();
+        var base = res.base;
+        var filtered = res.filtered;
+        var idSet = {};
+        base.forEach(function(it) {
+            if (it && it.id) idSet[String(it.id)] = it;
+        });
+        cfCreateState.selectedIds = cfCreateState.selectedIds.filter(function(id) { return Boolean(idSet[id]); });
+
+        var totalInvVal = base.reduce(function(sum, it) { return sum + (Number(it && it.value) || 0); }, 0);
+        var selectedVal = cfCreateState.selectedIds.reduce(function(sum, id) {
+            return sum + (Number(idSet[id] && idSet[id].value) || 0);
+        }, 0);
+        var roundedSelected = formatValue(selectedVal);
+
+        $("#cfCreateSelectedVal").text(roundedSelected);
+        $("#cfCreateInvVal").text(formatValue(totalInvVal));
+        $("#cfCreateBtnVal").text(roundedSelected);
+
+        var hasRange = Number(cfCreateState.minValue) > 0 && Number(cfCreateState.maxValue) > 0;
+        var inRange = !hasRange || (roundedSelected >= Number(cfCreateState.minValue) && roundedSelected <= Number(cfCreateState.maxValue));
+        var rangeStat = $("#cfCreateRangeStat");
+        if (hasRange) {
+            var rangeTxt = formatValue(cfCreateState.minValue) + " - " + formatValue(cfCreateState.maxValue);
+            if (Number(cfCreateState.maxItems) > 0) {
+                rangeTxt += " (" + Number(cfCreateState.maxItems) + " max)";
+            }
+            $("#cfCreateRangeVal").text(rangeTxt);
+            rangeStat.removeClass("hidden").toggleClass("is-ok", cfCreateState.selectedIds.length > 0 && inRange).toggleClass("is-bad", cfCreateState.selectedIds.length > 0 && !inRange);
+        } else {
+            rangeStat.addClass("hidden").removeClass("is-ok is-bad");
+        }
+
+        var canSubmit = cfCreateState.selectedIds.length > 0 && inRange;
+        $("#cfCreateSubmitBtn").prop("disabled", !canSubmit);
+
+        var bodyEl = $("#cfCreateBody");
+        bodyEl.empty();
+
+        if (filtered.length === 0) {
+            var hasAnyItems = base.length > 0;
+            var emptyWrap = $('<div class="cf-create-empty"></div>');
+            emptyWrap.append($('<div class="cf-create-empty-title"></div>').text(hasAnyItems ? "No matching items" : "No items yet"));
+            emptyWrap.append($('<div class="cf-create-empty-sub"></div>').text(
+                hasAnyItems
+                    ? "Try clearing your search or changing item filters."
+                    : (cfCreateState.emptySub || "Your inventory is empty — deposit items to start playing.")
+            ));
+            if (!hasAnyItems) {
+                emptyWrap.append(
+                    $('<button type="button" class="cf-create-deposit-btn"></button>')
+                        .html('<span>+</span><span>Deposit Items</span>')
+                        .on("click", function() {
+                            closeCfCreateModal();
+                            openDepositModal();
+                        })
+                );
+            }
+            bodyEl.append(emptyWrap);
+        } else {
+            var grid = $('<div class="cf-create-grid"></div>');
+            filtered.forEach(function(item) {
+                var id = String(item.id);
+                var isSelected = cfCreateState.selectedIds.indexOf(id) >= 0;
+                var shortName = formatShortPetName(item.name || "Pet");
+                var card = $('<button type="button" class="cf-create-card"></button>')
+                    .toggleClass("is-selected", isSelected)
+                    .on("click", function() { toggleCfCreateItem(id); });
+
+                if (isSafeItemImageUrl(item.imageUrl) || isSafeAvatarUrl(item.imageUrl)) {
+                    card.append(createPetImg("cf-create-card-img", item.imageUrl, shortName, undefined, item.name || shortName));
+                }
+                card.append($('<div class="cf-create-card-name"></div>').text(shortName));
+                card.append($('<div class="cf-create-card-val"></div>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(item.value || 0))) + '</span>'));
+                grid.append(card);
+            });
+            bodyEl.append(grid);
+        }
+
+        var visibleIds = filtered.map(function(it) { return String(it.id); });
+        var allVisibleSelected = visibleIds.length > 0 && visibleIds.every(function(id) {
+            return cfCreateState.selectedIds.indexOf(id) >= 0;
+        });
+        $("#cfCreateSelectAllBtn")
+            .toggleClass("hidden", !cfCreateState.showSelectAll || cfCreateState.singleSelect)
+            .prop("disabled", visibleIds.length === 0)
+            .text(allVisibleSelected ? "Unselect All" : "Select All");
+    }
+
+    function openGamePostModal(cfg) {
+        if (!currentUser) {
+            login();
+            return;
+        }
+        var o = cfg || {};
+        cfCreateState = {
+            selectedIds: [],
+            side: 1,
+            maxJoinItems: 0,
+            search: "",
+            sort: "desc",
+            category: "all",
+            variant: "all",
+            mode: o.mode || "coinflip_create",
+            title: o.title || "Create Match",
+            submitLabel: o.submitLabel || "Post Match",
+            showCoinControls: Boolean(o.showCoinControls),
+            showSelectAll: o.showSelectAll !== false && !o.singleSelect,
+            singleSelect: Boolean(o.singleSelect),
+            requirePositiveValue: o.requirePositiveValue !== false,
+            minValue: Number(o.minValue) || 0,
+            maxValue: Number(o.maxValue) || 0,
+            maxItems: Number(o.maxItems) || 0,
+            emptySub: o.emptySub || "Your inventory is empty — deposit items to start playing.",
+            onSubmit: typeof o.onSubmit === "function" ? o.onSubmit : null
+        };
+        $("#cfCreateTitleText").text(cfCreateState.title);
+        $("#cfCreateTitleIcon").html(GAME_POST_ICONS[o.icon] || GAME_POST_ICONS.coinflip);
+        $("#cfCreateSubmitLabel").text(cfCreateState.submitLabel);
+        $("#cfCreateCoinControls").toggleClass("hidden", !cfCreateState.showCoinControls);
+        $("#cfCreateOverlay").attr("aria-label", cfCreateState.title);
+        $("#cfCreateSearch").val("");
+        $("#cfCreateSort").val("desc");
+        $("#cfCreateCategory").val("all");
+        $("#cfCreateVariant").val("all");
+        $("#cfCreateMaxJoin").val("0");
+        setCfCreateSide(1);
+        renderCfCreateModal();
+        $("#cfCreateOverlay").removeClass("hidden");
+    }
+
+    function openCfCreateModal() {
+        openGamePostModal({
+            mode: "coinflip_create",
+            icon: "coinflip",
+            title: "Create Coinflip",
+            submitLabel: "Create Coinflip",
+            showCoinControls: true,
+            emptySub: "Your inventory is empty — deposit items to start flipping.",
+            onSubmit: function(chosenItems, chosenIds, extra) {
+                createMatchOK(extra.side, chosenIds, extra.maxJoinItems);
+            }
+        });
+    }
+
+    function closeCfCreateModal(ev) {
+        if (ev && ev.target && ev.target.id !== "cfCreateOverlay") return;
+        $("#cfCreateOverlay").addClass("hidden");
+    }
+
+    function submitCfCreateModal() {
+        if (!currentUser || cfCreateState.selectedIds.length === 0) return;
+        var res = getCfFilteredInventory();
+        var idSet = {};
+        res.base.forEach(function(it) {
+            if (it && it.id) idSet[String(it.id)] = it;
+        });
+        var chosenIds = cfCreateState.selectedIds.filter(function(id) { return Boolean(idSet[id]); });
+        if (chosenIds.length === 0) return;
+        var chosenItems = chosenIds.map(function(id) { return idSet[id]; });
+        var sum = formatValue(chosenItems.reduce(function(acc, it) { return acc + (Number(it && it.value) || 0); }, 0));
+        if (Number(cfCreateState.minValue) > 0 && Number(cfCreateState.maxValue) > 0) {
+            if (sum < Number(cfCreateState.minValue) || sum > Number(cfCreateState.maxValue)) return;
+        }
+        var extra = {
+            side: cfCreateState.side,
+            maxJoinItems: Number(cfCreateState.maxJoinItems) || 0
+        };
+        var cb = cfCreateState.onSubmit;
+        closeCfCreateModal();
+        if (typeof cb === "function") {
+            cb(chosenItems, chosenIds, extra);
+        } else {
+            createMatchOK(extra.side, chosenIds, extra.maxJoinItems);
+        }
+    }
+
     function createMatch() {
         if (!currentUser) {
             login();
             return;
         }
         updateCfLimitBadge();
-        if (myOpenMatchCount >= MAX_OPEN_MATCHES_PER_USER) {
-            Swal.fire({
-                title: "Open Coinflip Limit Reached",
-                text: "You can only have " + MAX_OPEN_MATCHES_PER_USER + " open coinflips at a time. Cancel one or wait for a player to join.",
-                icon: "warning",
-                confirmButtonText: "OK"
-            });
-            return;
-        }
-        value = 0;
-        minval = 1;
-        maxval = 0;
-        activeMaxJoinItems = 0;
-        createMatchJoinLimit = 0;
-        items = [];
-        populateSelItemList();
-        togglePopup('selitem');
-        $("#valheader").text("(No pet limit • Open: " + myOpenMatchCount + "/" + MAX_OPEN_MATCHES_PER_USER + ")");
-        updateSelItemFooter();
-        $("#fastSelectBtn").addClass("hidden");
-        $("#okbtn").off("click").removeAttr("onclick").on("click", createMatchside);
-        $("#okbtn").text("Choose Side & Limit");
-        $("#okbtn").prop("disabled", true);
+        openCfCreateModal();
     }
 
     function joinMatch(game_id, minV, maxV, maxJoin) {
-        if (!currentUser) {
-            login();
-            return;
-        }
-        value = 0;
-        minval = formatValue(minV);
-        if (minval < 1) {
-            minval = 1;
-        }
-        maxval = formatValue(maxV);
+        var lo = formatValue(minV);
+        if (lo < 1) lo = 1;
+        var hi = formatValue(maxV);
         var parsedJoin = Number(maxJoin);
-        activeMaxJoinItems = isFinite(parsedJoin) && parsedJoin > 0 ? Math.floor(parsedJoin) : 0;
-        items = [];
-        populateSelItemList();
-        togglePopup('selitem');
-        var joinLimitLabel = activeMaxJoinItems > 0
-            ? ("Max " + activeMaxJoinItems + (activeMaxJoinItems === 1 ? " pet)" : " pets)"))
-            : "No pet limit)";
-        $("#valheader").text("(Value: " + minval + " - " + maxval + " • " + joinLimitLabel);
-        updateSelItemFooter();
-        var hasPets = Boolean(currentUser.inventory && currentUser.inventory.length > 0);
-        $("#fastSelectBtn").removeClass("hidden").prop("disabled", !hasPets);
-        $("#okbtn").off("click").removeAttr("onclick").on("click", function() {
-            joinMatchconf(game_id);
+        var cap = isFinite(parsedJoin) && parsedJoin > 0 ? Math.floor(parsedJoin) : 0;
+        openGamePostModal({
+            mode: "coinflip_join",
+            icon: "coinflip",
+            title: "Join Coinflip",
+            submitLabel: "Join Coinflip",
+            showCoinControls: false,
+            minValue: lo,
+            maxValue: hi,
+            maxItems: cap,
+            emptySub: "Deposit items totaling " + lo + " - " + hi + " Val to join.",
+            onSubmit: function(chosenItems, chosenIds) {
+                joinMatchOK(game_id, chosenIds);
+            }
         });
-        $("#okbtn").text("Join");
-        $("#okbtn").prop("disabled", true);
     }
 
     function joinMatchconf(game_id) {
@@ -3267,6 +3611,99 @@
 
 </div>
 <div id='popupblur' class="blur hidden"></div>
+<div id="cfCreateOverlay" class="cf-create-overlay hidden" role="dialog" aria-modal="true" aria-label="Create Coinflip" onclick="closeCfCreateModal(event)">
+    <div class="cf-create-modal" onclick="event.stopPropagation()">
+        <div class="cf-create-head">
+            <div class="cf-create-title-wrap">
+                <span id="cfCreateTitleIcon" class="cf-create-title-icon-wrap" aria-hidden="true">
+                    <svg class="cf-create-title-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1d85ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="9" cy="6" rx="5" ry="2.2"></ellipse><path d="M4 6v4c0 1.2 2.2 2.2 5 2.2s5-1 5-2.2V6"></path><path d="M4 10v4c0 1.2 2.2 2.2 5 2.2 1.1 0 2.1-.15 3-.4"></path><ellipse cx="16" cy="13" rx="5" ry="2.2"></ellipse><path d="M11 13v4c0 1.2 2.2 2.2 5 2.2s5-1 5-2.2v-4"></path></svg>
+                </span>
+                <h2 id="cfCreateTitleText">Create Coinflip</h2>
+            </div>
+            <button type="button" class="cf-create-close" onclick="closeCfCreateModal()" aria-label="Close">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+        <div class="cf-create-controls">
+            <div class="cf-create-search-wrap">
+                <svg class="cf-create-search-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="cfCreateSearch" class="cf-create-input" placeholder="Search items" oninput="cfCreateState.search=this.value; renderCfCreateModal();">
+            </div>
+            <select id="cfCreateSort" class="cf-create-select" aria-label="Sort items" onchange="cfCreateState.sort=this.value; renderCfCreateModal();">
+                <option value="desc">High to low</option>
+                <option value="asc">Low to high</option>
+                <option value="az">A - Z</option>
+            </select>
+            <select id="cfCreateCategory" class="cf-create-select" aria-label="Filter category" onchange="cfCreateState.category=this.value; renderCfCreateModal();">
+                <option value="all">All items</option>
+                <option value="pet">Pets</option>
+                <option value="potion">Potions</option>
+                <option value="petwear">Pet Wear</option>
+            </select>
+            <select id="cfCreateVariant" class="cf-create-select" aria-label="Filter variant" onchange="cfCreateState.variant=this.value; renderCfCreateModal();">
+                <option value="all">All variants</option>
+                <option value="normal">Normal</option>
+                <option value="neon">Neon</option>
+                <option value="mega">Mega Neon</option>
+                <option value="fr">Fly Ride</option>
+                <option value="f">Fly</option>
+                <option value="r">Ride</option>
+            </select>
+        </div>
+        <div class="cf-create-stats-row">
+            <div class="cf-create-stat">
+                <span>Selected:</span>
+                <span class="cf-create-stat-val"><svg class="val-gem-icon" width="13" height="13" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0038ff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z" transform="translate(1 1)"/><path fill="#087bff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z"/><path fill="#38bdf8" d="M4 3h8v2H3V4h1V3zm1 2h6v2h-1v1H9v1H7V8H6V7H5V5z"/><rect x="4" y="3" width="3" height="2" fill="#ffffff"/><rect x="7" y="4" width="2" height="1" fill="#ffffff"/><rect x="6" y="6" width="1" height="1" fill="#ffffff"/></svg><strong id="cfCreateSelectedVal">0</strong></span>
+            </div>
+            <div class="cf-create-stat">
+                <span>Inventory:</span>
+                <span class="cf-create-stat-val"><svg class="val-gem-icon" width="13" height="13" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0038ff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z" transform="translate(1 1)"/><path fill="#087bff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z"/><path fill="#38bdf8" d="M4 3h8v2H3V4h1V3zm1 2h6v2h-1v1H9v1H7V8H6V7H5V5z"/><rect x="4" y="3" width="3" height="2" fill="#ffffff"/><rect x="7" y="4" width="2" height="1" fill="#ffffff"/><rect x="6" y="6" width="1" height="1" fill="#ffffff"/></svg><strong id="cfCreateInvVal">0</strong></span>
+            </div>
+            <div id="cfCreateRangeStat" class="cf-create-stat cf-create-range-stat hidden">
+                <span>Target:</span>
+                <strong id="cfCreateRangeVal">0 - 0</strong>
+            </div>
+        </div>
+        <div id="cfCreateBody" class="cf-create-body"></div>
+        <div class="cf-create-footer">
+            <div id="cfCreateCoinControls" class="cf-create-footer-left">
+                <div class="cf-create-sides">
+                    <button type="button" id="cfCreateSideHeads" class="cf-create-coin-btn is-active" onclick="setCfCreateSide(1)" aria-label="Heads" title="Heads">
+                        <span class="coin-badge coin-heads cf-create-coin-face" aria-hidden="true"></span>
+                    </button>
+                    <button type="button" id="cfCreateSideTails" class="cf-create-coin-btn" onclick="setCfCreateSide(0)" aria-label="Tails" title="Tails">
+                        <span class="coin-badge coin-tails cf-create-coin-face" aria-hidden="true"></span>
+                    </button>
+                </div>
+                <label class="cf-create-limit-label" for="cfCreateMaxJoin">Max items</label>
+                <select id="cfCreateMaxJoin" class="cf-create-select cf-create-limit-select" onchange="cfCreateState.maxJoinItems=Number(this.value)||0;">
+                    <option value="0">No limit</option>
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                    <option value="15">15</option>
+                    <option value="20">20</option>
+                </select>
+            </div>
+            <div class="cf-create-footer-right">
+                <button type="button" id="cfCreateSelectAllBtn" class="cf-create-selectall-btn" onclick="toggleCfCreateSelectAll()">Select All</button>
+                <button type="button" id="cfCreateSubmitBtn" class="cf-create-submit-btn" onclick="submitCfCreateModal()" disabled>
+                    <span id="cfCreateSubmitLabel">Create Coinflip</span>
+                    <span class="cf-create-submit-val"><svg class="val-gem-icon" width="13" height="13" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#0038ff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z" transform="translate(1 1)"/><path fill="#087bff" d="M4 2h8v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7H3V6H2V4h1V3h1V2z"/><path fill="#38bdf8" d="M4 3h8v2H3V4h1V3zm1 2h6v2h-1v1H9v1H7V8H6V7H5V5z"/><rect x="4" y="3" width="3" height="2" fill="#ffffff"/><rect x="7" y="4" width="2" height="1" fill="#ffffff"/><rect x="6" y="6" width="1" height="1" fill="#ffffff"/></svg><span id="cfCreateBtnVal">0</span></span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 <div id='selitem' class="popup hidden">
     <div class="selitem-head">
         <h2>Select Items</h2>
@@ -3515,7 +3952,8 @@
     }
 
     function updateHeaderInventoryValue(user) {
-        var inv = user && Array.isArray(user.inventory) ? user.inventory : [];
+        var rawInv = user && Array.isArray(user.inventory) ? user.inventory : [];
+        var inv = typeof filterItemsForMinElve === "function" ? filterItemsForMinElve(rawInv) : rawInv;
         var total = inv.reduce(function(acc, it) {
             return acc + (Number(it && it.value) || 0);
         }, 0);
@@ -3523,7 +3961,7 @@
     }
 
     function hideAllMainViews() {
-        $("#homeView, #coinflipView, #jackpotView, #blackjackView, #inventoryView, #statsView, #ownerView").addClass("hidden");
+        $("#homeView, #coinflipView, #jackpotView, #blackjackView, #rpsView, #inventoryView, #statsView, #ownerView").addClass("hidden");
         $("#inventoryBagBtn").removeClass("is-active");
     }
 
@@ -4224,13 +4662,13 @@
                 ? m.players[0].items
                 : (m.hostItem ? [m.hostItem] : []);
             var hostPetsRow = $('<span class="bj-mini-pets-row"></span>');
-            hostItemsList.slice(0, 3).forEach(function(it) {
+            hostItemsList.slice(0, 4).forEach(function(it) {
                 if (it && isSafeItemImageUrl(it.imageUrl)) {
                     hostPetsRow.append(createPetImg("bj-mini-pet-img", it.imageUrl, it.name || "Pet", undefined, it.name || "Pet"));
                 }
             });
-            if (hostItemsList.length > 3) {
-                hostPetsRow.append($('<span class="bj-mini-more"></span>').text("+" + (hostItemsList.length - 3)));
+            if (hostItemsList.length > 4) {
+                hostPetsRow.append($('<span class="bj-mini-more"></span>').text("+" + (hostItemsList.length - 4)));
             }
             hostPet.append(hostPetsRow);
             hostPet.append($('<span class="bj-mini-val"></span>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(m.potValue || m.hostValue || 0))) + '</span>'));
@@ -4531,76 +4969,15 @@
     }
 
     function openBlackjackCreatePicker() {
-        if (!currentUser) {
-            login();
-            return;
-        }
-        var inv = Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
-        var eligible = inv.filter(function(item) { return (Number(item && item.value) || 0) > 0; });
-        if (eligible.length === 0) {
-            Swal.fire({
-                title: "No Eligible Pets",
-                text: "You need at least one pet to post a Blackjack match.",
-                icon: "info"
-            });
-            return;
-        }
-        var selectedMap = {};
-        var root = $('<div></div>');
-
-        var summary = $('<div class="bj-picker-summary"></div>');
-        var countSpan = $('<span></span>').text("Pets: 0");
-        var totalSpan = $('<span class="is-bad"></span>').text("Total: 0 Val");
-        summary.append(countSpan).append(totalSpan);
-        root.append(summary);
-
-        function refreshSummary() {
-            var chosen = eligible.filter(function(it) { return Boolean(selectedMap[it.id]); });
-            var sum = chosen.reduce(function(acc, it) { return acc + (Number(it.value) || 0); }, 0);
-            countSpan.text("Pets: " + chosen.length);
-            totalSpan.text("Total: " + formatValue(sum) + " Val").toggleClass("is-ok", sum >= 1).toggleClass("is-bad", sum < 1);
-        }
-
-        var wrap = $('<div class="gw-picker-grid"></div>');
-        eligible.forEach(function(item) {
-            var card = $('<button type="button" class="gw-picker-card"></button>');
-            if (isSafeItemImageUrl(item.imageUrl)) {
-                card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
-            }
-            card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
-            card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
-            card.on("click", function() {
-                if (selectedMap[item.id]) {
-                    delete selectedMap[item.id];
-                    card.removeClass("is-selected");
-                } else {
-                    selectedMap[item.id] = item;
-                    card.addClass("is-selected");
-                }
-                refreshSummary();
-            });
-            wrap.append(card);
-        });
-        root.append(wrap);
-
-        Swal.fire({
+        openGamePostModal({
+            mode: "blackjack_create",
+            icon: "blackjack",
             title: "Post 1v1 Blackjack",
-            html: root[0],
-            showConfirmButton: true,
-            confirmButtonText: "Post Match",
-            showCancelButton: true,
-            cancelButtonText: "Close",
-            preConfirm: function() {
-                var chosen = Object.keys(selectedMap).map(function(k) { return selectedMap[k]; });
-                if (chosen.length === 0) {
-                    Swal.showValidationMessage("Select at least 1 pet to wager.");
-                    return false;
-                }
-                return { items: chosen };
-            }
-        }).then(function(r) {
-            if (r.isConfirmed && r.value) {
-                createBlackjackMatch(r.value.items);
+            submitLabel: "Post Match",
+            showCoinControls: false,
+            emptySub: "Your inventory is empty — deposit items to play Blackjack.",
+            onSubmit: function(chosenItems) {
+                createBlackjackMatch(chosenItems);
             }
         });
     }
@@ -4672,79 +5049,17 @@
         var bjSpread = Math.max(2, Math.floor(bjHostVal * 0.05));
         var minV = formatValue(m.minJoinValue || Math.max(1, bjHostVal - bjSpread));
         var maxV = formatValue(m.maxJoinValue || (bjHostVal + bjSpread));
-        var inv = Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
-        var eligible = inv.filter(function(item) { return (Number(item && item.value) || 0) > 0; });
-        if (eligible.length === 0) {
-            Swal.fire({
-                title: "No Eligible Pets",
-                text: "You need pets totaling between " + minV + " and " + maxV + " Val to join this table.",
-                icon: "info"
-            });
-            return;
-        }
-        var selectedMap = {};
-        var root = $('<div></div>');
-        root.append($('<div class="bj-picker-label"></div>').text("Required Total: " + minV + " - " + maxV + " Val"));
-
-        var summary = $('<div class="bj-picker-summary"></div>');
-        var countSpan = $('<span></span>').text("Pets: 0");
-        var totalSpan = $('<span class="is-bad"></span>').text("Total: 0 Val");
-        summary.append(countSpan).append(totalSpan);
-        root.append(summary);
-
-        function refreshSummary() {
-            var chosen = eligible.filter(function(it) { return Boolean(selectedMap[it.id]); });
-            var sum = chosen.reduce(function(acc, it) { return acc + (Number(it.value) || 0); }, 0);
-            var inRange = sum >= minV && sum <= maxV;
-            countSpan.text("Pets: " + chosen.length);
-            totalSpan.text("Total: " + formatValue(sum) + " Val").toggleClass("is-ok", inRange).toggleClass("is-bad", !inRange);
-        }
-
-        var wrap = $('<div class="gw-picker-grid"></div>');
-        eligible.forEach(function(item) {
-            var card = $('<button type="button" class="gw-picker-card"></button>');
-            if (isSafeItemImageUrl(item.imageUrl)) {
-                card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
-            }
-            card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
-            card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
-            card.on("click", function() {
-                if (selectedMap[item.id]) {
-                    delete selectedMap[item.id];
-                    card.removeClass("is-selected");
-                } else {
-                    selectedMap[item.id] = item;
-                    card.addClass("is-selected");
-                }
-                refreshSummary();
-            });
-            wrap.append(card);
-        });
-        root.append(wrap);
-
-        Swal.fire({
+        openGamePostModal({
+            mode: "blackjack_join",
+            icon: "blackjack",
             title: "Join 1v1 Blackjack",
-            html: root[0],
-            showConfirmButton: true,
-            confirmButtonText: "Join Match",
-            showCancelButton: true,
-            cancelButtonText: "Close",
-            preConfirm: function() {
-                var chosen = Object.keys(selectedMap).map(function(k) { return selectedMap[k]; });
-                if (chosen.length === 0) {
-                    Swal.showValidationMessage("Select at least 1 pet.");
-                    return false;
-                }
-                var sum = chosen.reduce(function(acc, it) { return acc + (Number(it.value) || 0); }, 0);
-                if (sum < minV || sum > maxV) {
-                    Swal.showValidationMessage("Total value must be between " + minV + " and " + maxV + " Val.");
-                    return false;
-                }
-                return { items: chosen };
-            }
-        }).then(function(r) {
-            if (r.isConfirmed && r.value) {
-                joinBlackjackMatch(matchId, r.value.items);
+            submitLabel: "Join Match",
+            showCoinControls: false,
+            minValue: minV,
+            maxValue: maxV,
+            emptySub: "Deposit pets totaling " + minV + " - " + maxV + " Val to join.",
+            onSubmit: function(chosenItems) {
+                joinBlackjackMatch(matchId, chosenItems);
             }
         });
     }
@@ -4831,6 +5146,891 @@
         }
         if (activeBlackjackId === Number(match.id) && match.status !== "cancelled") {
             renderBlackjackTable(match, false);
+        }
+    }
+
+    // --- Rock Paper Scissors 1v1 PvP Mode ---
+    var rpsAudioCtx = null;
+    var rpsRevealAnim = {
+        key: null,
+        phase: "idle",
+        timers: [],
+        soundPlayedKey: null
+    };
+
+    (function preloadRpsHandSprites() {
+        var moves = ["rock", "paper", "scissors"];
+        var colors = ["blue", "purple"];
+        moves.forEach(function(mv) {
+            colors.forEach(function(col) {
+                var im = new Image();
+                im.src = "/assets/rps/" + mv + "-" + col + ".png";
+            });
+        });
+    })();
+
+    function clearRpsRevealTimers() {
+        if (rpsRevealAnim && Array.isArray(rpsRevealAnim.timers)) {
+            rpsRevealAnim.timers.forEach(function(t) { clearTimeout(t); });
+            rpsRevealAnim.timers = [];
+        }
+    }
+
+    function playRpsSound(type) {
+        try {
+            var AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            if (!rpsAudioCtx) rpsAudioCtx = new AudioCtx();
+            if (rpsAudioCtx.state === "suspended") {
+                rpsAudioCtx.resume().catch(function() {});
+            }
+            var now = rpsAudioCtx.currentTime;
+            var playTone = function(freq, delay, dur, gainVal, wave) {
+                var osc = rpsAudioCtx.createOscillator();
+                var gain = rpsAudioCtx.createGain();
+                osc.type = wave || "triangle";
+                osc.frequency.setValueAtTime(freq, now + delay);
+                gain.gain.setValueAtTime(0.0001, now + delay);
+                gain.gain.exponentialRampToValueAtTime(gainVal, now + delay + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
+                osc.connect(gain);
+                gain.connect(rpsAudioCtx.destination);
+                osc.start(now + delay);
+                osc.stop(now + delay + dur + 0.02);
+            };
+            if (type === "lock") {
+                playTone(520, 0, 0.09, 0.06, "triangle");
+            } else if (type === "beat") {
+                playTone(210, 0, 0.075, 0.065, "square");
+            } else if (type === "tie") {
+                playTone(440, 0, 0.1, 0.05, "sine");
+                playTone(440, 0.12, 0.12, 0.05, "sine");
+            } else if (type === "roundWin") {
+                playTone(523.25, 0, 0.11, 0.07, "triangle");
+                playTone(659.25, 0.09, 0.16, 0.07, "triangle");
+            } else if (type === "roundLoss") {
+                playTone(349.23, 0, 0.12, 0.06, "sawtooth");
+                playTone(261.63, 0.1, 0.18, 0.05, "sawtooth");
+            } else if (type === "matchWin") {
+                playTone(523.25, 0, 0.12, 0.08, "triangle");
+                playTone(659.25, 0.1, 0.12, 0.08, "triangle");
+                playTone(783.99, 0.2, 0.15, 0.09, "triangle");
+                playTone(1046.5, 0.32, 0.28, 0.09, "triangle");
+            }
+        } catch (_err) {}
+    }
+
+    function showRpsView() {
+        closeAccountMenu();
+        closeGamesMenu();
+        closeMobileDrawers();
+        hideAllMainViews();
+        $("#rpsView").removeClass("hidden");
+        animateViewElement("#rpsView");
+        $(".leftsidebar").removeClass("inv-sidebar-hidden");
+        $(".main").removeClass("main-no-left");
+        setBottomNavActive("games");
+        if (currentUser) syncUserAvatarElements();
+        loadRpsView();
+    }
+
+    function isRpsParticipant(m, userId) {
+        if (!m || !userId) return false;
+        if (Array.isArray(m.players) && m.players.length > 0) {
+            return m.players.some(function(p) { return Number(p.userId) === Number(userId); });
+        }
+        return Number(m.hostId) === Number(userId) || Number(m.joinerId) === Number(userId);
+    }
+
+    function isLockedInRps(m) {
+        if (!m || (m.status !== "choosing" && m.status !== "revealing") || !currentUser) return false;
+        return isRpsParticipant(m, Number(currentUser.userId));
+    }
+
+    function findMyActiveRps() {
+        if (!currentUser) return null;
+        var myId = Number(currentUser.userId);
+        return rpsMatches.find(function(m) {
+            return m && (m.status === "choosing" || m.status === "revealing") && isRpsParticipant(m, myId);
+        }) || null;
+    }
+
+    function enforceActiveRpsTable() {
+        var active = findMyActiveRps();
+        if (!active) return;
+        if (activeRpsId !== Number(active.id) || $("#rpsTableOverlay").hasClass("hidden")) {
+            openRpsTable(active.id);
+        }
+    }
+
+    function handleRpsOverlayBackdropClick(ev) {
+        if (ev && ev.target && ev.target.id === "rpsTableOverlay") {
+            closeRpsTable();
+        }
+    }
+
+    $(document).on("keydown", function(ev) {
+        if (activeRpsId === null || $("#rpsTableOverlay").hasClass("hidden")) return;
+        var tag = ev.target && ev.target.tagName ? ev.target.tagName.toLowerCase() : "";
+        if (tag === "input" || tag === "textarea") return;
+        if (ev.key === "Escape") {
+            closeRpsTable();
+            return;
+        }
+        var m = rpsMatches.find(function(x) { return Number(x.id) === Number(activeRpsId); });
+        if (!m || m.status !== "choosing" || !currentUser) return;
+        var myId = Number(currentUser.userId);
+        var isHost = Number(m.hostId) === myId;
+        var isJoiner = Number(m.joinerId) === myId;
+        if (!isHost && !isJoiner) return;
+        var alreadyLocked = isHost ? Boolean(m.hostLocked) : Boolean(m.joinerLocked);
+        if (alreadyLocked) return;
+        if (ev.key === "1") sendRpsMove("rock");
+        else if (ev.key === "2") sendRpsMove("paper");
+        else if (ev.key === "3") sendRpsMove("scissors");
+    });
+
+    function loadRpsView() {
+        fetch("/api/rps", { credentials: "same-origin" })
+            .then(function(res) { return res.json(); })
+            .then(function(data) {
+                rpsLoadedOnce = true;
+                rpsMatches = Array.isArray(data && data.matches) ? data.matches : [];
+                renderRpsList();
+                if (activeRpsId !== null) {
+                    var active = rpsMatches.find(function(x) { return Number(x.id) === Number(activeRpsId); });
+                    if (active) renderRpsTable(active);
+                }
+                enforceActiveRpsTable();
+            })
+            .catch(function() {
+                rpsLoadedOnce = true;
+                renderRpsList();
+            });
+    }
+
+    function getRpsMoveLabel(move) {
+        if (move === "rock") return "Rock";
+        if (move === "paper") return "Paper";
+        if (move === "scissors") return "Scissors";
+        return "Hidden";
+    }
+
+    function getRpsHandSvg(move, stateClass) {
+        var cls = "rps-hand-svg " + (stateClass || "");
+        if (move === "rock") {
+            return '<svg class="' + cls + '" viewBox="0 0 64 64" aria-hidden="true">' +
+                '<rect x="14" y="20" width="36" height="28" rx="12" fill="#087bff" stroke="#ffffff" stroke-width="3"/>' +
+                '<path d="M22 20v-4a4 4 0 0 1 8 0v4M30 19v-5a4 4 0 0 1 8 0v5M38 20v-3a4 4 0 0 1 8 0v6" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>' +
+                '<path d="M18 32h14a4 4 0 0 1 0 8H18" fill="#38bdf8" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>' +
+                '</svg>';
+        }
+        if (move === "paper") {
+            return '<svg class="' + cls + '" viewBox="0 0 64 64" aria-hidden="true">' +
+                '<rect x="16" y="10" width="32" height="44" rx="6" fill="#087bff" stroke="#ffffff" stroke-width="3"/>' +
+                '<path d="M23 22h18M23 31h18M23 40h12" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>' +
+                '<path d="M38 10v10h10" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linejoin="round"/>' +
+                '</svg>';
+        }
+        if (move === "scissors") {
+            return '<svg class="' + cls + '" viewBox="0 0 64 64" aria-hidden="true">' +
+                '<circle cx="20" cy="46" r="8" fill="#087bff" stroke="#ffffff" stroke-width="3"/>' +
+                '<circle cx="44" cy="46" r="8" fill="#087bff" stroke="#ffffff" stroke-width="3"/>' +
+                '<path d="M24 39L44 12M40 39L20 12" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round"/>' +
+                '<circle cx="32" cy="26" r="3.5" fill="#38bdf8"/>' +
+                '</svg>';
+        }
+        return '<svg class="' + cls + '" viewBox="0 0 64 64" aria-hidden="true">' +
+            '<circle cx="32" cy="32" r="22" fill="#101726" stroke="#26385c" stroke-width="3" stroke-dasharray="6 4"/>' +
+            '<path d="M26 25a6 6 0 1 1 8 5.5c-2 .8-2.5 2-2.5 4.5" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/>' +
+            '<circle cx="31.5" cy="43" r="2.2" fill="#ffffff"/>' +
+            '</svg>';
+    }
+
+    function renderRpsList() {
+        var container = $("#rpsList");
+        if (!container.length) return;
+        container.empty();
+        var visible = rpsMatches.filter(function(m) { return m && m.status !== "cancelled"; });
+        if (visible.length === 0) {
+            container.append($('<div class="inv-empty-state"></div>').text(rpsLoadedOnce ? "No Rock Paper Scissors matches yet. Post one to start!" : "Loading matches..."));
+            return;
+        }
+        visible.forEach(function(m) {
+            var players = Array.isArray(m.players) ? m.players : [];
+            var seat1 = players[0] || null;
+            var seat2 = players[1] || null;
+            var myId = currentUser ? Number(currentUser.userId) : null;
+            var isHost = myId !== null && myId === Number(m.hostId);
+            var isSeated = myId !== null && isRpsParticipant(m, myId);
+            var isLive = m.status === "choosing" || m.status === "revealing";
+            var isOpen = m.status === "open";
+            var isDone = m.status === "completed";
+            var isAdminRps = Boolean(currentUser && (currentUser.isOwner || currentUser.isCoOwner));
+            var hostItemsList = (seat1 && Array.isArray(seat1.items) && seat1.items.length > 0)
+                ? seat1.items
+                : (m.hostItem ? [m.hostItem] : []);
+            var joinerItemsList = (seat2 && Array.isArray(seat2.items) && seat2.items.length > 0)
+                ? seat2.items
+                : (m.joinerItem ? [m.joinerItem] : []);
+            var potVal = Number(m.potValue) || ((Number(m.hostValue) || 0) + (Number(m.joinerValue) || 0));
+
+            var card = $('<div class="rps-card"></div>');
+            if (isSeated) card.addClass("is-mine");
+            if (isLive) card.addClass("is-live");
+            if (isDone) card.addClass("is-done");
+
+            // Left column: players + actions when open
+            var playersCol = $('<div class="rps-card-players"></div>');
+
+            var topRow = $('<div class="rps-card-player-row"></div>');
+            var topUserWrap = $('<div class="rps-card-user"></div>');
+            if (isSafeAvatarUrl(m.hostAvatarUrl)) {
+                var hostInit = String(m.hostUsername || "H").trim().charAt(0).toUpperCase() || "H";
+                topUserWrap.append(createAvatarImg("match-avatar", m.hostAvatarUrl, m.hostUsername || "Host", hostInit));
+            } else {
+                var hostFallback = String(m.hostUsername || "H").trim().charAt(0).toUpperCase() || "H";
+                topUserWrap.append($('<span class="match-bot-avatar" aria-hidden="true"></span>').text(hostFallback));
+            }
+            topUserWrap.append($('<span class="rps-card-username"></span>').text(m.hostUsername || "Host"));
+            topRow.append(topUserWrap);
+            if (!isOpen) {
+                var hostWonMatch = isDone && Number(m.winnerId) === Number(m.hostId);
+                topRow.append(
+                    $('<span class="rps-card-score"></span>')
+                        .toggleClass("is-winner", hostWonMatch)
+                        .text((Number(m.hostWins) || 0) + "W")
+                );
+            }
+            playersCol.append(topRow);
+
+            var botRow = $('<div class="rps-card-player-row"></div>');
+            if (isOpen) {
+                var openActions = $('<div class="rps-card-actions"></div>');
+                if (isHost) {
+                    openActions.append(
+                        $('<button type="button" class="btn-secondary rps-card-btn">Cancel</button>').on("click", function() {
+                            cancelRpsMatch(m.id);
+                        })
+                    );
+                    openActions.append(
+                        $('<button type="button" class="btn-primary rps-card-btn">View</button>').on("click", function() {
+                            openRpsTable(m.id);
+                        })
+                    );
+                    openActions.append(
+                        $('<button type="button" class="btn-secondary rps-card-btn">Call Bot</button>').on("click", function() {
+                            callRpsBot(m.id);
+                        })
+                    );
+                } else {
+                    openActions.append(
+                        $('<button type="button" class="btn-primary rps-card-btn">Join</button>').on("click", function() {
+                            openRpsJoinPicker(m.id);
+                        })
+                    );
+                    openActions.append(
+                        $('<button type="button" class="btn-secondary rps-card-btn">Spectate</button>').on("click", function() {
+                            openRpsTable(m.id);
+                        })
+                    );
+                    if (isAdminRps) {
+                        openActions.append(
+                            $('<button type="button" class="btn-secondary rps-card-btn">Call Bot</button>').on("click", function() {
+                                callRpsBot(m.id);
+                            })
+                        );
+                    }
+                }
+                botRow.append(openActions);
+            } else {
+                var oppName = (seat2 && seat2.username) || m.joinerUsername || "Player";
+                var oppAv = (seat2 && seat2.avatarUrl) || m.joinerAvatarUrl || "";
+                var botUserWrap = $('<div class="rps-card-user"></div>');
+                if (isSafeAvatarUrl(oppAv)) {
+                    var oppInit = String(oppName).trim().charAt(0).toUpperCase() || "P";
+                    botUserWrap.append(createAvatarImg("match-avatar", oppAv, oppName, oppInit));
+                } else {
+                    botUserWrap.append($('<span class="match-bot-avatar" aria-hidden="true"></span>').text(String(oppName).trim().charAt(0).toUpperCase() || "P"));
+                }
+                botUserWrap.append($('<span class="rps-card-username"></span>').text(oppName));
+                botRow.append(botUserWrap);
+                var joinerWonMatch = isDone && Number(m.winnerId) !== Number(m.hostId);
+                botRow.append(
+                    $('<span class="rps-card-score"></span>')
+                        .toggleClass("is-winner", joinerWonMatch)
+                        .text((Number(m.joinerWins) || 0) + "W")
+                );
+            }
+            playersCol.append(botRow);
+
+            // Middle: pets preview (capped at 4 + overflow count badge)
+            var itemsWrap = $('<div class="rps-card-items"></div>');
+            var combinedPets = isOpen ? hostItemsList : [].concat(hostItemsList).concat(joinerItemsList);
+            appendCappedPetNodes(itemsWrap, combinedPets, 4, "match-pet-img");
+
+            // Right: Status pill + Pot value + Action button (for live/completed)
+            var rightCol = $('<div class="rps-card-right"></div>');
+            var potInfo = $('<div class="rps-card-pot-info"></div>');
+            if (isLive) {
+                potInfo.append($('<div class="match-live-badge"><span class="match-live-dot" aria-hidden="true"></span><span>ROUND ' + (Number(m.currentRound) || 1) + '</span></div>'));
+            } else if (isOpen) {
+                potInfo.append($('<div class="rps-card-status is-open">WAITING</div>'));
+            } else {
+                potInfo.append($('<div class="rps-done-pill"></div>').text(m.winnerUsername ? ("WIN · " + m.winnerUsername) : "DONE"));
+            }
+            potInfo.append(
+                $('<div class="rps-card-pot-val"></div>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(potVal))) + '</span>')
+            );
+            rightCol.append(potInfo);
+
+            if (!isOpen) {
+                rightCol.append(
+                    $('<button type="button" class="' + (isLive ? 'btn-primary' : 'btn-secondary') + ' rps-card-btn rps-card-view-btn"></button>')
+                        .text(isLive ? (isSeated ? "Play" : "Spectate") : "View")
+                        .on("click", function() {
+                            openRpsTable(m.id);
+                        })
+                );
+            }
+
+            card.append(playersCol).append(itemsWrap).append(rightCol);
+            container.append(card);
+        });
+    }
+
+    function openRpsTable(matchId) {
+        var m = rpsMatches.find(function(x) { return Number(x.id) === Number(matchId); });
+        if (!m) return;
+        activeRpsId = Number(m.id);
+        $("#rpsTableOverlay").removeClass("hidden");
+        renderRpsTable(m);
+        startRpsTimer();
+    }
+
+    function closeRpsTable(force) {
+        if (!force && activeRpsId !== null) {
+            var current = rpsMatches.find(function(x) { return Number(x.id) === Number(activeRpsId); });
+            if (isLockedInRps(current)) {
+                return false;
+            }
+        }
+        activeRpsId = null;
+        clearRpsRevealTimers();
+        rpsRevealAnim.key = null;
+        rpsRevealAnim.phase = "idle";
+        stopRpsTimer();
+        $("#rpsTableOverlay").addClass("hidden").removeClass("is-locked");
+        return true;
+    }
+
+    function stopRpsTimer() {
+        if (rpsTimerInterval) {
+            clearInterval(rpsTimerInterval);
+            rpsTimerInterval = null;
+        }
+    }
+
+    function startRpsTimer() {
+        stopRpsTimer();
+        updateRpsTimer();
+        rpsTimerInterval = setInterval(updateRpsTimer, 200);
+    }
+
+    function updateRpsTimer() {
+        var timerEl = $("#rpsTurnTimer");
+        if (!timerEl.length) return;
+        if (activeRpsId === null) {
+            timerEl.text("").addClass("hidden");
+            return;
+        }
+        var m = rpsMatches.find(function(x) { return Number(x.id) === Number(activeRpsId); });
+        if (!m) {
+            timerEl.text("").addClass("hidden");
+            return;
+        }
+        if (m.status === "choosing" && m.roundEndsAt) {
+            var secs = Math.max(0, Math.ceil((Number(m.roundEndsAt) - Date.now()) / 1000));
+            timerEl.text(secs + "s").removeClass("hidden");
+            return;
+        }
+        if (m.status === "revealing" && m.revealEndsAt) {
+            var revSecs = Math.max(0, Math.ceil((Number(m.revealEndsAt) - Date.now()) / 1000));
+            timerEl.text("Next " + revSecs + "s").removeClass("hidden");
+            return;
+        }
+        timerEl.text("").addClass("hidden");
+    }
+
+    function getRpsSpriteUrl(move, color) {
+        var m = (move === "paper" || move === "scissors") ? move : "rock";
+        var c = color === "purple" ? "purple" : "blue";
+        return "/assets/rps/" + m + "-" + c + ".png";
+    }
+
+    function buildRpsPlayerHeaderHtml(seat, wins, move, locked, revealedPhase, isRoundWin, isMatchWinner, isHostSeat) {
+        if (!seat) {
+            return '<div class="rps-seat is-empty-header">' +
+                '<div class="rps-seat-empty-sub">Waiting for opponent...</div>' +
+            '</div>';
+        }
+        var pipsHtml = "";
+        for (var p = 0; p < 2; p++) {
+            pipsHtml += '<span class="rps-pip' + (p < wins ? " is-won" : "") + '"></span>';
+        }
+        var items = Array.isArray(seat.items) && seat.items.length > 0 ? seat.items : (seat.item ? [seat.item] : []);
+        var thumbs = "";
+        items.slice(0, 4).forEach(function(it) {
+            if (it && isSafeItemImageUrl(it.imageUrl)) {
+                thumbs += '<img class="bj-seat-pet-img" src="' + escapeHtml(it.imageUrl) + '" alt="' + escapeHtml(it.name || "Pet") + '" title="' + escapeHtml((it.name || "Pet") + " (" + formatValue(it.value || 0) + ")") + '">';
+            }
+        });
+        if (items.length > 4) {
+            thumbs += '<span class="bj-mini-more">+' + (items.length - 4) + '</span>';
+        }
+        var stateLabel = "Choosing...";
+        if (revealedPhase) {
+            stateLabel = getRpsMoveLabel(move);
+        } else if (locked || move) {
+            stateLabel = "Locked In";
+        }
+        var seatCls = "rps-seat" +
+            (isRoundWin ? " is-round-winner" : "") +
+            (isMatchWinner ? " is-match-winner" : "");
+        var avHtml = seat.avatarUrl && isSafeAvatarUrl(seat.avatarUrl)
+            ? '<img class="bj-seat-av" src="' + escapeHtml(seat.avatarUrl) + '" alt="' + escapeHtml(seat.username || "Player") + '">'
+            : '<span class="bj-seat-av rps-av-fallback">' + escapeHtml((seat.username || (isHostSeat ? "H" : "P")).charAt(0).toUpperCase()) + '</span>';
+
+        return '<div class="' + seatCls + '">' +
+            '<div class="rps-seat-head">' +
+                '<div class="bj-seat-user">' + avHtml + '<span class="bj-seat-name">' + escapeHtml(seat.username || "Player") + '</span></div>' +
+                '<div class="rps-pips" aria-label="' + wins + ' of 2 round wins">' + pipsHtml + '</div>' +
+            '</div>' +
+            '<div class="rps-seat-pot">' +
+                '<div class="bj-seat-pets-wrap">' + thumbs + '</div>' +
+                '<div class="rps-seat-meta-right">' +
+                    '<span class="rps-seat-state-tag">' + escapeHtml(stateLabel) + '</span>' +
+                    '<span class="bj-seat-pet-val">' + PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(seat.value || 0))) + '</span></span>' +
+                '</div>' +
+            '</div>' +
+        '</div>';
+    }
+
+    function computeRpsBannerInfo(m, myId, isHost, isJoiner) {
+        var roundWin = m.lastRoundWinner;
+        if (!roundWin && Array.isArray(m.roundHistory) && m.roundHistory.length > 0) {
+            roundWin = m.roundHistory[m.roundHistory.length - 1].winner;
+        }
+        if (!roundWin) return null;
+        if (roundWin === "tie") {
+            return { text: "DRAW", cls: "is-draw" };
+        }
+        if (isHost || isJoiner) {
+            var playerWon = (isHost && roundWin === "host") || (isJoiner && roundWin === "joiner");
+            return playerWon ? { text: "WIN", cls: "is-win" } : { text: "LOSE", cls: "is-lose" };
+        }
+        return roundWin === "host"
+            ? { text: "WIN", cls: "is-win" }
+            : { text: "WIN", cls: "is-purple-win" };
+    }
+
+    function playRpsRevealResultSound(m, myId) {
+        if (!currentUser || !myId) return;
+        var amHost = Number(m.hostId) === myId;
+        var amJoiner = Number(m.joinerId) === myId;
+        if (!amHost && !amJoiner) return;
+        var rw = m.lastRoundWinner;
+        if (rw === "tie") {
+            playRpsSound("tie");
+        } else if ((amHost && rw === "host") || (amJoiner && rw === "joiner")) {
+            playRpsSound("roundWin");
+        } else {
+            playRpsSound("roundLoss");
+        }
+    }
+
+    function renderRpsTable(m) {
+        if (!m) return;
+        var players = Array.isArray(m.players) ? m.players : [];
+        var seat1 = players[0] || null;
+        var seat2 = players[1] || null;
+        var myId = currentUser ? Number(currentUser.userId) : null;
+        var isHost = myId !== null && Number(m.hostId) === myId;
+        var isJoiner = myId !== null && Number(m.joinerId) === myId;
+        var isParticipant = isHost || isJoiner;
+        var isOwnerRps = Boolean(currentUser && (currentUser.isOwner || currentUser.isCoOwner));
+        var locked = isLockedInRps(m);
+
+        $("#rpsTableOverlay").toggleClass("is-locked", locked);
+        $("#rpsCloseBtn").toggleClass("hidden", locked);
+
+        var pending = rpsMyPendingMoves[m.id];
+        var myPendingMove = pending && Number(pending.round) === Number(m.currentRound) ? pending.move : null;
+        if (m.status !== "choosing") {
+            delete rpsMyPendingMoves[m.id];
+            myPendingMove = null;
+        }
+
+        var hist = Array.isArray(m.roundHistory) ? m.roundHistory : [];
+        var roundKey = m.id + ":" + (Number(m.currentRound) || 1) + ":" + hist.length;
+        var hostMoveFinal = m.hostMove || (hist.length > 0 ? hist[hist.length - 1].hostMove : null);
+        var joinerMoveFinal = m.joinerMove || (hist.length > 0 ? hist[hist.length - 1].joinerMove : null);
+
+        if (m.status === "revealing") {
+            if (rpsRevealAnim.key !== roundKey) {
+                clearRpsRevealTimers();
+                rpsRevealAnim.key = roundKey;
+                rpsRevealAnim.phase = "counting";
+                playRpsSound("beat");
+                rpsRevealAnim.timers.push(setTimeout(function() {
+                    playRpsSound("beat");
+                }, 400));
+                rpsRevealAnim.timers.push(setTimeout(function() {
+                    playRpsSound("beat");
+                }, 800));
+                rpsRevealAnim.timers.push(setTimeout(function() {
+                    rpsRevealAnim.phase = "revealed";
+                    if (rpsRevealAnim.soundPlayedKey !== roundKey) {
+                        rpsRevealAnim.soundPlayedKey = roundKey;
+                        playRpsRevealResultSound(m, myId);
+                    }
+                    var latest = rpsMatches.find(function(x) { return Number(x.id) === Number(m.id); }) || m;
+                    if (activeRpsId === Number(m.id) && !$("#rpsTableOverlay").hasClass("hidden")) {
+                        renderRpsTable(latest);
+                    }
+                }, 1200));
+            }
+        } else if (m.status === "completed") {
+            clearRpsRevealTimers();
+            rpsRevealAnim.key = roundKey;
+            rpsRevealAnim.phase = "revealed";
+        } else {
+            clearRpsRevealTimers();
+            rpsRevealAnim.key = null;
+            rpsRevealAnim.phase = "idle";
+        }
+
+        var isCountingPhase = m.status === "revealing" && rpsRevealAnim.phase === "counting";
+        var isRevealedPhase = (m.status === "revealing" && rpsRevealAnim.phase === "revealed") || m.status === "completed";
+
+        var leftStageMove = isRevealedPhase ? (hostMoveFinal || "rock") : "rock";
+        var rightStageMove = isRevealedPhase ? (joinerMoveFinal || "rock") : "rock";
+        var leftSpriteSrc = getRpsSpriteUrl(leftStageMove, "blue");
+        var rightSpriteSrc = getRpsSpriteUrl(rightStageMove, "purple");
+
+        var stageCls = "rps-duel-stage rps-stage-solo" +
+            (isCountingPhase ? " is-counting" : "") +
+            (isRevealedPhase ? " is-revealed" : "") +
+            (!seat2 ? " is-waiting" : "");
+
+        var bannerHtml = "";
+        if (isRevealedPhase) {
+            var banner = computeRpsBannerInfo(m, myId, isHost, isJoiner);
+            if (banner) {
+                bannerHtml = '<div class="rps-result-pixel ' + banner.cls + '">' + escapeHtml(banner.text) + '</div>';
+            }
+        }
+
+        var hostHasLocked = Boolean(m.hostLocked || m.hostMove || (isHost && myPendingMove));
+        var joinerHasLocked = Boolean(m.joinerLocked || m.joinerMove || (isJoiner && myPendingMove));
+        var isHostTurn = m.status === "choosing" && Boolean(seat1) && !hostHasLocked;
+        var isJoinerTurn = m.status === "choosing" && Boolean(seat2) && !joinerHasLocked;
+
+        function buildRpsTurnAvatar(seat, sideCls, isTurn, isLocked, fallbackChar) {
+            var cls = "rps-turn-av " + sideCls +
+                (isTurn ? " is-turn" : "") +
+                (!isTurn && isLocked && m.status === "choosing" ? " is-dim" : "") +
+                (!seat ? " is-empty" : "");
+            if (!seat) {
+                return '<div class="' + cls + '" aria-label="Waiting for opponent">?</div>';
+            }
+            var uname = escapeHtml(seat.username || "Player");
+            var inner = seat.avatarUrl && isSafeAvatarUrl(seat.avatarUrl)
+                ? '<img src="' + escapeHtml(seat.avatarUrl) + '" alt="' + uname + '">'
+                : '<span>' + escapeHtml((seat.username || fallbackChar).charAt(0).toUpperCase()) + '</span>';
+            return '<div class="' + cls + '" title="' + uname + '" aria-label="' + uname + (isTurn ? " turn" : "") + '">' + inner + '</div>';
+        }
+
+        var avatarsHtml = '<div class="rps-turn-avatars">' +
+            buildRpsTurnAvatar(seat1, "is-blue", isHostTurn, hostHasLocked, "H") +
+            buildRpsTurnAvatar(seat2, "is-purple", isJoinerTurn, joinerHasLocked, "P") +
+        '</div>';
+
+        var stageHtml = '<div class="' + stageCls + '">' +
+            avatarsHtml +
+            '<div class="rps-stage-hands">' +
+                '<div class="rps-stage-arm is-left">' +
+                    '<img class="rps-sprite-hand" src="' + leftSpriteSrc + '" alt="' + escapeHtml(getRpsMoveLabel(leftStageMove)) + '">' +
+                '</div>' +
+                bannerHtml +
+                '<div class="rps-stage-arm is-right">' +
+                    (seat2
+                        ? '<img class="rps-sprite-hand is-flipped" src="' + rightSpriteSrc + '" alt="' + escapeHtml(getRpsMoveLabel(rightStageMove)) + '">'
+                        : '<div class="rps-stage-wait-slot">?</div>') +
+                '</div>' +
+            '</div>' +
+        '</div>';
+
+        $("#rpsArenaGrid").html(stageHtml);
+        $("#rpsRoundHistory").addClass("hidden").empty();
+        $("#rpsSpectateText").addClass("hidden").empty();
+
+        var myMoveNow = isHost ? (m.hostMove || myPendingMove) : (isJoiner ? (m.joinerMove || myPendingMove) : null);
+        var myLocked = isHost ? (Boolean(m.hostLocked) || Boolean(myMoveNow)) : (isJoiner ? (Boolean(m.joinerLocked) || Boolean(myMoveNow)) : false);
+
+        if ((m.status === "choosing" || m.status === "revealing") && isParticipant) {
+            var controlsLocked = m.status !== "choosing" || myLocked;
+            $("#rpsControls").removeClass("hidden");
+            $(".rps-move-btn").each(function() {
+                var btnMove = this.getAttribute("data-move");
+                $(this)
+                    .prop("disabled", controlsLocked)
+                    .toggleClass("is-chosen", myMoveNow === btnMove);
+            });
+        } else {
+            $("#rpsControls").addClass("hidden");
+        }
+
+        var botWrap = $("#rpsOpenActions");
+        botWrap.empty();
+        if (m.status === "open" && (isHost || isOwnerRps)) {
+            botWrap.removeClass("hidden");
+            if (isHost) {
+                botWrap.append($('<button type="button" class="btn-secondary match-cancel-btn"></button>').text("Cancel").on("click", function() {
+                    cancelRpsMatch(m.id);
+                }));
+            }
+            botWrap.append($('<button type="button" class="btn-primary match-cancel-btn"></button>').text("Call Bot").on("click", function() {
+                callRpsBot(m.id);
+            }));
+        } else if (m.status === "open" && !isParticipant && currentUser) {
+            botWrap.removeClass("hidden");
+            botWrap.append($('<button type="button" class="btn-primary match-cancel-btn"></button>').text("Join Match").on("click", function() {
+                closeRpsTable(true);
+                openRpsJoinPicker(m.id);
+            }));
+        } else {
+            botWrap.addClass("hidden");
+        }
+
+        updateRpsTimer();
+    }
+
+    function openRpsCreatePicker() {
+        openGamePostModal({
+            mode: "rps_create",
+            icon: "rps",
+            title: "Post 1v1 RPS",
+            submitLabel: "Post Match",
+            showCoinControls: false,
+            emptySub: siteMinOneElve
+                ? "Deposit items worth 1+ Elve to post an RPS match."
+                : "Your inventory is empty — deposit items to play RPS.",
+            onSubmit: function(chosenItems) {
+                createRpsMatch(chosenItems);
+            }
+        });
+    }
+
+    function createRpsMatch(items) {
+        var arr = Array.isArray(items) ? items : [];
+        if (!currentUser || arr.length === 0) return;
+        fetch("/api/rps/create", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                itemIds: arr.map(function(it) { return it.id; })
+            })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.error) {
+                Swal.fire({ title: "Error", text: data.error, icon: "error" });
+                return;
+            }
+            if (data.user) {
+                currentUser = data.user;
+                renderInventory(data.user);
+            }
+            if (data.match) {
+                upsertRpsMatch(data.match);
+                renderRpsList();
+            }
+        })
+        .catch(function() {
+            Swal.fire({ title: "Error", text: "Failed to post RPS match.", icon: "error" });
+        });
+    }
+
+    function cancelRpsMatch(matchId) {
+        fetch("/api/rps/cancel", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ matchId: matchId })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.error) {
+                Swal.fire({ title: "Error", text: data.error, icon: "error" });
+                return;
+            }
+            if (data.user) {
+                currentUser = data.user;
+                renderInventory(data.user);
+            }
+            rpsMatches = rpsMatches.filter(function(m) { return Number(m.id) !== Number(matchId); });
+            if (activeRpsId === Number(matchId)) closeRpsTable(true);
+            renderRpsList();
+        })
+        .catch(function() {
+            Swal.fire({ title: "Error", text: "Failed to cancel match.", icon: "error" });
+        });
+    }
+
+    function openRpsJoinPicker(matchId) {
+        if (!currentUser) {
+            login();
+            return;
+        }
+        var m = rpsMatches.find(function(x) { return Number(x.id) === Number(matchId); });
+        if (!m) return;
+        var hostVal = Math.max(1, formatValue(m.hostValue));
+        var spread = Math.max(2, Math.floor(hostVal * 0.05));
+        var minV = formatValue(m.minJoinValue || Math.max(1, hostVal - spread));
+        var maxV = formatValue(m.maxJoinValue || (hostVal + spread));
+        openGamePostModal({
+            mode: "rps_join",
+            icon: "rps",
+            title: "Join 1v1 RPS",
+            submitLabel: "Join Duel",
+            showCoinControls: false,
+            minValue: minV,
+            maxValue: maxV,
+            emptySub: "Deposit pets totaling " + minV + " - " + maxV + " Val to join.",
+            onSubmit: function(chosenItems) {
+                joinRpsMatch(matchId, chosenItems);
+            }
+        });
+    }
+
+    function joinRpsMatch(matchId, items) {
+        var arr = Array.isArray(items) ? items : [];
+        if (!currentUser || arr.length === 0) return;
+        fetch("/api/rps/join", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                matchId: matchId,
+                itemIds: arr.map(function(it) { return it.id; })
+            })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.error) {
+                Swal.fire({ title: "Error", text: data.error, icon: "error" });
+                return;
+            }
+            if (data.user) {
+                currentUser = data.user;
+                renderInventory(data.user);
+            }
+            if (data.match) {
+                upsertRpsMatch(data.match);
+                openRpsTable(data.match.id);
+            }
+        })
+        .catch(function() {
+            Swal.fire({ title: "Error", text: "Failed to join RPS duel.", icon: "error" });
+        });
+    }
+
+    function callRpsBot(matchId) {
+        if (!currentUser) {
+            login();
+            return;
+        }
+        fetch("/api/rps/call-bot", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ matchId: Number(matchId) })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.error) {
+                Swal.fire({ title: "Error", text: data.error, icon: "error" });
+                return;
+            }
+            if (data.match) {
+                upsertRpsMatch(data.match);
+                openRpsTable(data.match.id);
+            }
+        })
+        .catch(function() {
+            Swal.fire({ title: "Error", text: "Failed to call bot.", icon: "error" });
+        });
+    }
+
+    function sendRpsMove(move) {
+        if (activeRpsId === null) return;
+        var matchId = activeRpsId;
+        var current = rpsMatches.find(function(x) { return Number(x.id) === Number(matchId); });
+        if (!current || current.status !== "choosing") return;
+        $(".rps-move-btn").prop("disabled", true);
+        rpsMyPendingMoves[matchId] = { round: Number(current.currentRound) || 1, move: move };
+        playRpsSound("lock");
+        fetch("/api/rps/move", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ matchId: matchId, move: move })
+        })
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+            if (data.error) {
+                delete rpsMyPendingMoves[matchId];
+                $(".rps-move-btn").prop("disabled", false);
+                Swal.fire({ title: "Error", text: data.error, icon: "error" });
+                return;
+            }
+            if (data.match) {
+                upsertRpsMatch(data.match);
+            }
+        })
+        .catch(function() {
+            delete rpsMyPendingMoves[matchId];
+            $(".rps-move-btn").prop("disabled", false);
+            Swal.fire({ title: "Error", text: "Failed to lock move.", icon: "error" });
+        });
+    }
+
+    function upsertRpsMatch(match) {
+        if (!match || typeof match.id !== "number") return;
+        if (match.status === "cancelled") {
+            rpsMatches = rpsMatches.filter(function(m) { return Number(m.id) !== Number(match.id); });
+            if (activeRpsId === Number(match.id)) closeRpsTable(true);
+        } else {
+            var idx = rpsMatches.findIndex(function(m) { return Number(m.id) === Number(match.id); });
+            if (idx >= 0) {
+                rpsMatches[idx] = match;
+            } else {
+                rpsMatches.unshift(match);
+            }
+            rpsMatches.sort(function(a, b) {
+                var rank = function(s) { return s === "choosing" ? 0 : (s === "revealing" ? 1 : (s === "open" ? 2 : 3)); };
+                var dr = rank(a.status) - rank(b.status);
+                if (dr !== 0) return dr;
+                return (b.completedAt || b.createdAt || 0) - (a.completedAt || a.createdAt || 0);
+            });
+        }
+        if (!$("#rpsView").hasClass("hidden")) {
+            renderRpsList();
+        }
+        if (activeRpsId === Number(match.id) && match.status !== "cancelled") {
+            renderRpsTable(match);
         }
     }
 
@@ -5116,40 +6316,19 @@
     }
 
     function openJackpotPetPicker() {
-        if (!currentUser) {
-            login();
-            return;
-        }
-        var inv = Array.isArray(currentUser.inventory) ? currentUser.inventory : [];
-        var eligible = inv.filter(function(item) { return (Number(item && item.value) || 0) > 0; });
-        if (eligible.length === 0) {
-            Swal.fire({
-                title: "No Eligible Pets",
-                text: "You need at least one pet to bet on Jackpot.",
-                icon: "info"
-            });
-            return;
-        }
-        var wrap = $('<div class="gw-picker-grid"></div>');
-        eligible.forEach(function(item) {
-            var card = $('<button type="button" class="gw-picker-card"></button>');
-            if (isSafeItemImageUrl(item.imageUrl)) {
-                card.append(createPetImg("gw-picker-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
+        openGamePostModal({
+            mode: "jackpot_join",
+            icon: "jackpot",
+            title: "Enter Jackpot",
+            submitLabel: "Bet Pet",
+            showCoinControls: false,
+            singleSelect: true,
+            emptySub: "Your inventory is empty — deposit items to enter Jackpot.",
+            onSubmit: function(chosenItems) {
+                if (chosenItems && chosenItems[0]) {
+                    joinJackpotWithPet(chosenItems[0]);
+                }
             }
-            card.append($('<div class="gw-picker-name"></div>').text(formatShortPetName(item.name || "Pet")));
-            card.append($('<div class="gw-picker-val"></div>').text(formatValue(item.value) + " Val"));
-            card.on("click", function() {
-                Swal.close();
-                joinJackpotWithPet(item);
-            });
-            wrap.append(card);
-        });
-        Swal.fire({
-            title: "Bet on Jackpot",
-            html: wrap[0],
-            showConfirmButton: false,
-            showCancelButton: true,
-            cancelButtonText: "Close"
         });
     }
 
@@ -5349,6 +6528,10 @@
             .then(function(res) { return res.json(); })
             .then(function(data) {
                 if (!data) return;
+                if (typeof data.minOneElve === "boolean") {
+                    siteMinOneElve = data.minOneElve;
+                    syncOwnerMinElveUI();
+                }
                 $("#siteStatMatches").text(String(formatValue(data.totalMatches)));
                 $("#siteStatValue").text(String(formatValue(data.totalValueFlipped)));
                 $("#siteStatPlayers").text(String(formatValue(data.registeredPlayers)));
@@ -5421,12 +6604,82 @@
     }
 
     /* ===== Public Pet Values Explorer (N / M / F / R) ===== */
+    var siteMinOneElve = false;
+    var isTogglingMinElve = false;
     var allValuesPets = [];
     var valuesLoadedOnce = false;
     var valuesDisplayLimit = 60;
     var globalValueCategory = "all";
     var globalValueFilter = { tier: "base", f: false, r: false };
     var perPetOverride = {};
+
+    function filterItemsForMinElve(items) {
+        var list = Array.isArray(items) ? items : [];
+        if (!siteMinOneElve) return list.slice();
+        return list.filter(function(item) {
+            return item && Number(item.value) >= 100;
+        });
+    }
+
+    function syncOwnerMinElveUI() {
+        var btn = $("#ownerMinElveBtn");
+        if (!btn.length) return;
+        var isOn = Boolean(siteMinOneElve);
+        btn.toggleClass("is-active", isOn);
+        btn.attr("aria-pressed", isOn ? "true" : "false");
+        btn.text("Min 1 Elve: " + (isOn ? "ON" : "OFF"));
+    }
+
+    function applyMinElveStateUpdate(enabled) {
+        siteMinOneElve = Boolean(enabled);
+        syncOwnerMinElveUI();
+        valuesLoadedOnce = false;
+        loadPublicValues();
+        loadMatches();
+        loadBlackjackView();
+        loadRpsView();
+        if (!$("#jackpotView").hasClass("hidden")) {
+            loadJackpotView();
+        }
+        if (currentUser) {
+            restoreSession(true);
+        }
+        if (canAccessOwnerPanel(currentUser) && !$("#ownerView").hasClass("hidden")) {
+            loadOwnerPets("");
+            loadOwnerOverview();
+        }
+    }
+
+    function toggleOwnerMinElve() {
+        if (!canAccessOwnerPanel(currentUser) || isTogglingMinElve) return;
+        isTogglingMinElve = true;
+        var nextState = !siteMinOneElve;
+        var btn = $("#ownerMinElveBtn").prop("disabled", true);
+        ownerFetch("/api/admin/min-elve", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ enabled: nextState })
+        }).then(function(res) {
+            isTogglingMinElve = false;
+            btn.prop("disabled", false);
+            if (!res.ok || !res.data || res.data.error) {
+                Swal.fire({ title: "Error", text: (res.data && res.data.error) || "Could not update Min 1 Elve setting.", icon: "error" });
+                return;
+            }
+            applyMinElveStateUpdate(Boolean(res.data.minOneElve));
+            Swal.fire({
+                title: res.data.minOneElve ? "Min 1 Elve ON" : "Min 1 Elve OFF",
+                text: res.data.minOneElve ? "Items below 1 Elve are now hidden everywhere." : "All item values are now visible.",
+                icon: "success",
+                timer: 1400,
+                showConfirmButton: false
+            });
+        }).catch(function() {
+            isTogglingMinElve = false;
+            btn.prop("disabled", false);
+            Swal.fire({ title: "Error", text: "Could not update Min 1 Elve setting.", icon: "error" });
+        });
+    }
 
     function setGlobalValueCategory(cat) {
         globalValueCategory = (cat === "pet" || cat === "petwear" || cat === "potion") ? cat : "all";
@@ -5493,6 +6746,10 @@
         fetch("/api/values", { method: "GET", credentials: "same-origin" })
             .then(function(res) { return res.json(); })
             .then(function(data) {
+                if (data && typeof data.minOneElve === "boolean") {
+                    siteMinOneElve = data.minOneElve;
+                    syncOwnerMinElveUI();
+                }
                 allValuesPets = (data && Array.isArray(data.pets)) ? data.pets : [];
                 valuesLoadedOnce = allValuesPets.length > 0;
                 renderValuesGrid();
@@ -5515,6 +6772,7 @@
         var q = String($("#valuesSearchInput").val() || "").trim().toLowerCase().replace(/-/g, " ");
         var tokens = q ? q.split(/\s+/).filter(Boolean) : [];
         var filtered = allValuesPets.filter(function(p) {
+            if (siteMinOneElve && Number(p && p.maxValue) < 100) return false;
             var cat = p.category || "pet";
             if (globalValueCategory === "pet" && cat !== "pet") return false;
             if (globalValueCategory === "potion" && cat !== "potion") return false;
@@ -5743,6 +7001,10 @@
                 return;
             }
             ownerOverviewData = res.data;
+            if (typeof res.data.minOneElve === "boolean") {
+                siteMinOneElve = res.data.minOneElve;
+                syncOwnerMinElveUI();
+            }
             if (res.data.botSettings) {
                 currentBotSettings = {
                     botUsername: res.data.botSettings.botUsername || "",
@@ -6380,7 +7642,7 @@
     }
 
     function selectAllOwnerRainInventory() {
-        var inv = currentUser && Array.isArray(currentUser.inventory) ? currentUser.inventory.slice() : [];
+        var inv = filterItemsForMinElve(currentUser && Array.isArray(currentUser.inventory) ? currentUser.inventory : []);
         inv.sort(function(a, b) {
             return (Number(b.value) || 0) - (Number(a.value) || 0);
         });
@@ -6397,11 +7659,11 @@
         var grid = $("#ownerRainInvGrid");
         if (!grid.length) return;
         grid.empty();
-        var inv = currentUser && Array.isArray(currentUser.inventory) ? currentUser.inventory.slice() : [];
+        var inv = filterItemsForMinElve(currentUser && Array.isArray(currentUser.inventory) ? currentUser.inventory : []);
         $("#ownerRainInvCount").text(String(inv.length));
         syncOwnerRainSelectionMeta();
         if (inv.length === 0) {
-            grid.append($('<div class="inv-empty-state" style="grid-column:1 / -1;padding:18px 12px;"></div>').text("Your inventory has no pets right now. Deposit pets or add pets to start a Pet Rain."));
+            grid.append($('<div class="inv-empty-state" style="grid-column:1 / -1;padding:18px 12px;"></div>').text(siteMinOneElve ? "No pets worth 1+ Elve in your inventory right now." : "Your inventory has no pets right now. Deposit pets or add pets to start a Pet Rain."));
             return;
         }
         inv.sort(function(a, b) {
@@ -6932,7 +8194,7 @@
     function renderInventory(user) {
         updateHeaderInventoryValue(user);
         var itemsContainer = $("#inventoryItems").empty();
-        var inv = Array.isArray(user.inventory) ? user.inventory : [];
+        var inv = filterItemsForMinElve(user && Array.isArray(user.inventory) ? user.inventory : []);
         if (inv.length === 0) {
             itemsContainer.append($("<div class=\"inv-empty-state\"></div>").text("No items in your inventory yet."));
         } else {
@@ -7273,6 +8535,7 @@
             if (data && data.user) {
                 applyLoggedInUI(data.user, keepView, data.socketToken || null);
                 loadBlackjackView();
+                loadRpsView();
             } else {
                 loadMatches();
             }
@@ -7375,6 +8638,7 @@
         var container = $('#chatcontainer');
         if (msg.giveaway && typeof msg.giveaway.id === "number") {
             var g = msg.giveaway;
+            if (siteMinOneElve && Number(g.item ? g.item.value : 0) < 100) return;
             var hostName = g.starterUsername || msg.displayname || "Player";
             var gwNotice = $('<div class="chatline chat-gw-notice"></div>');
             if (msg.id) gwNotice.attr("data-chat-id", msg.id);
@@ -7389,7 +8653,8 @@
         if (msg.rain && typeof msg.rain.id === "number") {
             var rn = msg.rain;
             var rnHost = rn.starterUsername || msg.displayname || "Owner";
-            var rnItems = Array.isArray(rn.items) ? rn.items : [];
+            var rnItems = filterItemsForMinElve(Array.isArray(rn.items) ? rn.items : []);
+            if (siteMinOneElve && rnItems.length === 0) return;
             var rnNotice = $('<div class="chatline chat-gw-notice chat-rain-notice"></div>');
             if (msg.id) rnNotice.attr("data-chat-id", msg.id);
             rnNotice.append($('<span class="chat-gw-notice-icon"></span>').html('<svg width="14" height="14" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><path fill="#38bdf8" d="M4 3h8v2h2v3H2V5h2V3z"/><rect x="3" y="10" width="2" height="3" fill="#38bdf8"/><rect x="7" y="11" width="2" height="4" fill="#087bff"/><rect x="11" y="10" width="2" height="3" fill="#38bdf8"/></svg>'));
@@ -8199,6 +9464,7 @@
         socket.emit("count users");
         if (currentUser) {
             loadBlackjackView();
+            loadRpsView();
         }
     });
 
@@ -8289,6 +9555,28 @@
         }
     });
 
+    socket.on("rps update", function(data) {
+        if (!data || !data.match) return;
+        var m = data.match;
+        var prev = rpsMatches.find(function(x) { return Number(x.id) === Number(m.id); });
+        upsertRpsMatch(m);
+        if (currentUser) {
+            var myId = Number(currentUser.userId);
+            var isPlayer = isRpsParticipant(m, myId);
+            if (isPlayer && (m.status === "choosing" || m.status === "revealing")) {
+                if (activeRpsId !== Number(m.id) || $("#rpsTableOverlay").hasClass("hidden")) {
+                    openRpsTable(m.id);
+                }
+            }
+            if (m.status === "completed" && (!prev || prev.status !== "completed") && isPlayer) {
+                if (Number(m.winnerId) === myId) {
+                    playRpsSound("matchWin");
+                }
+                restoreSession(true);
+            }
+        }
+    });
+
     socket.on("bot settings updated", function(data) {
         if (!data || typeof data !== "object") return;
         currentBotSettings = {
@@ -8306,6 +9594,15 @@
         renderChatAnnouncement(data);
         if (!$("#ownerView").hasClass("hidden") && ownerActiveTab === "announcement") {
             renderOwnerAnnouncementForm(data);
+        }
+    });
+
+    socket.on("min elve updated", function(data) {
+        var enabled = Boolean(data && data.minOneElve);
+        if (enabled !== siteMinOneElve || !valuesLoadedOnce) {
+            applyMinElveStateUpdate(enabled);
+        } else {
+            syncOwnerMinElveUI();
         }
     });
 
@@ -8900,6 +10197,34 @@
             <div id="bjSpectateText" class="bj-spectate-text">Watching live...</div>
             <div id="bjCallBotWrap" class="bj-call-bot-wrap hidden"></div>
         </div>
+    </div>
+</div>
+<div id="rpsTableOverlay" class="bj-table-overlay rps-table-overlay hidden" role="dialog" aria-modal="true" aria-label="Rock Paper Scissors Arena" onclick="handleRpsOverlayBackdropClick(event)">
+    <div class="bj-table-modal rps-table-modal rps-modal-minimal">
+        <div class="rps-minimal-top">
+            <span id="rpsTurnTimer" class="bj-turn-timer hidden">15s</span>
+            <button type="button" id="rpsCloseBtn" class="bj-close-btn" onclick="closeRpsTable()" aria-label="Close arena">&times;</button>
+        </div>
+
+        <div id="rpsArenaGrid" class="rps-arena-grid"></div>
+        <div id="rpsRoundHistory" class="rps-round-history hidden"></div>
+
+        <div id="rpsControls" class="rps-controls hidden">
+            <button type="button" class="rps-move-btn" data-move="rock" onclick="sendRpsMove('rock')">
+                <img class="rps-btn-sprite" src="/assets/rps/rock-blue.png" alt="" aria-hidden="true">
+                <span>Rock <small>[1]</small></span>
+            </button>
+            <button type="button" class="rps-move-btn" data-move="paper" onclick="sendRpsMove('paper')">
+                <img class="rps-btn-sprite" src="/assets/rps/paper-blue.png" alt="" aria-hidden="true">
+                <span>Paper <small>[2]</small></span>
+            </button>
+            <button type="button" class="rps-move-btn" data-move="scissors" onclick="sendRpsMove('scissors')">
+                <img class="rps-btn-sprite" src="/assets/rps/scissors-blue.png" alt="" aria-hidden="true">
+                <span>Scissors <small>[3]</small></span>
+            </button>
+        </div>
+        <div id="rpsSpectateText" class="bj-spectate-text hidden"></div>
+        <div id="rpsOpenActions" class="rps-open-actions hidden"></div>
     </div>
 </div>
 <div id="depositModalOverlay" class="deposit-modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Deposit Pets" onclick="closeDepositModal(event)">
