@@ -5418,11 +5418,6 @@
                             openRpsTable(m.id);
                         })
                     );
-                    openActions.append(
-                        $('<button type="button" class="btn-secondary rps-card-btn">Call Bot</button>').on("click", function() {
-                            callRpsBot(m.id);
-                        })
-                    );
                 } else {
                     openActions.append(
                         $('<button type="button" class="btn-primary rps-card-btn">Join</button>').on("click", function() {
@@ -5434,13 +5429,6 @@
                             openRpsTable(m.id);
                         })
                     );
-                    if (isAdminRps) {
-                        openActions.append(
-                            $('<button type="button" class="btn-secondary rps-card-btn">Call Bot</button>').on("click", function() {
-                                callRpsBot(m.id);
-                            })
-                        );
-                    }
                 }
                 botRow.append(openActions);
             } else {
@@ -5735,29 +5723,52 @@
         var joinerHasLocked = Boolean(m.joinerLocked || m.joinerMove || (isJoiner && myPendingMove));
         var isHostTurn = m.status === "choosing" && Boolean(seat1) && !hostHasLocked;
         var isJoinerTurn = m.status === "choosing" && Boolean(seat2) && !joinerHasLocked;
+        var isCompletedMatch = m.status === "completed";
+        var hostWonMatch = isCompletedMatch && Number(m.winnerId) === Number(m.hostId);
+        var joinerWonMatch = isCompletedMatch && Boolean(seat2) && Number(m.winnerId) !== Number(m.hostId);
 
-        function buildRpsTurnAvatar(seat, sideCls, isTurn, isLocked, fallbackChar) {
-            var cls = "rps-turn-av " + sideCls +
+        function buildRpsCfmPlayer(seat, sideCls, winsCount, isTurn, isLocked, isWinner, isLoser, fallbackChar) {
+            var pCls = "cfm-player rps-cfm-player " + sideCls +
                 (isTurn ? " is-turn" : "") +
                 (!isTurn && isLocked && m.status === "choosing" ? " is-dim" : "") +
-                (!seat ? " is-empty" : "");
+                (isWinner ? " is-winner" : "") +
+                (isLoser ? " is-loser" : "");
             if (!seat) {
-                return '<div class="' + cls + '" aria-label="Waiting for opponent">?</div>';
+                return '<div class="' + pCls + '">' +
+                    '<div class="cfm-av-wrap rps-cfm-av-wrap">' +
+                        '<div class="cfm-av-fallback is-waiting">?</div>' +
+                    '</div>' +
+                    '<div class="cfm-name">Waiting...</div>' +
+                '</div>';
             }
             var uname = escapeHtml(seat.username || "Player");
-            var inner = seat.avatarUrl && isSafeAvatarUrl(seat.avatarUrl)
-                ? '<img src="' + escapeHtml(seat.avatarUrl) + '" alt="' + uname + '">'
-                : '<span>' + escapeHtml((seat.username || fallbackChar).charAt(0).toUpperCase()) + '</span>';
-            return '<div class="' + cls + '" title="' + uname + '" aria-label="' + uname + (isTurn ? " turn" : "") + '">' + inner + '</div>';
+            var avEl = seat.avatarUrl && isSafeAvatarUrl(seat.avatarUrl)
+                ? '<img class="cfm-av" src="' + escapeHtml(seat.avatarUrl) + '" alt="' + uname + '">'
+                : '<div class="cfm-av-fallback">' + escapeHtml((seat.username || fallbackChar).charAt(0).toUpperCase()) + '</div>';
+            var winPin = isWinner ? '<span class="cfm-winner-check" aria-hidden="true">&#10003;</span>' : "";
+            var sidePin = '<span class="rps-cfm-side-pin ' + sideCls + '">' + winsCount + 'W</span>';
+            return '<div class="' + pCls + '">' +
+                '<div class="cfm-av-wrap rps-cfm-av-wrap">' + avEl + sidePin + winPin + '</div>' +
+                '<div class="cfm-name">' + uname + '</div>' +
+            '</div>';
         }
 
-        var avatarsHtml = '<div class="rps-turn-avatars">' +
-            buildRpsTurnAvatar(seat1, "is-blue", isHostTurn, hostHasLocked, "H") +
-            buildRpsTurnAvatar(seat2, "is-purple", isJoinerTurn, joinerHasLocked, "P") +
+        var centerBadgeText = "VS";
+        if (m.status === "open") {
+            centerBadgeText = "WAIT";
+        } else if (isCompletedMatch) {
+            centerBadgeText = (Number(m.hostWins) || 0) + " - " + (Number(m.joinerWins) || 0);
+        } else {
+            centerBadgeText = "R" + (Number(m.currentRound) || 1);
+        }
+
+        var topCfmHtml = '<div class="cfm-top rps-cfm-top">' +
+            buildRpsCfmPlayer(seat1, "is-blue", Number(m.hostWins) || 0, isHostTurn, hostHasLocked, hostWonMatch, joinerWonMatch, "H") +
+            '<div class="rps-cfm-center"><span class="rps-cfm-vs' + (m.status === "choosing" || m.status === "revealing" ? " is-live" : "") + '">' + escapeHtml(centerBadgeText) + '</span></div>' +
+            buildRpsCfmPlayer(seat2, "is-purple", Number(m.joinerWins) || 0, isJoinerTurn, joinerHasLocked, joinerWonMatch, hostWonMatch, "P") +
         '</div>';
 
-        var stageHtml = '<div class="' + stageCls + '">' +
-            avatarsHtml +
+        var stageHtml = '<div class="' + stageCls + ' rps-stage-in-cfm">' +
             '<div class="rps-stage-hands">' +
                 '<div class="rps-stage-arm is-left">' +
                     '<img class="rps-sprite-hand" src="' + leftSpriteSrc + '" alt="' + escapeHtml(getRpsMoveLabel(leftStageMove)) + '">' +
@@ -5771,7 +5782,7 @@
             '</div>' +
         '</div>';
 
-        $("#rpsArenaGrid").html(stageHtml);
+        $("#rpsArenaGrid").html(topCfmHtml + stageHtml);
         $("#rpsRoundHistory").addClass("hidden").empty();
         $("#rpsSpectateText").addClass("hidden").empty();
 
@@ -5791,17 +5802,66 @@
             $("#rpsControls").addClass("hidden");
         }
 
+        // Coinflip-style stats row + wagered pets list + footer
+        var leftVal = Number(seat1 && seat1.value) || Number(m.hostValue) || 0;
+        var rightVal = Number(seat2 && seat2.value) || Number(m.joinerValue) || 0;
+        var totalPot = leftVal + rightVal;
+        var leftPct = seat2 && totalPot > 0 ? ((leftVal / totalPot) * 100) : 100;
+        var rightPct = seat2 && totalPot > 0 ? ((rightVal / totalPot) * 100) : 0;
+
+        var detailsWrap = $("#rpsDetailsWrap");
+        detailsWrap.empty();
+
+        var statsRow = $('<div class="cfm-stats-row rps-cfm-stats"></div>');
+        statsRow.append(
+            $('<div class="cfm-stat-pill"></div>')
+                .append($('<span class="cfm-stat-pct"></span>').text(seat2 ? (leftPct.toFixed(1) + " %") : "HOST"))
+                .append($('<span class="cfm-stat-val"></span>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(leftVal))) + '</span>'))
+        );
+        statsRow.append(
+            $('<div class="cfm-stat-pill"></div>')
+                .append($('<span class="cfm-stat-pct"></span>').text(seat2 ? (rightPct.toFixed(1) + " %") : "—"))
+                .append($('<span class="cfm-stat-val"></span>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(seat2 ? String(formatValue(rightVal)) : "-") + '</span>'))
+        );
+        detailsWrap.append(statsRow);
+
+        var hostItems = (seat1 && Array.isArray(seat1.items) && seat1.items.length > 0) ? seat1.items : (m.hostItem ? [m.hostItem] : []);
+        var joinerItems = (seat2 && Array.isArray(seat2.items) && seat2.items.length > 0) ? seat2.items : (m.joinerItem ? [m.joinerItem] : []);
+        var allRpsPets = [].concat(hostItems).concat(seat2 ? joinerItems : []);
+        if (allRpsPets.length > 0) {
+            var petsWrap = $('<div class="cfm-pets rps-cfm-pets"></div>');
+            allRpsPets.forEach(function(item) {
+                if (!item) return;
+                var row = $('<div class="cfm-pet-row"></div>');
+                if (isSafeItemImageUrl(item.imageUrl)) {
+                    row.append(createPetImg("cfm-pet-img", item.imageUrl, item.name || "Pet", undefined, item.name || "Pet"));
+                }
+                row.append($('<div class="cfm-pet-name"></div>').text(formatShortPetName(item.name || "Pet")));
+                row.append($('<div class="cfm-pet-val"></div>').html(PIXEL_GEM_ICON_HTML + '<span>' + escapeHtml(String(formatValue(item.value || 0))) + '</span>'));
+                petsWrap.append(row);
+            });
+            detailsWrap.append(petsWrap);
+        }
+
+        var footerStatus = "Waiting for opponent...";
+        if (m.status === "choosing") {
+            footerStatus = "Round " + (Number(m.currentRound) || 1) + (isParticipant ? (myLocked ? " · Locked in" : " · Pick your move") : " · Live");
+        } else if (m.status === "revealing") {
+            footerStatus = isCountingPhase ? "Rock... Paper... Scissors!" : "Round revealed!";
+        } else if (isCompletedMatch) {
+            footerStatus = m.winnerUsername ? ("Winner: " + m.winnerUsername) : "Match ended";
+        }
+        var footer = $('<div class="cfm-footer rps-cfm-footer"></div>');
+        footer.append($('<div class="cfm-status-text"></div>').text(footerStatus));
+        footer.append($('<div class="cfm-footer-actions"><span class="rps-cfm-meta-pill">BEST OF 3</span></div>'));
+        detailsWrap.append(footer);
+
         var botWrap = $("#rpsOpenActions");
         botWrap.empty();
-        if (m.status === "open" && (isHost || isOwnerRps)) {
+        if (m.status === "open" && isHost) {
             botWrap.removeClass("hidden");
-            if (isHost) {
-                botWrap.append($('<button type="button" class="btn-secondary match-cancel-btn"></button>').text("Cancel").on("click", function() {
-                    cancelRpsMatch(m.id);
-                }));
-            }
-            botWrap.append($('<button type="button" class="btn-primary match-cancel-btn"></button>').text("Call Bot").on("click", function() {
-                callRpsBot(m.id);
+            botWrap.append($('<button type="button" class="btn-secondary match-cancel-btn"></button>').text("Cancel").on("click", function() {
+                cancelRpsMatch(m.id);
             }));
         } else if (m.status === "open" && !isParticipant && currentUser) {
             botWrap.removeClass("hidden");
@@ -10225,6 +10285,7 @@
         </div>
         <div id="rpsSpectateText" class="bj-spectate-text hidden"></div>
         <div id="rpsOpenActions" class="rps-open-actions hidden"></div>
+        <div id="rpsDetailsWrap" class="rps-details-wrap"></div>
     </div>
 </div>
 <div id="depositModalOverlay" class="deposit-modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Deposit Pets" onclick="closeDepositModal(event)">
