@@ -121,6 +121,7 @@ const BLACKJACK_FILE = path.join(DATA_DIR, 'blackjack.json');
 const AUDIT_FILE = path.join(DATA_DIR, 'audit.json');
 const STATS_FILE = path.join(DATA_DIR, 'stats.json');
 const BOT_SETTINGS_FILE = path.join(DATA_DIR, 'bot-settings.json');
+const ANNOUNCEMENT_FILE = path.join(DATA_DIR, 'announcement.json');
 const REMOTE_STORE_FILES = {
   users: USERS_FILE,
   sessions: SESSIONS_FILE,
@@ -133,6 +134,7 @@ const REMOTE_STORE_FILES = {
   audit: AUDIT_FILE,
   stats: STATS_FILE,
   botSettings: BOT_SETTINGS_FILE,
+  announcement: ANNOUNCEMENT_FILE,
 } as const;
 type RemoteStoreKey = keyof typeof REMOTE_STORE_FILES;
 const REMOTE_STORE_KEYS = Object.keys(REMOTE_STORE_FILES) as RemoteStoreKey[];
@@ -305,6 +307,7 @@ async function initPostgresPersistence(): Promise<void> {
         }
         loadPersistentStores();
         loadBotSettings();
+        loadAnnouncement();
       } finally {
         isHydratingFromRemote = false;
       }
@@ -334,6 +337,7 @@ async function initPostgresPersistence(): Promise<void> {
       queueRemoteSave('audit', auditLogs.slice(0, AUDIT_HISTORY_LIMIT));
       queueRemoteSave('stats', siteStats);
       queueRemoteSave('botSettings', botSettings);
+      queueRemoteSave('announcement', activeAnnouncement);
       await flushRemoteSaves();
     }
   } catch (err) {
@@ -469,6 +473,7 @@ interface StoredRain {
   items: InventoryItem[];
   totalValue: number;
   requireDeposit3Days: boolean;
+  inventoryBacked?: boolean;
   participants: Array<{ userId: number; username: string }>;
   winners?: Array<{ userId: number; username: string; itemName: string; itemValue: number }>;
   status: 'open' | 'ended' | 'cancelled';
@@ -680,6 +685,12 @@ function collectEscrowedItemIds(): Set<string> {
   for (const g of giveawaysStore.values()) {
     if (g.status !== 'open') continue;
     if (g.item && g.item.id) locked.add(g.item.id);
+  }
+  for (const r of rainsStore.values()) {
+    if (r.status !== 'open') continue;
+    for (const it of r.items || []) {
+      if (it && it.id) locked.add(it.id);
+    }
   }
   return locked;
 }
@@ -1842,6 +1853,98 @@ function persistBotSettings() {
 }
 
 loadBotSettings();
+
+interface AnnouncementButton {
+  label: string;
+  url: string;
+}
+
+interface SiteAnnouncement {
+  id: string;
+  title: string;
+  message: string;
+  buttons: AnnouncementButton[];
+  updatedAt: number;
+  updatedBy: string;
+}
+
+let activeAnnouncement: SiteAnnouncement | null = null;
+
+function sanitizeAnnouncementUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const cleaned = raw.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  if (!cleaned || cleaned.length > 500) return '';
+  if (/^\/(?!\/)/.test(cleaned)) {
+    return cleaned;
+  }
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return '';
+    }
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
+
+function normalizeSiteAnnouncement(raw: unknown): SiteAnnouncement | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Partial<SiteAnnouncement>;
+  const title = typeof obj.title === 'string'
+    ? obj.title.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 80)
+    : '';
+  const message = typeof obj.message === 'string'
+    ? obj.message.replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, '').trim().slice(0, 400)
+    : '';
+  if (!message && !title) return null;
+  const rawBtns = Array.isArray(obj.buttons) ? obj.buttons : [];
+  const buttons: AnnouncementButton[] = [];
+  for (const b of rawBtns) {
+    if (!b || typeof b !== 'object' || Array.isArray(b)) continue;
+    const label = typeof (b as { label?: unknown }).label === 'string'
+      ? (b as { label: string }).label.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 32)
+      : '';
+    const url = sanitizeAnnouncementUrl((b as { url?: unknown }).url);
+    if (label && url) {
+      buttons.push({ label, url });
+      if (buttons.length >= 4) break;
+    }
+  }
+  return {
+    id: typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim().slice(0, 64) : crypto.randomUUID(),
+    title,
+    message,
+    buttons,
+    updatedAt: typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : Date.now(),
+    updatedBy: typeof obj.updatedBy === 'string' ? obj.updatedBy.trim().slice(0, 40) : 'Owner',
+  };
+}
+
+function loadAnnouncement() {
+  try {
+    if (fs.existsSync(ANNOUNCEMENT_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(ANNOUNCEMENT_FILE, 'utf-8')) as unknown;
+      activeAnnouncement = normalizeSiteAnnouncement(raw);
+    } else {
+      activeAnnouncement = null;
+    }
+  } catch (err) {
+    console.error('Failed to load site announcement:', err);
+    activeAnnouncement = null;
+  }
+}
+
+function persistAnnouncement() {
+  try {
+    writeJsonAtomic(ANNOUNCEMENT_FILE, activeAnnouncement);
+  } catch (err) {
+    console.error('Failed to persist site announcement:', err);
+  }
+  queueRemoteSave('announcement', activeAnnouncement);
+}
+
+loadAnnouncement();
 
 function roundValue(n: number): number {
   const num = Number(n);
@@ -5166,7 +5269,7 @@ async function startServer() {
       rainTimers.delete(rainId);
     }
 
-    const lockKeys = [`rain:${rainId}`];
+    const lockKeys = [`rain:${rainId}`, `user:${preview.starterId}`];
     for (const p of preview.participants) {
       lockKeys.push(`user:${p.userId}`);
     }
@@ -5182,6 +5285,22 @@ async function startServer() {
 
       if (!rain.participants || rain.participants.length === 0) {
         rain.winners = [];
+        let refundedStarter: StoredUser | null = null;
+        if (rain.inventoryBacked && Array.isArray(rain.items) && rain.items.length > 0) {
+          const starter = usersStore.get(rain.starterId);
+          if (starter) {
+            awardItemsToUser(starter, rain.items);
+            starter.history.unshift({
+              timestamp: timeLabel,
+              text: `Pet Rain #${rain.id} ended with 0 entries — refunded ${rain.items.length} pet(s)`,
+            });
+            starter.history = starter.history.slice(0, 50);
+            starter.updatedAt = now;
+            usersStore.set(starter.userId, starter);
+            persistUsers();
+            refundedStarter = starter;
+          }
+        }
         rainsStore.set(rain.id, rain);
         persistRains();
         recordAudit(
@@ -5189,9 +5308,9 @@ async function startServer() {
           rain.starterId,
           rain.starterUsername,
           `Pet Rain #${rain.id} ended`,
-          `${rain.items.length} pet(s) • 0 entries`
+          `${rain.items.length} pet(s) • 0 entries${refundedStarter ? ' (refunded)' : ''}`
         );
-        return { noEntries: true as const, rain, wonByUserId: new Map<number, InventoryItem[]>() };
+        return { noEntries: true as const, rain, refundedStarter, wonByUserId: new Map<number, InventoryItem[]>() };
       }
 
       const winnersSummary: Array<{ userId: number; username: string; itemName: string; itemValue: number }> = [];
@@ -5205,13 +5324,15 @@ async function startServer() {
         }
         const picked = pool.pop()!;
         const winnerUser = usersStore.get(picked.userId);
-        const resolved = resolveCatalogItemSnapshot({
-          id: crypto.randomUUID(),
-          catalogId: templateItem.catalogId,
-          name: templateItem.name,
-          value: templateItem.value,
-          imageUrl: templateItem.imageUrl,
-        });
+        const resolved = rain.inventoryBacked
+          ? resolveCatalogItem(templateItem)
+          : resolveCatalogItemSnapshot({
+              id: crypto.randomUUID(),
+              catalogId: templateItem.catalogId,
+              name: templateItem.name,
+              value: templateItem.value,
+              imageUrl: templateItem.imageUrl,
+            });
 
         winnersSummary.push({
           userId: picked.userId,
@@ -5225,7 +5346,7 @@ async function startServer() {
         wonByUserId.set(picked.userId, list);
 
         if (winnerUser) {
-          winnerUser.inventory = dedupeInventoryItems([...winnerUser.inventory, resolved]);
+          awardItemsToUser(winnerUser, [resolved]);
           winnerUser.history.unshift({
             timestamp: timeLabel,
             text: `Won ${resolved.name} (${resolved.value} Value) from Pet Rain #${rain.id}`,
@@ -5252,7 +5373,7 @@ async function startServer() {
         `Pet Rain #${rain.id} distributed`,
         `${rain.items.length} pet(s) (${rain.totalValue} Value) across ${uniqueWinnersCount} winner(s)`
       );
-      return { noEntries: false as const, rain, wonByUserId };
+      return { noEntries: false as const, rain, refundedStarter: null, wonByUserId };
     });
 
     if (!result) return;
@@ -5260,11 +5381,15 @@ async function startServer() {
     const safeRain = sanitizeRainForClient(result.rain);
 
     if (result.noEntries) {
+      if (result.refundedStarter) {
+        emitUserSocket(result.refundedStarter.userId, 'inventory updated', { user: sanitizeUser(result.refundedStarter) });
+      }
       emitMatchSocket('rain ended', {
         rainId: result.rain.id,
         rain: safeRain,
         winners: [],
         noEntries: true,
+        refunded: Boolean(result.refundedStarter),
       });
       return;
     }
@@ -7171,6 +7296,86 @@ async function startServer() {
     res.status(200).json({ status: 'ok', botSettings });
   });
 
+  app.get('/api/announcement', (_req: Request, res: Response) => {
+    res.status(200).json({ announcement: activeAnnouncement });
+  });
+
+  app.post('/api/admin/announcement', (req: Request, res: Response) => {
+    const owner = requireAdminPanel(req, res);
+    if (!owner) return;
+
+    const rawTitle = typeof req.body?.title === 'string'
+      ? req.body.title.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 80)
+      : '';
+    const rawMessage = typeof req.body?.message === 'string'
+      ? req.body.message.replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, '').trim().slice(0, 400)
+      : '';
+
+    if (!rawMessage) {
+      res.status(400).json({ error: 'Announcement message is required.' });
+      return;
+    }
+
+    const rawButtons = Array.isArray(req.body?.buttons) ? req.body.buttons : [];
+    if (rawButtons.length > 4) {
+      res.status(400).json({ error: 'Maximum 4 link buttons allowed per announcement.' });
+      return;
+    }
+
+    const buttons: AnnouncementButton[] = [];
+    for (let i = 0; i < rawButtons.length; i++) {
+      const entry = rawButtons[i];
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+      const rawLabel = typeof (entry as { label?: unknown }).label === 'string'
+        ? (entry as { label: string }).label.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 32)
+        : '';
+      const rawUrl = typeof (entry as { url?: unknown }).url === 'string'
+        ? (entry as { url: string }).url.trim()
+        : '';
+      if (!rawLabel && !rawUrl) continue;
+      if (!rawLabel) {
+        res.status(400).json({ error: `Button #${i + 1} needs a label.` });
+        return;
+      }
+      const safeUrl = sanitizeAnnouncementUrl(rawUrl);
+      if (!safeUrl) {
+        res.status(400).json({ error: `Button "${rawLabel}" needs a valid https://, http://, or / link.` });
+        return;
+      }
+      buttons.push({ label: rawLabel, url: safeUrl });
+    }
+
+    activeAnnouncement = {
+      id: crypto.randomUUID(),
+      title: rawTitle,
+      message: rawMessage,
+      buttons,
+      updatedAt: Date.now(),
+      updatedBy: owner.username,
+    };
+    persistAnnouncement();
+    recordAudit(
+      'admin',
+      owner.userId,
+      owner.username,
+      'Pinned chat announcement',
+      `${rawTitle ? `${rawTitle}: ` : ''}${rawMessage.slice(0, 80)}${buttons.length ? ` (${buttons.length} link button${buttons.length === 1 ? '' : 's'})` : ''}`
+    );
+    emitMatchSocket('announcement updated', activeAnnouncement);
+    res.status(200).json({ status: 'ok', announcement: activeAnnouncement });
+  });
+
+  app.delete('/api/admin/announcement', (req: Request, res: Response) => {
+    const owner = requireAdminPanel(req, res);
+    if (!owner) return;
+
+    activeAnnouncement = null;
+    persistAnnouncement();
+    recordAudit('admin', owner.userId, owner.username, 'Unpinned chat announcement', '');
+    emitMatchSocket('announcement updated', null);
+    res.status(200).json({ status: 'ok', announcement: null });
+  });
+
   app.post('/api/admin/coinflip-tax', async (req: Request, res: Response) => {
     const owner = requireOwner(req, res);
     if (!owner) return;
@@ -7331,6 +7536,7 @@ async function startServer() {
       rains,
       chatHistory: chatHistory.slice(-50),
       botSettings,
+      announcement: activeAnnouncement,
       ...taxPayload,
       storage: getStorageStatus(),
       stats: {
@@ -7350,50 +7556,44 @@ async function startServer() {
   app.post('/api/admin/rain/create', async (req: Request, res: Response) => {
     const admin = requireAdminPanel(req, res);
     if (!admin) return;
-
-    const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
-    if (rawItems.length === 0 || rawItems.length > 50) {
-      res.status(400).json({ error: 'Select between 1 and 50 pets for the Pet Rain.' });
+    if (!checkRateLimit(`rain:create:${admin.userId}`)) {
+      res.status(429).json({ error: 'Too many requests. Please slow down.' });
       return;
     }
 
-    const items: InventoryItem[] = [];
-    for (const entry of rawItems) {
-      const catId = typeof entry?.catalogId === 'string' ? entry.catalogId.trim() : '';
-      const count = Math.min(25, Math.max(1, Math.floor(Number(entry?.count) || 1)));
-      if (!catId) {
-        res.status(400).json({ error: 'Invalid pet selection in rain list.' });
-        return;
-      }
-      const catalogPet = petValuesByCatalogId.get(catId);
-      if (!catalogPet) {
-        res.status(404).json({ error: `Pet "${catId}" not found in synced catalog.` });
-        return;
-      }
-      for (let i = 0; i < count; i++) {
-        if (items.length >= 50) {
-          res.status(400).json({ error: 'Maximum 50 total pets allowed per Pet Rain.' });
-          return;
-        }
-        items.push({
-          id: crypto.randomUUID(),
-          catalogId: catalogPet.catalogId,
-          name: catalogPet.name,
-          value: catalogPet.value,
-          imageUrl: catalogPet.imageUrl,
-        });
-      }
+    const rawIds = Array.isArray(req.body?.itemIds) ? req.body.itemIds : [];
+    const seenIds = new Set<string>();
+    const requestedIds: string[] = [];
+    for (const rawId of rawIds) {
+      if (typeof rawId !== 'string') continue;
+      const cleanId = rawId.trim();
+      if (!cleanId || cleanId.length > 128) continue;
+      if (seenIds.has(cleanId)) continue;
+      seenIds.add(cleanId);
+      requestedIds.push(cleanId);
+    }
+
+    if (requestedIds.length === 0 || requestedIds.length > 50) {
+      res.status(400).json({ error: 'Select between 1 and 50 pets from your inventory for the Pet Rain.' });
+      return;
     }
 
     const now = Date.now();
     let endsAt = 0;
-    if (req.body?.endsAt !== undefined && req.body?.endsAt !== null && req.body?.endsAt !== '') {
-      const parsedEnd = Number(req.body.endsAt);
-      if (!Number.isFinite(parsedEnd)) {
-        res.status(400).json({ error: 'Invalid rain end time.' });
+    if (req.body?.durationMs !== undefined && req.body?.durationMs !== null && req.body?.durationMs !== '') {
+      const parsedMs = Number(req.body.durationMs);
+      if (!Number.isFinite(parsedMs) || parsedMs <= 0) {
+        res.status(400).json({ error: 'Invalid rain duration.' });
         return;
       }
-      endsAt = Math.floor(parsedEnd);
+      endsAt = now + Math.floor(parsedMs);
+    } else if (req.body?.durationSeconds !== undefined && req.body?.durationSeconds !== null && req.body?.durationSeconds !== '') {
+      const parsedSecs = Number(req.body.durationSeconds);
+      if (!Number.isFinite(parsedSecs) || parsedSecs <= 0) {
+        res.status(400).json({ error: 'Invalid rain duration.' });
+        return;
+      }
+      endsAt = now + Math.floor(parsedSecs * 1000);
     } else if (req.body?.durationMinutes !== undefined && req.body?.durationMinutes !== null && req.body?.durationMinutes !== '') {
       const parsedMins = Number(req.body.durationMinutes);
       if (!Number.isFinite(parsedMins) || parsedMins <= 0) {
@@ -7401,29 +7601,78 @@ async function startServer() {
         return;
       }
       endsAt = now + Math.floor(parsedMins * 60 * 1000);
+    } else if (req.body?.endsAt !== undefined && req.body?.endsAt !== null && req.body?.endsAt !== '') {
+      const parsedEnd = Number(req.body.endsAt);
+      if (!Number.isFinite(parsedEnd)) {
+        res.status(400).json({ error: 'Invalid rain end time.' });
+        return;
+      }
+      endsAt = Math.floor(parsedEnd);
     } else {
-      endsAt = now + 10 * 60 * 1000;
+      endsAt = now + 5 * 60 * 1000;
     }
 
     const durationMs = endsAt - now;
     if (durationMs < MIN_RAIN_DURATION_MS || durationMs > MAX_RAIN_DURATION_MS) {
-      res.status(400).json({ error: 'Rain end time must be between 30 seconds and 7 days from now.' });
+      res.status(400).json({ error: 'Rain time must be between 30 seconds and 7 days.' });
       return;
     }
 
     const requireDeposit3Days = typeof req.body?.requireDeposit3Days === 'boolean' ? req.body.requireDeposit3Days : true;
     const avatarUrl = await ensureUserAvatar(admin);
-    const totalValue = roundValue(items.reduce((sum, it) => sum + (Number(it.value) || 0), 0));
 
-    const rain = await withLocks([`rain:create`], () => {
+    const outcome = await withLocks(['rain:create', `user:${admin.userId}`], () => {
+      const freshUser = usersStore.get(admin.userId);
+      if (!freshUser || (freshUser.banned && !isOwnerUser(freshUser.userId))) {
+        return { error: 'Account unavailable.', status: 403 as const };
+      }
+
+      const escrowedIds = collectEscrowedItemIds();
+      const invById = new Map<string, InventoryItem>();
+      for (const it of freshUser.inventory || []) {
+        if (it && it.id && !invById.has(it.id)) {
+          invById.set(it.id, it);
+        }
+      }
+
+      const selectedItems: InventoryItem[] = [];
+      for (const itemId of requestedIds) {
+        const invItem = invById.get(itemId);
+        if (!invItem) {
+          recordAudit('security', freshUser.userId, freshUser.username, 'Blocked invalid inventory rain item', itemId);
+          return { error: 'One or more selected pets are no longer in your inventory.', status: 404 as const };
+        }
+        if (escrowedIds.has(itemId)) {
+          recordAudit('security', freshUser.userId, freshUser.username, 'Blocked escrowed inventory rain item', itemId);
+          return { error: 'One or more selected pets are already in use.', status: 409 as const };
+        }
+        selectedItems.push(resolveCatalogItem(invItem));
+      }
+
+      freshUser.inventory = dedupeInventoryItems(
+        (freshUser.inventory || []).filter((it) => it && !seenIds.has(it.id))
+      );
+
+      const totalValue = roundValue(selectedItems.reduce((sum, it) => sum + (Number(it.value) || 0), 0));
+      const timeLabel = new Date(now).toISOString().slice(0, 16).replace('T', ' ');
+      freshUser.history.unshift({
+        timestamp: timeLabel,
+        text: `Started Pet Rain (${selectedItems.length} pet${selectedItems.length === 1 ? '' : 's'}, ${totalValue} Value)`,
+      });
+      freshUser.history = freshUser.history.slice(0, 50);
+      freshUser.updatedAt = now;
+      usersStore.set(freshUser.userId, freshUser);
+      persistUsers();
+
       const created: StoredRain = {
         id: nextRainId++,
-        starterId: admin.userId,
-        starterUsername: admin.username,
+        starterId: freshUser.userId,
+        starterUsername: freshUser.username,
         starterAvatarUrl: ALLOWED_AVATAR_HOST_REGEX.test(avatarUrl) ? avatarUrl : '',
-        items,
+        items: selectedItems,
         totalValue,
         requireDeposit3Days,
+        inventoryBacked: true,
         participants: [],
         status: 'open',
         createdAt: now,
@@ -7434,13 +7683,22 @@ async function startServer() {
       persistRains();
       recordAudit(
         'giveaway',
-        admin.userId,
-        admin.username,
+        freshUser.userId,
+        freshUser.username,
         `Started Pet Rain #${created.id}`,
-        `${items.length} pet(s) (${totalValue} Val) | 3d deposit req: ${requireDeposit3Days ? 'Yes' : 'No'}`
+        `${selectedItems.length} pet(s) (${totalValue} Val) | 3d deposit req: ${requireDeposit3Days ? 'Yes' : 'No'}`
       );
-      return created;
+      return { rain: created, user: freshUser };
     });
+
+    if ('error' in outcome) {
+      res.status(outcome.status ?? 400).json({ error: outcome.error });
+      return;
+    }
+
+    const { rain, user: updatedUser } = outcome;
+    const safeUser = sanitizeUser(updatedUser);
+    emitUserSocket(updatedUser.userId, 'inventory updated', { user: safeUser });
 
     scheduleRainTimer(rain);
     const safeRain = sanitizeRainForClient(rain);
@@ -7448,10 +7706,10 @@ async function startServer() {
 
     const rainChatMsg: ChatMessage = {
       id: `rain-${safeRain.id}-${crypto.randomBytes(4).toString('hex')}`,
-      userid: admin.userId,
-      displayname: admin.displayName || admin.username,
-      rank: getUserRank(admin.userId),
-      thumbnail: safeRain.starterAvatarUrl || `/api/avatar/${admin.userId}`,
+      userid: updatedUser.userId,
+      displayname: updatedUser.displayName || updatedUser.username,
+      rank: getUserRank(updatedUser.userId),
+      thumbnail: safeRain.starterAvatarUrl || `/api/avatar/${updatedUser.userId}`,
       message: `Started a Pet Rain (${safeRain.items.length} pet${safeRain.items.length === 1 ? '' : 's'}, ${safeRain.totalValue} Val)`,
       timestamp: Date.now(),
       rain: safeRain,
@@ -7463,7 +7721,7 @@ async function startServer() {
     persistChatHistory();
     emitMatchSocket('chat message', rainChatMsg);
 
-    res.status(200).json({ status: 'ok', rain: safeRain });
+    res.status(200).json({ status: 'ok', rain: safeRain, user: safeUser });
   });
 
   app.post('/api/admin/rain/end', async (req: Request, res: Response) => {
@@ -7494,7 +7752,13 @@ async function startServer() {
       return;
     }
 
-    const cancelled = await withLocks([`rain:${rainId}`], () => {
+    const preview = rainsStore.get(rainId);
+    if (!preview || preview.status !== 'open') {
+      res.status(404).json({ error: 'Open Pet Rain not found.' });
+      return;
+    }
+
+    const cancelled = await withLocks([`rain:${rainId}`, `user:${preview.starterId}`], () => {
       const rain = rainsStore.get(rainId);
       if (!rain || rain.status !== 'open') return null;
       const t = rainTimers.get(rain.id);
@@ -7502,25 +7766,53 @@ async function startServer() {
         clearTimeout(t);
         rainTimers.delete(rain.id);
       }
+      const now = Date.now();
+      const timeLabel = new Date(now).toISOString().slice(0, 16).replace('T', ' ');
+      let refundedStarter: StoredUser | null = null;
+      if (rain.inventoryBacked && Array.isArray(rain.items) && rain.items.length > 0) {
+        const starter = usersStore.get(rain.starterId);
+        if (starter) {
+          awardItemsToUser(starter, rain.items);
+          starter.history.unshift({
+            timestamp: timeLabel,
+            text: `Cancelled Pet Rain #${rain.id} — refunded ${rain.items.length} pet(s)`,
+          });
+          starter.history = starter.history.slice(0, 50);
+          starter.updatedAt = now;
+          usersStore.set(starter.userId, starter);
+          persistUsers();
+          refundedStarter = starter;
+        }
+      }
       rain.status = 'cancelled';
-      rain.endedAt = Date.now();
+      rain.endedAt = now;
       rainsStore.set(rain.id, rain);
       persistRains();
-      recordAudit('admin', admin.userId, admin.username, `Cancelled Pet Rain #${rain.id}`, `${rain.items.length} pet(s)`);
-      return rain;
+      recordAudit(
+        'admin',
+        admin.userId,
+        admin.username,
+        `Cancelled Pet Rain #${rain.id}`,
+        `${rain.items.length} pet(s)${refundedStarter ? ' (refunded)' : ''}`
+      );
+      return { rain, refundedStarter };
     });
 
     if (!cancelled) {
       res.status(404).json({ error: 'Open Pet Rain not found.' });
       return;
     }
-    syncChatRainState(cancelled);
-    const safeRain = sanitizeRainForClient(cancelled);
+    if (cancelled.refundedStarter) {
+      emitUserSocket(cancelled.refundedStarter.userId, 'inventory updated', { user: sanitizeUser(cancelled.refundedStarter) });
+    }
+    syncChatRainState(cancelled.rain);
+    const safeRain = sanitizeRainForClient(cancelled.rain);
     emitMatchSocket('rain ended', {
       rainId: safeRain.id,
       rain: safeRain,
       winners: [],
       cancelled: true,
+      refunded: Boolean(cancelled.refundedStarter),
     });
     res.status(200).json({ status: 'ok', rain: safeRain });
   });
@@ -8177,6 +8469,7 @@ async function startServer() {
         audit: auditLogs.slice(0, AUDIT_HISTORY_LIMIT),
         stats: exportStats,
         botSettings,
+        announcement: activeAnnouncement,
       },
     };
     recordAudit('admin', owner.userId, owner.username, 'Exported site backup', `${usersStore.size} users, ${matchesStore.size} matches`);
@@ -8284,6 +8577,10 @@ async function startServer() {
         stores.botSettings && typeof stores.botSettings === 'object' && !Array.isArray(stores.botSettings)
           ? stores.botSettings
           : botSettings;
+      const validAnnouncement =
+        stores.announcement !== undefined
+          ? normalizeSiteAnnouncement(stores.announcement)
+          : activeAnnouncement;
 
       try {
         clearJackpotTimers();
@@ -8305,9 +8602,12 @@ async function startServer() {
         writeJsonAtomic(AUDIT_FILE, validAudit);
         writeJsonAtomic(STATS_FILE, validStats);
         writeJsonAtomic(BOT_SETTINGS_FILE, validBotSettings);
+        writeJsonAtomic(ANNOUNCEMENT_FILE, validAnnouncement);
 
         loadPersistentStores();
         loadBotSettings();
+        loadAnnouncement();
+        emitMatchSocket('announcement updated', activeAnnouncement);
         syncUserInventoryValues();
         for (const r of rainsStore.values()) {
           if (r.status === 'open') {
@@ -8574,6 +8874,7 @@ async function startServer() {
       await ensureUserAvatar(connectedUser);
     }
     socket.emit('chat history', chatHistory);
+    socket.emit('announcement updated', activeAnnouncement);
 
     socket.on('count users', () => {
       socket.emit('count users', io.sockets.sockets.size);
@@ -8698,6 +8999,7 @@ async function startServer() {
       persistStats();
       persistAuditLogs();
       persistBotSettings();
+      persistAnnouncement();
       await flushRemoteSaves();
     } catch (err) {
       console.error('[server] Error flushing state on shutdown:', err);

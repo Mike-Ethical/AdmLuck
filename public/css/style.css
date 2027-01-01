@@ -6853,8 +6853,10 @@ p, label, span, code,
         padding: 10px max(14px, env(safe-area-inset-right, 0px)) 8px max(14px, env(safe-area-inset-left, 0px));
     }
 
+    body.mobile-chat-open .chat-pinned-announcement,
+    body.mobile-chat-open .chat-rain-dock,
     body.mobile-chat-open .chat-gw-dock {
-        padding: 0 max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px));
+        padding: 0 max(12px, env(safe-area-inset-right, 0px)) 6px max(12px, env(safe-area-inset-left, 0px));
     }
 
     body.mobile-chat-open #chatcontainer {
@@ -8604,3 +8606,269 @@ body.auth-modal-open {
     border: 1px solid rgba(255, 255, 255, 0.08);
     flex-wrap: wrap;
 }
+
+.owner-rain-inv-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 8px;
+    max-height: 290px;
+    overflow-y: auto;
+    padding: 4px 2px;
+}
+
+.owner-rain-inv-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 10px 8px;
+    border-radius: 10px;
+    background: #0a0f1d;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    cursor: pointer;
+    text-align: center;
+    transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.owner-rain-inv-card:hover {
+    border-color: rgba(56, 189, 248, 0.55);
+    background: #111b30;
+}
+
+.owner-rain-inv-card.is-selected {
+    border-color: #38bdf8;
+    background: rgba(14, 165, 233, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+}
+
+.owner-rain-inv-check {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    background: #38bdf8;
+    color: #0b101c;
+    font-size: 11px;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
+.owner-rain-inv-img,
+.owner-rain-inv-card .pet-thumb-wrap {
+    width: 46px;
+    height: 46px;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+.owner-rain-inv-name {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #f1f5f9;
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.owner-rain-inv-val {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #38bdf8;
+    font-variant-numeric: tabular-nums;
+}
+
+.owner-rain-preset-btn.is-active {
+    background-color: #1c2840;
+    border-color: #38bdf8;
+    color: #7dd3fc;
+}
+
+.owner-rain-custom-time {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.owner-rain-num-input {
+    width: 82px;
+    min-height: 36px;
+    font-variant-numeric: tabular-nums;
+}
+
+.owner-rain-time-preview {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 10px;
+    border-radius: 8px;
+    background: #0a0f1d;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 12.5px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ===== Pinned Chat Announcement & Editor ===== */
+.chat-pinned-announcement {
+    flex: 0 0 auto;
+    padding: 0;
+    margin: 0;
+}
+
+.chat-pinned-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, rgba(8, 123, 255, 0.15), rgba(16, 23, 38, 0.96));
+    border: 1px solid rgba(56, 189, 248, 0.38);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+.chat-pinned-top {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.chat-pinned-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgba(56, 189, 248, 0.18);
+    border: 1px solid rgba(56, 189, 248, 0.42);
+    color: #7dd3fc;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    flex-shrink: 0;
+}
+
+.chat-pinned-icon {
+    flex-shrink: 0;
+    transform: rotate(35deg);
+}
+
+.chat-pinned-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #ffffff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.chat-pinned-msg {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.42;
+    color: #e2e8f0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 92px;
+    overflow-y: auto;
+}
+
+.chat-pinned-links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+}
+
+.chat-pinned-link-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 7px;
+    background: rgba(8, 123, 255, 0.22);
+    border: 1px solid rgba(56, 189, 248, 0.46);
+    color: #e0f2fe;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-decoration: none;
+    line-height: 1.2;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.chat-pinned-link-btn:hover {
+    background: rgba(8, 123, 255, 0.38);
+    border-color: #7dd3fc;
+    color: #ffffff;
+}
+
+.owner-ann-textarea {
+    resize: vertical;
+    min-height: 76px;
+    font-family: inherit;
+    line-height: 1.45;
+}
+
+.owner-ann-buttons-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.owner-ann-empty-btns {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #0a0f1d;
+    border: 1px dashed rgba(255, 255, 255, 0.12);
+    font-size: 12px;
+    color: #8fa1c2;
+}
+
+.owner-ann-btn-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.owner-ann-btn-label {
+    flex: 1 1 150px;
+    min-width: 140px;
+}
+
+.owner-ann-btn-url {
+    flex: 2 1 240px;
+    min-width: 180px;
+}
+
+.owner-ann-btn-del {
+    padding: 7px 12px;
+    font-size: 12px;
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fca5a5;
+}
+
+.owner-ann-preview-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 4px;
+    max-width: 340px;
+}
+
