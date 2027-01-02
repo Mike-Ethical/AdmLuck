@@ -838,6 +838,7 @@ interface SiteStats {
   coinflipTax?: CoinflipTaxSettings;
   minOneElve?: boolean;
   rpsBotReconcileV1?: boolean;
+  ownerPruneSubOneElveV1?: boolean;
 }
 
 const LEADERBOARD_REWARD_PERIOD_MS = 14 * 24 * 60 * 60 * 1000;
@@ -1942,6 +1943,7 @@ function loadPersistentStores() {
       }
       siteStats.minOneElve = Boolean(raw.minOneElve);
       siteStats.rpsBotReconcileV1 = Boolean(raw.rpsBotReconcileV1);
+      siteStats.ownerPruneSubOneElveV1 = Boolean(raw.ownerPruneSubOneElveV1);
       if (raw.valueUnit !== AMVGG_VALUES_UNIT) {
         const unitDelta =
           raw.valueUnit === 'ridePotionX100V5'
@@ -3323,6 +3325,25 @@ function cleanupExpired() {
 
 setInterval(cleanupExpired, 60 * 1000).unref();
 
+function parseCookieValues(raw: string | undefined, targetName: string): string[] {
+  const values: string[] = [];
+  if (!raw || typeof raw !== 'string' || !targetName) return values;
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    if (key !== targetName) continue;
+    const val = part.slice(idx + 1).trim();
+    if (!val) continue;
+    try {
+      values.push(decodeURIComponent(val));
+    } catch {
+      values.push(val);
+    }
+  }
+  return values;
+}
+
 function parseCookieHeader(raw: string | undefined): Record<string, string> {
   const cookies: Record<string, string> = Object.create(null);
   if (!raw || typeof raw !== 'string') return cookies;
@@ -3356,6 +3377,15 @@ function issueSocketToken(sessionTokenHash: string): string {
       }
     }
   }
+  if (socketTokenToSession.size > 10000) {
+    const excess = socketTokenToSession.size - 10000;
+    let removed = 0;
+    for (const sHash of socketTokenToSession.keys()) {
+      socketTokenToSession.delete(sHash);
+      removed += 1;
+      if (removed >= excess) break;
+    }
+  }
   return socketToken;
 }
 
@@ -3365,6 +3395,103 @@ function revokeSocketTokensForSession(sessionTokenHash: string) {
       socketTokenToSession.delete(sHash);
     }
   }
+}
+
+interface ResolvedSession {
+  tokenHash: string;
+  session: StoredSession;
+  user: StoredUser | null;
+  source: 'cookie' | 'bearer' | 'socket_bearer';
+  cookieCount: number;
+}
+
+function resolveSessionFromRawToken(rawToken: unknown, allowSocketAlias: boolean): { tokenHash: string; session: StoredSession; user: StoredUser | null; isSocketAlias: boolean } | null {
+  if (typeof rawToken !== 'string' || !/^[a-f0-9]{64}$/.test(rawToken)) {
+    return null;
+  }
+  const tokenHash = hashSessionToken(rawToken);
+  const directSession = sessionsStore.get(tokenHash);
+  if (directSession) {
+    if (Date.now() > directSession.expiresAt) {
+      sessionsStore.delete(tokenHash);
+      revokeSocketTokensForSession(tokenHash);
+      persistSessions();
+      return null;
+    }
+    return {
+      tokenHash,
+      session: directSession,
+      user: usersStore.get(directSession.userId) || null,
+      isSocketAlias: false,
+    };
+  }
+  if (allowSocketAlias) {
+    const mappedSessionHash = socketTokenToSession.get(tokenHash);
+    if (!mappedSessionHash) return null;
+    const mappedSession = sessionsStore.get(mappedSessionHash);
+    if (!mappedSession || Date.now() > mappedSession.expiresAt) {
+      socketTokenToSession.delete(tokenHash);
+      return null;
+    }
+    return {
+      tokenHash: mappedSessionHash,
+      session: mappedSession,
+      user: usersStore.get(mappedSession.userId) || null,
+      isSocketAlias: true,
+    };
+  }
+  return null;
+}
+
+function extractBearerToken(req: Request): string | null {
+  const header = req.headers.authorization;
+  if (!header || typeof header !== 'string') return null;
+  if (!header.startsWith('Bearer ')) return null;
+  const token = header.slice(7).trim();
+  return /^[a-f0-9]{64}$/.test(token) ? token : null;
+}
+
+function resolveSessionFromRequest(req: Request): ResolvedSession | null {
+  const cookieTokens = parseCookieValues(req.headers.cookie, SESSION_COOKIE_NAME);
+  let fallbackCandidate: ResolvedSession | null = null;
+
+  // Check every bl_session cookie (browsers can send stale duplicate cookies alongside a valid one)
+  for (let i = cookieTokens.length - 1; i >= 0; i--) {
+    const resolved = resolveSessionFromRawToken(cookieTokens[i], false);
+    if (!resolved) continue;
+    const entry: ResolvedSession = {
+      tokenHash: resolved.tokenHash,
+      session: resolved.session,
+      user: resolved.user,
+      source: 'cookie',
+      cookieCount: cookieTokens.length,
+    };
+    if (resolved.user && (!resolved.user.banned || isOwnerUser(resolved.user.userId))) {
+      return entry;
+    }
+    if (!fallbackCandidate) fallbackCandidate = entry;
+  }
+
+  // Fallback to Authorization: Bearer (supports session token or in-memory socketToken)
+  const bearerToken = extractBearerToken(req);
+  if (bearerToken) {
+    const resolved = resolveSessionFromRawToken(bearerToken, true);
+    if (resolved) {
+      const entry: ResolvedSession = {
+        tokenHash: resolved.tokenHash,
+        session: resolved.session,
+        user: resolved.user,
+        source: resolved.isSocketAlias ? 'socket_bearer' : 'bearer',
+        cookieCount: cookieTokens.length,
+      };
+      if (resolved.user && (!resolved.user.banned || isOwnerUser(resolved.user.userId))) {
+        return entry;
+      }
+      if (!fallbackCandidate) fallbackCandidate = entry;
+    }
+  }
+
+  return fallbackCandidate;
 }
 
 function resolveUserFromSocketToken(rawToken: unknown): StoredUser | null {
@@ -3383,13 +3510,17 @@ function resolveUserFromSocketToken(rawToken: unknown): StoredUser | null {
 }
 
 function resolveUserFromCookieHeader(cookieHeader: string | undefined): StoredUser | null {
-  const cookies = parseCookieHeader(cookieHeader);
-  const token = cookies[SESSION_COOKIE_NAME];
-  if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
-  const tokenHash = hashSessionToken(token);
-  const session = sessionsStore.get(tokenHash);
-  if (!session || Date.now() > session.expiresAt) return null;
-  return usersStore.get(session.userId) || null;
+  const tokens = parseCookieValues(cookieHeader, SESSION_COOKIE_NAME);
+  for (let i = tokens.length - 1; i >= 0; i--) {
+    const token = tokens[i];
+    if (!/^[a-f0-9]{64}$/.test(token)) continue;
+    const tokenHash = hashSessionToken(token);
+    const session = sessionsStore.get(tokenHash);
+    if (!session || Date.now() > session.expiresAt) continue;
+    const user = usersStore.get(session.userId);
+    if (user) return user;
+  }
+  return null;
 }
 
 function resolveUserFromSocket(
@@ -3405,7 +3536,15 @@ function resolveUserFromSocket(
 
 function isHttpsRequest(req: Request): boolean {
   const forwarded = req.headers['x-forwarded-proto'];
-  if (typeof forwarded === 'string' && forwarded.split(',')[0].trim() === 'https') {
+  if (typeof forwarded === 'string' && forwarded.split(',')[0].trim().toLowerCase() === 'https') {
+    return true;
+  }
+  const xfSsl = req.headers['x-forwarded-ssl'];
+  if (typeof xfSsl === 'string' && xfSsl.trim().toLowerCase() === 'on') {
+    return true;
+  }
+  const cfVisitor = req.headers['cf-visitor'];
+  if (typeof cfVisitor === 'string' && /"scheme"\s*:\s*"https"/i.test(cfVisitor)) {
     return true;
   }
   return Boolean(req.secure);
@@ -3423,27 +3562,36 @@ function setSessionCookie(req: Request, res: Response, token: string) {
 }
 
 function clearSessionCookie(req: Request, res: Response) {
-  const attrs = [
-    `${SESSION_COOKIE_NAME}=`,
-    'Path=/',
-    'Max-Age=0',
-    'HttpOnly',
-    isHttpsRequest(req) ? 'SameSite=None; Secure; Partitioned' : 'SameSite=Lax',
-  ];
-  res.setHeader('Set-Cookie', attrs.join('; '));
+  const base = `${SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly`;
+  if (isHttpsRequest(req)) {
+    res.setHeader('Set-Cookie', [
+      `${base}; SameSite=None; Secure; Partitioned`,
+      `${base}; SameSite=None; Secure`,
+      `${base}; SameSite=Lax`,
+    ]);
+  } else {
+    res.setHeader('Set-Cookie', `${base}; SameSite=Lax`);
+  }
 }
 
 function extractSessionToken(req: Request): string | null {
-  const cookies = parseCookies(req);
-  const cookieToken = cookies[SESSION_COOKIE_NAME];
-  if (cookieToken && /^[a-f0-9]{64}$/.test(cookieToken)) {
-    return cookieToken;
+  const resolved = resolveSessionFromRequest(req);
+  if (resolved) {
+    const cookieTokens = parseCookieValues(req.headers.cookie, SESSION_COOKIE_NAME);
+    for (let i = cookieTokens.length - 1; i >= 0; i--) {
+      const t = cookieTokens[i];
+      if (/^[a-f0-9]{64}$/.test(t) && hashSessionToken(t) === resolved.tokenHash) {
+        return t;
+      }
+    }
   }
-  const header = req.headers.authorization;
-  if (!header || typeof header !== 'string') return null;
-  if (!header.startsWith('Bearer ')) return null;
-  const token = header.slice(7).trim();
-  return /^[a-f0-9]{64}$/.test(token) ? token : null;
+  const bearer = extractBearerToken(req);
+  if (bearer) return bearer;
+  const cookieTokens = parseCookieValues(req.headers.cookie, SESSION_COOKIE_NAME);
+  for (let i = cookieTokens.length - 1; i >= 0; i--) {
+    if (/^[a-f0-9]{64}$/.test(cookieTokens[i])) return cookieTokens[i];
+  }
+  return null;
 }
 
 function extractProfitTrajectory(user: StoredUser): Array<{ label: string; profit: number }> {
@@ -3925,9 +4073,53 @@ async function reconcileRpsBotMatchesOnce() {
   console.log(`[reconcile] RPS Bot cleanup complete: removed ${removedCount} bot item(s), refunded ${refundedCount} lost item(s), removed ${botMatchIds.length} bot match(es).`);
 }
 
+async function pruneOwnerSubOneElveOnce() {
+  if (siteStats.ownerPruneSubOneElveV1) return;
+
+  let removedCount = 0;
+  let changedUsers = false;
+
+  for (const u of usersStore.values()) {
+    if (!isOwnerUser(u.userId) && u.role !== 'owner') continue;
+    const inv = Array.isArray(u.inventory) ? u.inventory : [];
+    const kept = inv.filter((it) => {
+      if (!it) return false;
+      const val = Number(it.value);
+      return Number.isFinite(val) && val >= VALUE_SCALE_MULTIPLIER;
+    });
+    const removedForUser = inv.length - kept.length;
+    if (removedForUser > 0) {
+      removedCount += removedForUser;
+      u.inventory = kept;
+      u.history = Array.isArray(u.history) ? u.history : [];
+      u.history.unshift({
+        timestamp: new Date().toLocaleString(),
+        text: `Removed ${removedForUser} item(s) below 1 Elve.`,
+      });
+      u.updatedAt = Date.now();
+      usersStore.set(u.userId, u);
+      recordAudit(
+        'admin',
+        u.userId,
+        u.username,
+        'Pruned sub-1 Elve items',
+        `Removed ${removedForUser} item(s) valued below 1 Elve from owner inventory`
+      );
+      changedUsers = true;
+    }
+  }
+
+  siteStats.ownerPruneSubOneElveV1 = true;
+  if (changedUsers) persistUsers();
+  persistStats();
+  await flushRemoteSaves();
+  console.log(`[reconcile] Owner sub-1 Elve cleanup complete: removed ${removedCount} item(s).`);
+}
+
 async function startServer() {
   await initPostgresPersistence();
   await reconcileRpsBotMatchesOnce();
+  await pruneOwnerSubOneElveOnce();
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -4199,6 +4391,8 @@ async function startServer() {
         expiresAt: now + SESSION_TTL_MS,
       });
       persistSessions();
+      void flushRemoteSaves();
+      res.setHeader('Cache-Control', 'no-store');
       setSessionCookie(req, res, token);
       const socketToken = issueSocketToken(tokenHash);
       recordAudit('auth', userRecord.userId, userRecord.username, 'Logged in', `Verified via Roblox ${verifiedMethod}`);
@@ -4236,30 +4430,23 @@ async function startServer() {
   });
 
   app.get('/api/auth/me', async (req: Request, res: Response) => {
-    const token = extractSessionToken(req);
-    if (!token) {
+    res.setHeader('Cache-Control', 'no-store');
+    const resolved = resolveSessionFromRequest(req);
+    if (!resolved) {
+      const hasAnyCookie = parseCookieValues(req.headers.cookie, SESSION_COOKIE_NAME).length > 0;
+      if (hasAnyCookie) {
+        clearSessionCookie(req, res);
+      }
       res.status(401).json({ error: 'Not authenticated.' });
       return;
     }
 
-    const tokenHash = hashSessionToken(token);
-    const session = sessionsStore.get(tokenHash);
-    if (!session || Date.now() > session.expiresAt) {
-      if (session) {
-        sessionsStore.delete(tokenHash);
-        revokeSocketTokensForSession(tokenHash);
-        persistSessions();
-      }
-      clearSessionCookie(req, res);
-      res.status(401).json({ error: 'Session expired.' });
-      return;
-    }
-
-    const userRecord = usersStore.get(session.userId);
+    const { tokenHash, user: userRecord } = resolved;
     if (!userRecord || (userRecord.banned && !isOwnerUser(userRecord.userId))) {
       sessionsStore.delete(tokenHash);
       revokeSocketTokensForSession(tokenHash);
       persistSessions();
+      void flushRemoteSaves();
       clearSessionCookie(req, res);
       res.status(userRecord?.banned ? 403 : 401).json({
         error: userRecord?.banned
@@ -4277,9 +4464,24 @@ async function startServer() {
   });
 
   app.post('/api/auth/logout', (req: Request, res: Response) => {
-    const token = extractSessionToken(req);
-    if (token) {
-      const tokenHash = hashSessionToken(token);
+    res.setHeader('Cache-Control', 'no-store');
+    const hashesToRevoke = new Set<string>();
+    const cookieTokens = parseCookieValues(req.headers.cookie, SESSION_COOKIE_NAME);
+    for (const cTok of cookieTokens) {
+      if (/^[a-f0-9]{64}$/.test(cTok)) {
+        hashesToRevoke.add(hashSessionToken(cTok));
+      }
+    }
+    const bearer = extractBearerToken(req);
+    if (bearer) {
+      const bHash = hashSessionToken(bearer);
+      hashesToRevoke.add(bHash);
+      const mapped = socketTokenToSession.get(bHash);
+      if (mapped) hashesToRevoke.add(mapped);
+    }
+
+    let removed = false;
+    for (const tokenHash of hashesToRevoke) {
       const session = sessionsStore.get(tokenHash);
       if (session) {
         const u = usersStore.get(session.userId);
@@ -4289,8 +4491,12 @@ async function startServer() {
       }
       revokeSocketTokensForSession(tokenHash);
       if (sessionsStore.delete(tokenHash)) {
-        persistSessions();
+        removed = true;
       }
+    }
+    if (removed) {
+      persistSessions();
+      void flushRemoteSaves();
     }
     clearSessionCookie(req, res);
     res.status(200).json({ status: 'success' });
@@ -4560,15 +4766,10 @@ async function startServer() {
   });
 
   function getAuthenticatedUserFromRequest(req: Request): StoredUser | null {
-    const token = extractSessionToken(req);
-    if (!token) return null;
-    const tokenHash = hashSessionToken(token);
-    const session = sessionsStore.get(tokenHash);
-    if (!session || Date.now() > session.expiresAt) return null;
-    const user = usersStore.get(session.userId) || null;
-    if (!user) return null;
-    if (user.banned && !isOwnerUser(user.userId)) return null;
-    return user;
+    const resolved = resolveSessionFromRequest(req);
+    if (!resolved || !resolved.user) return null;
+    if (resolved.user.banned && !isOwnerUser(resolved.user.userId)) return null;
+    return resolved.user;
   }
 
   function requireOwner(req: Request, res: Response): StoredUser | null {

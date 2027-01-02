@@ -3747,6 +3747,89 @@
     var authToken = null;
     var lastSocketAuth = null;
     var currentUser = null;
+    var authRecoveryInFlight = false;
+    var nativeFetch = typeof window.fetch === "function" ? window.fetch.bind(window) : null;
+
+    (function installApiAuthFetch() {
+        if (!nativeFetch) return;
+        window.fetch = function(input, init) {
+            var rawUrl = "";
+            var reqMethod = "GET";
+            if (typeof input === "string") {
+                rawUrl = input;
+            } else if (input && typeof input.url === "string") {
+                rawUrl = input.url;
+                if (input.method) reqMethod = String(input.method).toUpperCase();
+            }
+            var isSameOriginApi = false;
+            var apiPath = "";
+            if (rawUrl) {
+                try {
+                    var parsed = new URL(rawUrl, window.location.origin);
+                    if (parsed.origin === window.location.origin && parsed.pathname.indexOf("/api/") === 0) {
+                        isSameOriginApi = true;
+                        apiPath = parsed.pathname;
+                    }
+                } catch (e) {
+                    isSameOriginApi = false;
+                }
+            }
+            if (!isSameOriginApi) {
+                return nativeFetch(input, init);
+            }
+
+            var opts = Object.assign({}, init || {});
+            if (!opts.credentials) {
+                opts.credentials = "same-origin";
+            }
+            if (opts.method) {
+                reqMethod = String(opts.method).toUpperCase();
+            }
+
+            var headers = new Headers((input && typeof input !== "string" && input.headers) ? input.headers : undefined);
+            if (opts.headers) {
+                new Headers(opts.headers).forEach(function(val, key) {
+                    headers.set(key, val);
+                });
+            }
+            if (authToken && !headers.has("Authorization") && apiPath !== "/api/auth/login") {
+                headers.set("Authorization", "Bearer " + authToken);
+            }
+            if (reqMethod !== "GET" && reqMethod !== "HEAD" && reqMethod !== "OPTIONS" && !headers.has("X-Requested-With")) {
+                headers.set("X-Requested-With", "XMLHttpRequest");
+            }
+            opts.headers = headers;
+
+            return nativeFetch(input, opts).then(function(res) {
+                if (res && res.status === 401 && currentUser && apiPath.indexOf("/api/auth/") !== 0 && !authRecoveryInFlight) {
+                    authRecoveryInFlight = true;
+                    nativeFetch("/api/auth/me", {
+                        method: "GET",
+                        credentials: "same-origin",
+                        cache: "no-store"
+                    })
+                    .then(function(meRes) {
+                        if (meRes.ok) {
+                            return meRes.json().then(function(meData) {
+                                if (meData && meData.user) {
+                                    currentUser = meData.user;
+                                    if (meData.socketToken) syncSocketAuth(meData.socketToken);
+                                }
+                            });
+                        }
+                        if (meRes.status === 401 || meRes.status === 403) {
+                            applyLoggedOutUI();
+                        }
+                    })
+                    .catch(function() {})
+                    .then(function() {
+                        authRecoveryInFlight = false;
+                    });
+                }
+                return res;
+            });
+        };
+    })();
 
     function syncSocketAuth(token) {
         var nextToken = (typeof token === "string" && token.length > 0) ? token : null;
@@ -8607,7 +8690,8 @@
     function restoreSession(keepView) {
         fetch("/api/auth/me", {
             method: "GET",
-            credentials: "same-origin"
+            credentials: "same-origin",
+            cache: "no-store"
         })
         .then(function(res) {
             if (!res.ok) return null;
@@ -8619,6 +8703,7 @@
                 loadBlackjackView();
                 loadRpsView();
             } else {
+                syncSocketAuth(null);
                 loadMatches();
             }
             markInitialLoadPart("session");
